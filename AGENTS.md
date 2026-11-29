@@ -46,13 +46,14 @@ Each build day has a brief in `labs/`, which the student copies into `docs/` at 
 
 - Build only what the documents in `docs/` ask for. A brief in `labs/` is part of the build only once it's in `docs/`. Don't build ahead for a later day, even though you know what's coming.
 - Each brief builds on the product as it stands, which may be the student's own build or Ed's. Where a brief's notes on an earlier build don't match the code, follow their intent.
-- On Week 3 Day 4, Lab 1 moves `runtime/` and `agentcore/` from `setup/setup_week3day4/` to the root of the repo, where the brief expects them.
+- On Week 3 Day 4, Lab 1 moves `runtime/` and `agentcore/` from `setup/setup_week3day4/` to the root of the repo, where the brief expects them. Then point the CDK stack's copy of the agent at the new folder: in `agentcore/cdk/lib/cdk-stack.ts`, `copyCode(join(root, 'agent'), ...)` becomes `copyCode(join(root, 'src', 'undercover', 'agent'), ...)`.
+- This repo keeps the product in `src/undercover/`, while the briefs, their notes, the labs' text and Ed's branches use the course's layout, with the product at the root. So `backend/x`, `agent/x`, `dashboard/x` and `e2e/x` there mean `src/undercover/backend/x` and so on here, for example `git show origin/week3day3-end:backend/main.py` against `src/undercover/backend/main.py`. Import names, commands and npm scripts are the same in both.
 - Never create or delete AWS resources unless the student asks you to.
 
 ### Folders
 
 - `docs/`: the main documentation for the product build
-- `backend/`, `agent/`, `dashboard/` and `e2e/`: the product
+- `src/undercover/`: the product, in `backend/`, `agent/`, `dashboard/` and `e2e/`. The import names stay `backend` and `agent`: the project installs with `src/undercover/` on the path
 - `context/`: data governance's files, which become UnderCover's context layer on Week 3 Day 3
 - `runtime/` and `agentcore/`: the platform team's files for AgentCore Runtime, from Week 3 Day 4
 - `data/`: UnderCover's business data

@@ -23,7 +23,7 @@
 
 ## The agent
 
-- The harness (building the claim agent, running it) is separate from the business rules, the tools and the dispatcher. `agent/harness.py` holds no claim rules, `agent/claims.py` holds UnderCover's rules, `agent/tools.py` holds every tool, `agent/api.py` holds every backend call the claim agent and the service make, `agent/dispatcher.py` chooses the claims and works them N at a time, with no model, reaching the claim agent only through `harness.work_in_run`, and `agent/improver.py` is the improver, whose backend calls are in `agent/improver_api.py`, so the claim agent's client never reaches the scores, the rounds or the handlers' decisions. A recipe is data the improver follows, so it may be a list of steps; the instructions around it follow the rules below.
+- The harness (building the claim agent, running it) is separate from the business rules, the tools and the dispatcher. `src/undercover/agent/harness.py` holds no claim rules, `src/undercover/agent/claims.py` holds UnderCover's rules, `src/undercover/agent/tools.py` holds every tool, `src/undercover/agent/api.py` holds every backend call the claim agent and the service make, `src/undercover/agent/dispatcher.py` chooses the claims and works them N at a time, with no model, reaching the claim agent only through `harness.work_in_run`, and `src/undercover/agent/improver.py` is the improver, whose backend calls are in `src/undercover/agent/improver_api.py`, so the claim agent's client never reaches the scores, the rounds or the handlers' decisions. A recipe is data the improver follows, so it may be a list of steps; the instructions around it follow the rules below.
 - Use the framework's own features before writing your own. For LangChain 1.x:
   - pass per-run state with `create_agent(..., context_schema=...)` and tools that take `runtime: ToolRuntime[...]`, never closures over ids
   - use the framework's own retries, call limits and error handling, not loops and `try` blocks around `invoke`: in a LangGraph graph, a node's `RetryPolicy` (with `retry_on`) and `error_handler`, `Send` and `Command` for routing, and `max_concurrency` for how many run at once; in a `create_agent`, middleware such as `ModelRetryMiddleware` and `ToolErrorMiddleware`
@@ -37,11 +37,11 @@
 
 ## The backend
 
-- Routes go in FastAPI routers, one module per resource. `backend/main.py` only builds the app.
+- Routes go in FastAPI routers, one module per resource. `src/undercover/backend/main.py` only builds the app.
 - A route never calls another route. Shared work is a plain function that both call.
 - No SQL built from strings, except for fixed table and column names.
 - Remove an operation, and its tests, once nothing calls it.
 
 ## The dashboard
 
-- Every backend call goes through `dashboard/src/api.ts`, and Supabase Auth only through `dashboard/src/auth.ts`.
+- Every backend call goes through `src/undercover/dashboard/src/api.ts`, and Supabase Auth only through `src/undercover/dashboard/src/auth.ts`.

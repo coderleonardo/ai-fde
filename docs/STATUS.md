@@ -2,11 +2,14 @@
 
 The claims pilot is built, from `docs/PLAN.md`, and so is the agent's harness, from `docs/PLAN_HARNESS.md`, with the fixes from its review (`docs/PLAN_HUMAN_REVIEW_HARNESS.md`). Durable state is built, from `docs/PLAN_DURABLE.md` (three of its live checks are still open). The swarm and the scoreboard are built, from `docs/PLAN_SWARM.md` (its live runs wait on Groq's free tier). The improver and sign-in are built, from `docs/PLAN_IMPROVE.md` (Phases 1 to 7, the documents and the review before handover; its live runs wait on the setup listed there). The security changes before AWS are built, from `docs/PLAN_SECURE.md`: the agent's API key, the check for instructions hidden in a claim (with CLM-1901 in the queue), the agent's own API with a sign-off that pays, and the app ready for AWS Lambda (its live checks pass on the free route, `MODEL_NAME`, apart from a dispatch of the whole queue, which needs a paid Groq tier; see "Live checks" there). Reseed after this build: the schema changed.
 
-- `backend/`: FastAPI on SQLAlchemy Core, in routers:
+The product's code is in `src/undercover/` (from `docs/PLAN_SRC_LAYOUT.md`); the import names stay `backend` and `agent`, as the project installs with that folder on the path.
+
+- `src/undercover/backend/`: FastAPI on SQLAlchemy Core, in routers:
+  - `paths.py` finds `data/` (the repo's root, or beside the backend in the deployment package), the local database and the dashboard's build
   - `main.py` builds the app and creates and seeds the tables at startup if they don't exist; `handler` is the app on Lambda (Mangum, the startup hook off)
-  - `dashboard.py` serves the dashboard's build from `dashboard/dist` at `/`, when there is one
+  - `dashboard.py` serves the dashboard's build from `src/undercover/dashboard/dist` at `/`, when there is one
   - `agent_api.py` `GET /api/agent/openapi.json`, the claim agent's eight operations for the AgentCore Gateway
-  - `db.py` the engine: Supabase when `DATABASE_URL` is set (tables in the `undercover` schema, at most 4 connections, which requests wait for), otherwise the SQLite file at `UNDERCOVER_DB` (default `backend/undercover.db`). On Lambda (`AWS_LAMBDA_FUNCTION_NAME` set), a connection for each request, no prepared statements and the schema in each statement
+  - `db.py` the engine: Supabase when `DATABASE_URL` is set (tables in the `undercover` schema, at most 4 connections, which requests wait for), otherwise the SQLite file at `UNDERCOVER_DB` (default `src/undercover/backend/undercover.db`). On Lambda (`AWS_LAMBDA_FUNCTION_NAME` set), a connection for each request, no prepared statements and the schema in each statement
   - `tables.py` the tables; `seed.py` loads them from `data/`: the records, the settings and the models allowed, version 1 of the configuration and of the recipe, and from `data/security/` CLM-1901 with its policy and customer (not its decision), and from `data/evals/` the held-out claims and both sets' handler decisions with their reasons, in tables of their own (`npm run seed` reseeds)
   - `auth.py` the sign-in check (Supabase Auth's tokens against the project's public keys) and `GET /api/me`; the agent's key (`X-API-Key`, `UNDERCOVER_API_KEY`). Every route but `/api/health` has a guard: `AGENT`, `AGENT_OR_HANDLER`, or `SignedIn`/`Senior`/`SIGNED_IN`
   - `settings.py` the platform's settings and the models allowed, with who changed what; `approval_limit` and `price` read from them
@@ -21,7 +24,7 @@ The claims pilot is built, from `docs/PLAN.md`, and so is the agent's harness, f
   - `agent_service.py` every call to the agent's service, at `UNDERCOVER_AGENT` (default `http://127.0.0.1:8002`)
 
   The handler decisions and the held-out claims are read only by `seed.py`, `evaluations.py`, `grading.py` and `improver_view.py`.
-- `agent/`: the UnderCover Agent on Groq. Each claim agent is built from its run's version of the configuration (version 1 is `qwen/qwen3.8-27b` at the default effort), or with `MODEL_NAME` set, that model:
+- `src/undercover/agent/`: the UnderCover Agent on Groq. Each claim agent is built from its run's version of the configuration (version 1 is `qwen/qwen3.8-27b` at the default effort), or with `MODEL_NAME` set, that model:
   - `api.py`: every call the claim agent and the service make to the backend, at `UNDERCOVER_API` (default `http://127.0.0.1:8000`), with no way to the scores, rounds or handlers' decisions. A refusal raises `Refused`; a refused connection is retried for about 30 seconds.
   - `improver.py`: the improver, a `create_agent` on Groq's `openai/gpt-oss-120b` at medium effort with the lab's four tools, `HumanInTheLoopMiddleware` on its proposals, a cap on its calls and a `PostgresSaver` of its own; `improver_api.py` its own backend client.
   - `dispatcher.py`: the dispatcher, a LangGraph graph with no model, which works a dispatch's or evaluation's claims N at a time.
@@ -30,9 +33,9 @@ The claims pilot is built, from `docs/PLAN.md`, and so is the agent's harness, f
   - `tools.py`, `graph.py`, `checkpoints.py`, `claims.py`: the claim agent's tools, its graph (which records each call's tokens), its saved progress and UnderCover's rules around a claim.
   - `tracing.py`: Langfuse, one session per claim and thread, tagged with its run and round, and one session for each round's improver work.
   - `service.py`: the agent's service on port 8002: dispatches, evaluations, rounds and answers to the improver, one at a time with a refusal that says what's running, and running or resuming one claim. At startup it marks cut-off runs and rounds as stopped. `__main__.py`: `uv run -m agent CLM-1001` works one claim.
-  - The instructions, `backend/instructions/claim.md` (version 1 of the configuration), `improver.md` and `recipe.md`. The agent needs `GROQ_API_KEY`, and the judge `OPENROUTER_API_KEY`, in `.env`.
-- `dashboard/`: React. Handlers sign in through Supabase Auth (`auth.ts`). Seven views, each with the same page header: the queue with its latest dispatch, each claim in full (a sign-off as the signed-in handler, or why they can't), the scoreboard with each evaluation's claims and grades, the improvement page, the configuration, and the settings with the appearance. Brand fonts and colors; light, dark or the computer's, remembered by the browser.
-- `e2e/`: Playwright tests on their own backend (port 8001, a fresh SQLite file), dashboard (port 5174) and stand-ins for the agent's service (8003), Supabase Auth (8004) and the judge (8005). They sign in through the stand-in and never call a model, the judge or Supabase.
+  - The instructions, `src/undercover/backend/instructions/claim.md` (version 1 of the configuration), `improver.md` and `recipe.md`. The agent needs `GROQ_API_KEY`, and the judge `OPENROUTER_API_KEY`, in `.env`.
+- `src/undercover/dashboard/`: React. Handlers sign in through Supabase Auth (`auth.ts`). Seven views, each with the same page header: the queue with its latest dispatch, each claim in full (a sign-off as the signed-in handler, or why they can't), the scoreboard with each evaluation's claims and grades, the improvement page, the configuration, and the settings with the appearance. Brand fonts and colors; light, dark or the computer's, remembered by the browser.
+- `src/undercover/e2e/`: Playwright tests on their own backend (port 8001, a fresh SQLite file), dashboard (port 5174) and stand-ins for the agent's service (8003), Supabase Auth (8004) and the judge (8005). They sign in through the stand-in and never call a model, the judge or Supabase.
 
 Not built, as the spec says: sign-up, real payments, messages to customers, and rejecting a held payout.
 
@@ -47,7 +50,7 @@ Not built, as the spec says: sign-up, real payments, messages to customers, and 
 - To improve the agent: on the Improvement page, start a round, and approve or reject each proposal. Raise the spending limit for each round on the Settings page first: the lab's $0.50 is sized for GPT-6 Luna, and a round on Qwen costs more.
 - To run one claim: open it and press Run agent, or `uv run -m agent CLM-1001`.
 - `npm run check` runs every check, the server group's import among them. It needs no `.env`.
-- `npm run build` builds the dashboard into `dashboard/dist`; then `uv run --env-file .env -m uvicorn backend.main:app` serves the app and the dashboard on port 8000. Deployment is in `docs/TECH_STACK.md`.
+- `npm run build` builds the dashboard into `src/undercover/dashboard/dist`; then `uv run --env-file .env -m uvicorn backend.main:app` serves the app and the dashboard on port 8000. Deployment is in `docs/TECH_STACK.md`.
 
 ## The live trial
 

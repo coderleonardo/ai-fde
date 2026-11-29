@@ -136,7 +136,7 @@ course material.
 | `AGENTS.md` | What a coding agent reads first | **Rewrite** for your project, keeping its shape: the context, the "start here" reading list, the agent's role, the build cycle |
 | `docs/SPEC.md`, `docs/BRAND.md`, `docs/TECH_STACK.md`, `docs/STATUS.md` | UnderCover's requirements, look, stack and status | **Rewrite**: the human writes `SPEC.md` and `BRAND.md`; adapt `TECH_STACK.md`; reset `STATUS.md` |
 | `docs/<BRIEF>.md` + `docs/PLAN_<BRIEF>.md` | UnderCover's per-build briefs and plans | **Remove**; keep one pair as an example of the format if useful |
-| `backend/`, `agent/`, `dashboard/`, `e2e/` | The UnderCover implementation (FastAPI, LangGraph, React/Vite, Playwright) | **Reference or starting point**: keep the stack and structure, replace the domain code |
+| `src/undercover/backend/`, `src/undercover/agent/`, `src/undercover/dashboard/`, `src/undercover/e2e/` | The UnderCover implementation (FastAPI, LangGraph, React/Vite, Playwright) | **Reference or starting point**: keep the stack and structure, replace the domain code |
 | `docs/notes/summary-and-examples/` | My study notes | **Optional**: keep as a reference |
 | `labs/`, `data/`, `context/`, `setup/`, `guides/`, `assets/`, `docs/notes/_extracted/` | Ed Donner's course material | **Remove.** It belongs to the course and isn't covered by this repo's license |
 
@@ -176,8 +176,8 @@ flowchart LR
 
 The framework above is applied end-to-end in this codebase:
 
-- **Product** — `backend/` (FastAPI + SQLite/Supabase), `dashboard/` (React/Vite/TS),
-  `agent/` (claim agent, swarm dispatcher, improver on LangGraph), `e2e/` tests.
+- **Product** — `src/undercover/backend/` (FastAPI + SQLite/Supabase), `src/undercover/dashboard/` (React/Vite/TS),
+  `src/undercover/agent/` (claim agent, swarm dispatcher, improver on LangGraph), `src/undercover/e2e/` tests.
 - **The skill** — [`.agents/skills/agentic-project-lifecycle/`](.agents/skills/agentic-project-lifecycle/):
   the framework packaged as an [Agent Skill](https://agentskills.io) for coding agents,
   with its own README, MIT license and test prompts.

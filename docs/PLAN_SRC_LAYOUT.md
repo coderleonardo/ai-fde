@@ -116,9 +116,9 @@ Success criteria:
 
 Success criteria:
 
-- [ ] `grep -rnE "\`(backend|agent|dashboard|e2e)/" AGENTS.md README.md docs/STATUS.md docs/TECH_STACK.md docs/CODE_STANDARDS.md docs/PROCESS.md` finds only the path-mapping rule
-- [ ] `docs/STATUS.md` says how to run everything with the new paths
-- [ ] Commit
+- [x] `grep -rnE "\`(backend|agent|dashboard|e2e)/" AGENTS.md README.md docs/STATUS.md docs/TECH_STACK.md docs/CODE_STANDARDS.md docs/PROCESS.md` finds only the path-mapping rule (found: that rule, the folder list under `src/undercover/` in `AGENTS.md`, and the deployment package's own layout in `docs/TECH_STACK.md`, which keeps `backend/` at its root)
+- [x] `docs/STATUS.md` says how to run everything with the new paths
+- [x] Commit
 
 ### Phase 5: Live checks
 
