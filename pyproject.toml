@@ -35,6 +35,18 @@ dependencies = [
     "uvicorn>=0.54.0",
 ]
 
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+# The code lives in src/undercover/, and its import names stay backend and agent:
+# the editable install puts src/undercover/ on the path.
+[tool.hatch.build.targets.wheel]
+packages = ["src/undercover/backend", "src/undercover/agent"]
+
+[tool.hatch.build]
+dev-mode-dirs = ["src/undercover"]
+
 [dependency-groups]
 dev = [
     "pytest>=9.1.1",
@@ -53,7 +65,7 @@ server = [
 ]
 
 [tool.ruff]
-include = ["backend/**/*.py", "agent/**/*.py"]
+include = ["src/undercover/backend/**/*.py", "src/undercover/agent/**/*.py"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "SIM", "UP", "PL", "S", "PT", "FAST", "C90", "PLR1702"]
@@ -67,19 +79,20 @@ max-complexity = 10
 "*/tests/*" = ["S101", "PLR2004"]
 
 [tool.pytest.ini_options]
-testpaths = ["backend", "agent"]
-pythonpath = ["."]
+testpaths = ["src/undercover/backend", "src/undercover/agent"]
+pythonpath = ["src/undercover"]
 addopts = "--import-mode=importlib --cov --cov-report=term-missing"
 
 [tool.coverage.run]
-source = ["backend", "agent"]
+source = ["src/undercover/backend", "src/undercover/agent"]
 omit = ["*/tests/*"]
 
 [tool.coverage.report]
 fail_under = 80
 
 [tool.pyright]
-include = ["backend", "agent"]
+include = ["src/undercover/backend", "src/undercover/agent"]
+extraPaths = ["src/undercover"]
 venvPath = "."
 venv = ".venv"
 pythonVersion = "3.12"

@@ -1,0 +1,37 @@
+from agent import tools
+from agent.tests.stubs import stub
+from langchain.agents import create_agent
+
+
+def schema(tool) -> set[str]:
+    return set(tool.tool_call_schema.model_json_schema()["properties"])
+
+
+def test_the_worker_tools():
+    assert [t.name for t in tools.CLAIM_TOOLS] == [
+        "get_claim",
+        "get_policy",
+        "get_customer",
+        "list_sections",
+        "read_section",
+        "calculate_payout",
+        "record_decision",
+    ]
+
+
+def test_the_model_never_sets_the_claim_or_the_run():
+    for tool in tools.CLAIM_TOOLS:
+        assert not schema(tool) & {"claim_id", "run_id", "runtime"}, tool.name
+
+
+def test_a_worker_reads_the_claim_in_its_context():
+    worker = create_agent(
+        stub(("get_claim", {})),
+        tools=tools.CLAIM_TOOLS,
+        context_schema=tools.ClaimContext,
+    )
+    messages = worker.invoke(
+        {"messages": [{"role": "user", "content": "Go."}]},
+        context=tools.ClaimContext("CLM-1002", None),
+    )["messages"]
+    assert '"claim_id": "CLM-1002"' in messages[2].text

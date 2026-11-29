@@ -1,0 +1,156 @@
+# Plan: the product's code in `src/undercover/`
+
+The student asked to move the code that runs UnderCover (the backend, the agent, the dashboard and the end-to-end tests) into `src/undercover/`, to clean up the repo, now rather than after the course. Everything that works today must keep working: `npm run dev`, `npm run seed`, `npm run build`, `npm run check`, `uv run -m agent`, the deployment, and the labs still to come. Nothing about the product's behavior changes, so no reseed is needed.
+
+The student's notes before the build: this is their own repo, not a fork of Ed's, and the import names stay the same as long as that breaks nothing. Their own change to `labs/week3day2_lab2.ipynb` (the local AWS emulator) was committed first, as `098fb5b`, before anything moved.
+
+## The approach
+
+**The folders move; the Python import names stay `backend` and `agent`.** `src/undercover/` is a plain folder, not a Python package. The project becomes installable (hatchling), and `uv sync` installs it in editable mode with `src/undercover/` on the path, so `import backend` and `import agent` work from anywhere: the repo root, `labs/`, uvicorn, pytest and the scripts. That keeps every name the course relies on:
+
+| Relies on | Where | After the move |
+|---|---|---|
+| `backend.main.handler` | Lab 2 and Week 3 Day 3's Lambda function | unchanged |
+| `backend.main:app` | `npm run dev`, Render's start command (free route) | unchanged |
+| `uv run -m agent CLM-1001` | `STATUS.md`, Week 3 Day 3's lab, the free labs | unchanged |
+| `from agent.entrypoint import app` | Week 3 Day 4's `runtime/main.py` | unchanged |
+| `uv run -m backend.seed` | `npm run seed` | unchanged |
+
+The alternative, a real `undercover` package with imports such as `undercover.backend.main`, would change every import and every one of those names. It would also make Day 4's runtime zip carry an `undercover/` package around the agent. It gains nothing a reader of the repo would see, so we don't take it (Decision 1).
+
+**One place finds the data.** Today the backend finds `data/` as `backend/..`. After the move, the repo has it at `src/undercover/backend/../../../data`, while the Lambda package has `data/` beside `backend/`. A new `backend/paths.py` holds `ROOT`, the nearest folder above the backend that has `data/` in it, which holds in both layouts. `DATA` and the dashboard's build folder come from it, and `seed.py`, `db.py`, `dashboard.py` and the tests use them instead of their own `Path(__file__)` arithmetic. The dashboard's build stays beside the backend in both layouts (`src/undercover/dashboard/dist` in the repo, `dashboard/dist` in the package), so its path is still relative to the backend.
+
+## The layout after the move
+
+```
+src/undercover/
+  backend/        the FastAPI backend (import name: backend)
+  agent/          the UnderCover Agent (import name: agent)
+  dashboard/      the React dashboard (Vite root)
+  e2e/            Playwright specs and the Python stand-ins
+  conftest.py     the tests' shared fixtures (from the repo root)
+```
+
+These stay at the root:
+- **Config the tools look for at the root:** `package.json`, `package-lock.json`, `pyproject.toml`, `uv.lock`, `playwright.config.ts`, `tsconfig.json`, `eslint.config.js`, `lefthook.yml`, `.gitignore`.
+- **The business's and the course's folders:** `data/`, `docs/`, `labs/`, `guides/`, `setup/`, `assets/`, `context/`, `community_contributions/`, `tools/`.
+- **`monitor.py`,** the course's spend monitor, which the labs run as `uv run monitor.py`.
+
+`runtime/` and `agentcore/` arrive on Week 3 Day 4 and go to the root, where that brief and its labs expect them (Decision 3).
+
+## Phases
+
+### Phase 1: Move the Python code and make it importable
+
+- `git mv backend agent e2e dashboard src/undercover/` and `git mv conftest.py src/undercover/`, so git keeps each file's history. Delete the stray root `__pycache__/`.
+- `pyproject.toml`:
+  - a `[build-system]` (hatchling);
+  - `[tool.hatch.build.targets.wheel] packages = ["src/undercover/backend", "src/undercover/agent"]`, so the wheel's top-level packages are `backend` and `agent`;
+  - `[tool.hatch.build] dev-mode-dirs = ["src/undercover"]`, so the editable install puts `src/undercover/` on the path;
+  - ruff's `include`, pytest's `testpaths` and `pythonpath`, coverage's `source` and pyright's `include` and `extraPaths`, all pointed at `src/undercover/...`.
+- `backend/paths.py` with `ROOT`, `DATA` and `BUILD`, used by `seed.py`, `db.py` (the SQLite default), `dashboard.py`, the e2e auth stand-in's `handlers.json` and the tests that read `data/`.
+- `uv sync`, then check the editable install.
+
+Success criteria:
+
+- [x] `git log --follow src/undercover/backend/claims.py` shows the file's history from before the move
+- [x] From the repo root and from `labs/`: `uv run python -c "import backend.main, agent.harness"` works
+- [x] `grep -rn "Path(__file__)" src/undercover/backend src/undercover/e2e --include=*.py` finds only `backend/paths.py` and the instructions folders (`seed.py`, `records.py`, `rounds.py`), which sit beside their code
+- [x] A test: `paths.DATA` is the repo's `data/` folder, and `paths.BUILD` is `src/undercover/dashboard/dist`
+- [x] `npm run check:python`'s parts pass (ruff, pyright, pytest: 282 tests at 98.5%). The TypeScript side is fixed in Phase 2, and the pre-commit hook's globs with it
+- [x] Commit
+
+### Phase 2: The dashboard, the end-to-end tests and the tooling
+
+- `package.json` scripts:
+  - `dev:backend` reloads on `src/undercover/backend`;
+  - `dev:dashboard` and `build` become `vite src/undercover/dashboard`;
+  - `check:ts` points prettier, eslint and vitest (`--root src/undercover/dashboard`) at the new folders;
+  - `format` points prettier there too.
+- `dashboard/vite.config.ts`: `envDir` goes three levels up to the repo root, where `.env` is (`../../..`).
+- `tsconfig.json`'s `include`, `eslint.config.js`'s `files` globs and `lefthook.yml`'s globs point at `src/undercover/...`.
+- `playwright.config.ts`:
+  - `testDir` and `outputDir` move;
+  - the stand-ins start with `cwd: "src/undercover"`, so `uv run -m e2e.agent_stand_in` still finds them, and `e2e` isn't installed as a package;
+  - the dashboard's dev server runs on `src/undercover/dashboard`.
+- `.gitignore` entries that name `backend/`, `dashboard/` or `e2e/` folders move too.
+
+Success criteria:
+
+- [ ] `npm run check` passes in full with `.env` moved aside: Python, the server group's import, prettier, eslint, tsc, vitest at 80%, Playwright
+- [ ] `npm run build` writes `src/undercover/dashboard/dist` with no warnings, with and without `.env`
+- [ ] The pre-commit hook runs the Python checks for a change under `src/undercover/agent/` and the TypeScript checks for one under `src/undercover/dashboard/`
+- [ ] `git status --ignored` shows no build output, coverage or test results left unignored by the move
+- [ ] Commit
+
+### Phase 3: The deployment and the notebooks
+
+**The server group's check.** `--only-group server` installs no project, so it runs from `src/undercover/`: `uv run --isolated --only-group server --directory src/undercover python -c "import backend.main"`. uv still finds `pyproject.toml` above that folder; this is verified, with a fallback if not.
+
+**Notebooks.** Each edit changes only the lines that name a folder:
+
+- `labs/week3day2_lab2.ipynb` and `labs/week3day3.ipynb`: the package copies `backend` from `../src/undercover/backend`, `data` from `../data`, and the build from `../src/undercover/dashboard/dist`. The handler `backend.main.handler`, `!cd .. && npm run build` and `uv run -m agent` are unchanged. The copy also leaves out `*.db`, since the local SQLite file would otherwise go into the package.
+- `labs/week3day2_lab2free.ipynb` (Render): the start command `uv run --no-sync uvicorn backend.main:app …` is unchanged. It needs Render's build step to install the project, and the notebook's build command is checked for that.
+- Week 3 Day 4 and Day 5's labs name only `agentcore/` and `runtime/`, which stay at the root, and npm scripts, which stay the same. No edit.
+- `labs/week3day2_lab2.ipynb` holds your emulator change, committed as `098fb5b`; the path edit goes on top of it.
+
+**Week 3 Day 4's files** in `setup/setup_week3day4/` are the platform team's and stay as they are. Their CDK stack copies `agent/` from the repo root into the runtime's zip (`copyCode(join(root, 'agent'), …)`). When Lab 1 moves them in, that line becomes `join(root, 'src', 'undercover', 'agent')`. The plan writes this down in `AGENTS.md` (Phase 4) rather than changing a future day's files now.
+
+Success criteria:
+
+- [ ] `npm run check:server` passes and leaves `.venv` as it was
+- [ ] The Lambda package, built in a temporary folder exactly as the edited Lab 2 cell builds it, holds `backend/`, `data/` and `dashboard/dist/` and no `.db` file. Lambda's handler, run from that folder in a clean Python, answers a Function URL event for `/api/health` and serves `index.html` at `/`, and the zip is under 50 MB
+- [ ] Both edited notebooks are valid JSON, `nbformat` validates them, and `git diff` shows only the path lines changed
+- [ ] `grep` finds no `../backend`, `../agent` or `../dashboard` left in `labs/*.ipynb`
+- [ ] Commit
+
+### Phase 4: The documents and the agent's instructions
+
+- `AGENTS.md`:
+  - The Folders section lists `src/undercover/` and its four folders.
+  - A rule under "The builds": the briefs and Ed's branches use the old layout, so `backend/x` in a brief, a note or `git show origin/<branch>:backend/x` means `src/undercover/backend/x` here, and the same for `agent/`, `dashboard/` and `e2e/`. Import names don't change.
+  - A note under Week 3 Day 4: after Lab 1 moves `runtime/` and `agentcore/` to the root, point the CDK stack's agent copy at `src/undercover/agent`.
+- `README.md`'s repo map and template section.
+- `docs/STATUS.md`, `docs/TECH_STACK.md` (including Deployment's package contents), `docs/CODE_STANDARDS.md` and `docs/PROCESS.md`: every path. Earlier plans (`docs/PLAN*.md`) are records of what was built at the time, and stay as they are.
+- `tools/aws-emulator-setup.md` is checked for paths, and needs none.
+
+Success criteria:
+
+- [ ] `grep -rnE "\`(backend|agent|dashboard|e2e)/" AGENTS.md README.md docs/STATUS.md docs/TECH_STACK.md docs/CODE_STANDARDS.md docs/PROCESS.md` finds only the path-mapping rule
+- [ ] `docs/STATUS.md` says how to run everything with the new paths
+- [ ] Commit
+
+### Phase 5: Live checks
+
+No reseed. On the free route (`MODEL_NAME=openai/gpt-oss-120b`), since OpenRouter isn't in use.
+
+- [ ] `npm run dev` starts all three, and Dana Whitfield signs in at http://localhost:5173 and sees the queue (Playwright)
+- [ ] A claim run from the dashboard is worked and decided; `uv run -m agent <claim>` from the repo root works one
+- [ ] `npm run seed` runs, and is then left alone (it isn't run unless needed, as it resets the data)
+- [ ] After `npm run build`, the backend alone on port 8000 serves the dashboard, and Dana signs in and sees the claims
+- [ ] Commit the record of these checks
+
+### Phase 6: Review before handover
+
+Review the whole diff (`git diff <first commit>^ --stat -M`, then the content) against `docs/CODE_STANDARDS.md`:
+- a path still computed on its own rather than from `backend/paths.py`;
+- a tool config still pointing at the old folders;
+- a notebook edit beyond the path lines;
+- anything left at the root that belongs in `src/undercover/`.
+
+Write the findings and their fixes below, under "Review before handover", and run `npm run check`.
+
+- [ ] Findings and fixes written below
+- [ ] `npm run check` green with `.env` moved aside
+- [ ] Commit
+
+## Decisions for you to review
+
+1. **Import names stay `backend` and `agent`.** This keeps the Lambda handler, Render's start command, `uv run -m agent`, Day 4's runtime and every lab's commands unchanged. The cost is that `src/undercover/` is a folder rather than a Python package, so the import names don't say "undercover". If you'd rather have `undercover.backend`, every import changes, the deployment's handler and Render's command change, and Day 4's runtime needs its zip rebuilt around a package.
+2. **Editing the course's notebooks** (two notebooks, a few lines each). This is your own repo, so the edits are yours to keep; if you ever copy in a newer version of one of those notebooks from the course, change its path lines again.
+3. **`runtime/` and `agentcore/` go to the root on Week 3 Day 4,** as the brief expects, with one line of the CDK stack pointed at `src/undercover/agent`. They could move into `src/undercover/` too, but that means changing the platform team's `agentcore.json` and CDK paths on the day they arrive, and the AgentCore CLI expects `agentcore/` where it is run. We'd leave that for after the course.
+4. **Comparing with Ed's branches** works through the path rule in `AGENTS.md`. `git diff` between his branch and ours shows every product file as moved, so comparisons go file by file with `git show origin/<branch>:backend/x` against `src/undercover/backend/x`.
+
+## Review before handover
+
+(Filled in during Phase 6.)
