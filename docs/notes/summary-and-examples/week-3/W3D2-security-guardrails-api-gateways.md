@@ -82,8 +82,28 @@ credentials. **Policies: log-only first, then enforce.**
 
 ### AWS Bedrock AgentCore
 
-A suite for agents: **Gateway** (APIs → MCP tools), **Policy** (Cedar rules per call),
-**Identity** (keys/secrets), **Memory**, **Runtime**, Observability, and more.
+AgentCore is a suite of managed AWS services for running agents in production. Each one
+solves one problem you would otherwise build yourself:
+
+| Service | What it's for | In this course |
+|---|---|---|
+| **Gateway** | Turns existing APIs into MCP tools for agents, in one place where you control who may call which tool | Day 2: the app's eight agent routes become the claim agent's tools |
+| **Policy** | A policy engine the Gateway asks about **every** tool call; rules are written in Cedar | Day 2: forbid any `pay_claim` over $1,000 |
+| **Identity** | Stores the credentials agents use (API keys, OAuth) and injects them into calls, so the agent never holds them | Day 2: keeps the app's API key and adds it as `X-API-Key` |
+| **Observability** | Metrics and traces in CloudWatch, including the Policy's allow/deny decisions | Day 2: counting the Policy's decisions |
+| **Memory** | Long-term memory for agents (semantic, preference, summary, episodic) | Day 3 |
+| **Runtime** | Serverless hosting for the agent itself, with a session per conversation | Day 4 |
+| Harness, Evaluations, Optimization, Registry, Code Interpreter, Browser, Web Search, Payments | A managed agent loop, trace-based scoring, prompt-change testing, an agent/MCP catalogue, a code sandbox, a cloud browser, search as a tool, and paying for APIs | not used in the course |
+
+The general AWS services Lab 2 relies on, and why each is there:
+
+| Service | What it's for | In Lab 2 |
+|---|---|---|
+| **Lambda** | Runs code on demand, with no server to manage; you pay per request | Runs the backend and serves the dashboard |
+| **Lambda Function URL** | A free public HTTPS address for a Lambda function | The app's address; public, so the API key and handler sign-in are required |
+| **IAM** (roles, policies, SigV4) | Who may do what in the account; SigV4 is how AWS requests are signed with those credentials | A role for the function (run and log only), a role for the Gateway (fetch the key, use the Policy), and signed calls to the Gateway |
+| **Secrets Manager** | Encrypted storage for secrets | Where Identity keeps the API key |
+| **CloudWatch** | Logs and metrics | The function's logs (with a retention period) and the Policy's decision counts |
 
 ## Best-practice examples
 
@@ -270,7 +290,9 @@ behind a public **Function URL**.
   resource permissions, or every request gets a 403. The first request after idle takes a
   few seconds (a cold start).
 
-**Part 2 — the AgentCore Gateway.**
+**Part 2 — the AgentCore Gateway.** The Gateway sits between the agent and the app. It
+publishes the app's routes as MCP tools, checks who is calling, asks the Policy, and adds
+the app's API key, so none of that lives in the agent's code.
 
 - **The API key lives in AgentCore Identity**, as an API-key credential provider backed by
   AWS Secrets Manager. The Gateway fetches it and adds it to each call; the agent never
@@ -356,7 +378,7 @@ The Lambda app stays (it costs nothing idle) for Day 3. Watch spend afterwards w
 **Lab challenge.** Add a third Cedar policy that refuses `record_decision` when the
 decision is an approval with a payout over $5,000, and run it in log-only mode first.
 
-### The product brief (`SECURE.md`) — four steps before a public address
+### The product changes — four steps before a public address
 
 The brief, from information security, turns the labs into product requirements:
 
@@ -403,9 +425,8 @@ The brief, from information security, turns the labs into product requirements:
 - Lab 2 ([`labs/week3day2_lab2.ipynb`](../../../../labs/week3day2_lab2.ipynb)): deploy to
   Lambda, create the Gateway, call tools from Python signed with SigV4, add the Cedar
   Policy log-only, try a $4,800 and a $400 payment, enforce, then tear down.
-- Brief: [`labs/week3day2_product_SECURE.md`](../../../../labs/week3day2_product_SECURE.md) →
-  `docs/SECURE.md`; adds the `UNDERCOVER_API_KEY` (`X-API-Key` on every route), the model
-  check, the agent's OpenAPI doc, and a Lambda-ready package. Reference:
+- The product build adds the agent's API key (`X-API-Key` on every agent route), the model
+  check, the agent's own OpenAPI document and a Lambda-ready package. Reference:
   `git checkout week3day2-end`.
 
 ## Pitfalls & best practices
@@ -423,6 +444,5 @@ The brief, from information security, turns the labs into product requirements:
 - Deck: `FDE W3D2.pptx` (extract: [`../_extracted/FDE_W3D2.txt`](../../_extracted/FDE_W3D2.txt)).
 - Repo: [`labs/week3day2_lab1.ipynb`](../../../../labs/week3day2_lab1.ipynb),
   [`labs/week3day2_lab2.ipynb`](../../../../labs/week3day2_lab2.ipynb),
-  [`labs/week3day2_product_SECURE.md`](../../../../labs/week3day2_product_SECURE.md),
   [`backend/main.py`](../../../../backend/main.py),
   [`data/company.json`](../../../../data/company.json), [`data/security/`](../../../../data/security).
