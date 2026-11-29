@@ -90,7 +90,7 @@ Success criteria:
 **Notebooks.** Each edit changes only the lines that name a folder:
 
 - `labs/week3day2_lab2.ipynb` and `labs/week3day3.ipynb`: the package copies `backend` from `../src/undercover/backend`, `data` from `../data`, and the build from `../src/undercover/dashboard/dist`. The handler `backend.main.handler`, `!cd .. && npm run build` and `uv run -m agent` are unchanged. The copy also leaves out `*.db`, since the local SQLite file would otherwise go into the package.
-- `labs/week3day2_lab2free.ipynb` (Render): the start command `uv run --no-sync uvicorn backend.main:app …` is unchanged. It needs Render's build step to install the project, and the notebook's build command is checked for that.
+- `labs/week3day2_lab2free.ipynb` (Render): its build command installs only the `server` group (`uv sync --frozen --only-group server`), not the project, so `backend` wouldn't import from the repo root. Built: the start command gains `--app-dir src/undercover` (uvicorn's own option), one line in a markdown table. Checked: with that group alone, the command serves `/api/health` and the dashboard, and without the option it fails with "No module named 'backend'".
 - Week 3 Day 4 and Day 5's labs name only `agentcore/` and `runtime/`, which stay at the root, and npm scripts, which stay the same. No edit.
 - `labs/week3day2_lab2.ipynb` holds your emulator change, committed as `098fb5b`; the path edit goes on top of it.
 
@@ -99,10 +99,10 @@ Success criteria:
 Success criteria:
 
 - [x] `npm run check:server` passes, from `src/undercover` with `--directory` (done in Phase 2, as `npm run check` needs it)
-- [ ] The Lambda package, built in a temporary folder exactly as the edited Lab 2 cell builds it, holds `backend/`, `data/` and `dashboard/dist/` and no `.db` file. Lambda's handler, run from that folder in a clean Python, answers a Function URL event for `/api/health` and serves `index.html` at `/`, and the zip is under 50 MB
-- [ ] Both edited notebooks are valid JSON, `nbformat` validates them, and `git diff` shows only the path lines changed
-- [ ] `grep` finds no `../backend`, `../agent` or `../dashboard` left in `labs/*.ipynb`
-- [ ] Commit
+- [x] The Lambda package, built in a temporary folder exactly as the edited Lab 2 cell builds it (run from `labs/`): 20.2 MB, no `.db`, and in a clean Python 3.12 with nothing from the repo, `backend.main` loads from the package, `DATA` is the package's `data/`, and the handler answers `/api/health` 200, `/` and `/claims/CLM-1001` with `index.html`, `/api/nothing` a JSON 404. Original criterion: The Lambda package, built in a temporary folder exactly as the edited Lab 2 cell builds it, holds `backend/`, `data/` and `dashboard/dist/` and no `.db` file. Lambda's handler, run from that folder in a clean Python, answers a Function URL event for `/api/health` and serves `index.html` at `/`, and the zip is under 50 MB
+- [x] The three edited notebooks (Render's free one too) are valid JSON, `nbformat` validates them, and `git diff` shows only the path lines changed
+- [x] `grep` finds no `../backend`, `../agent` or `../dashboard` left in `labs/*.ipynb`
+- [x] Commit
 
 ### Phase 4: The documents and the agent's instructions
 
