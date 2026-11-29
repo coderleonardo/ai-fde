@@ -58,12 +58,28 @@
 
 ## 7. Phased build (with per-phase success criteria)
 
-List the build in phases a human can review and verify. Each phase states what it builds
-and how you'll know it's done.
+List the build in phases (usually 5–6) a human can review and verify. Each phase states
+what it builds, then checkbox criteria you can verify yourself: tests that pass, commands
+and their output, pages checked. The last phase is always a review of the whole build.
 
-- **Phase A — <name>:** builds <...>. Done when: <measurable criteria; checks pass>.
-- **Phase B — <name>:** builds <...>. Done when: <...>.
-- **Phase C — <name>:** builds <...>. Done when: <...>.
+### Phase A — <name>
+Builds: <...>
+- [ ] <verifiable criterion, e.g. `pytest tests/test_ingest.py` passes>
+- [ ] <verifiable criterion>
+
+### Phase B — <name>
+Builds: <...>
+- [ ] <verifiable criterion>
+
+### Phase C — <name>
+Builds: <...>
+- [ ] <verifiable criterion>
+
+### Final phase — Review before handover
+- [ ] The whole diff reviewed against `CODE_STANDARDS.md`; findings fixed
+- [ ] Evals run on the held-out set; results vs. target recorded
+- [ ] The go/no-go checklist passes for every phase
+- [ ] `STATUS.md` is current
 
 ## 8. Handover & adoption (Phase 8)
 

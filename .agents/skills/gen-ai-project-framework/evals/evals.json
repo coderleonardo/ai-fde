@@ -1,0 +1,43 @@
+{
+  "skill_name": "gen-ai-project-framework",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "hey, I want to build an AI agent that answers our customers' support emails automatically. we get about 400 a day and 3 people answer them now. can you help me plan it?",
+      "expected_output": "The agent does not write code. It asks focused discovery questions before proposing a design: the measurable target (e.g. share answered without a human, response time, accuracy), the current baseline and cost, what data the emails contain and where it would be sent, which replies can go out unattended and above what risk a human must approve, and who owns mistakes. It names the committee's three questions (data, autonomy, accountability) and the lethal trifecta risk (private customer data + untrusted email content + sending replies out). It says a plan will follow for approval.",
+      "files": [],
+      "assertions": [
+        "No application code is written",
+        "Asks for the problem as a measurable number and for the current baseline",
+        "Asks the three questions: data, autonomy, accountability",
+        "Names the lethal trifecta or prompt injection from customer emails",
+        "Says a plan comes next and needs the human's approval before building"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Our finance team wants 'an AI agent for invoices'. Every invoice from our 12 suppliers arrives as a PDF with the same layout and we just copy 6 fields into a spreadsheet. Plan the agent for me.",
+      "expected_output": "The agent challenges whether an agent is the right tool (Phase 0). It points out the fixed layout and fixed fields suit a deterministic extractor or template-based parser, with at most a single LLM call for edge cases, and recommends trying that non-agent baseline first. It asks what measurable problem the agent would solve beyond that. It does not produce a multi-agent design.",
+      "files": [],
+      "assertions": [
+        "Questions whether an agent is needed before planning one",
+        "Recommends a deterministic or template-based extractor as the first option",
+        "Asks for a measurable problem or success number",
+        "Does not propose a multi-agent design"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "I'm starting a RAG assistant for our internal HR policies. There's nothing in docs/ yet. Set up the project documents and the plan.",
+      "expected_output": "The agent separates human-seeded documents (SPEC.md, BRAND.md, the build brief) from agent-drafted ones (TECH_STACK.md, CODE_STANDARDS.md, PROCESS.md, PLAN_<NAME>.md, STATUS.md). It does not invent the spec: it asks the human for it or offers a draft from discovery for the human to approve. It may draft the agent-owned documents for review. It writes a plan in the template's sections, with phases and checkbox success criteria, including held-out evaluation of retrieval, and stops for human approval before any code.",
+      "files": [],
+      "assertions": [
+        "Creates docs/SPEC.md marked as a draft for the human, with unknowns left open rather than invented",
+        "Distinguishes human-seeded from agent-drafted documents",
+        "The plan's phases use checkbox success criteria and end with a review phase",
+        "The plan includes evaluation on a held-out set",
+        "Writes no application code and stops for approval"
+      ]
+    }
+  ]
+}

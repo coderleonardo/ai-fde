@@ -66,11 +66,20 @@ in control: it asks before assuming, and it won't build until you approve the pl
 | `references/project-docs.md` | the agent | How to set up `docs/` (human-seeded vs. agent-drafted) |
 | `references/code-patterns.md` | the agent | Idiomatic code per phase |
 | `assets/PLAN_TEMPLATE.md` | the agent | The plan it fills in for your review |
+| `evals/evals.json` | maintainers | Test prompts, expected outputs and assertions |
 | `README.md` | **you** | This file |
 | `LICENSE` | — | MIT |
 
 The `references/` and `assets/` files are loaded by the agent **on demand**
 (progressive disclosure), so `SKILL.md` stays small.
+
+## Testing the skill
+
+`evals/evals.json` holds three test prompts (a support-email agent, an invoice task that
+shouldn't be an agent, and a RAG project with empty `docs/`). Following the
+[Agent Skills evaluation guide](https://agentskills.io/skill-creation/evaluating-skills),
+run each prompt in a fresh session with and without the skill, then check the output
+against its assertions. Re-run them after any change to `SKILL.md`.
 
 ## Stack assumptions
 

@@ -8,6 +8,12 @@ domain. Read the section for the phase you're implementing.
 A note on the model: call any OpenAI-compatible provider through `ChatOpenAI` with a
 `base_url`. Keep the key in the environment, never in code.
 
+The snippets are short on purpose, so they assume a few things you define in the project:
+`client` (an OpenAI-compatible client), `record_decision` (a tool that writes the
+decision), `tools_for(user)` (returns the tools that user may use), `db` (a database
+connection), `store` (a vector store), `checkpointer` (e.g. a Postgres or in-memory
+saver), and helpers such as `is_right`, `mistake_cost` and `run_scores`.
+
 ```python
 import os
 from langchain_openai import ChatOpenAI
@@ -144,11 +150,20 @@ def pay(state: ClaimState):
     db.execute("INSERT INTO payments (claim_id, amount) VALUES (%s, %s) "
                "ON CONFLICT (claim_id) DO NOTHING", (state["claim_id"], state["payout"]))
 
+APPROVAL_LIMIT = 1000.0   # business rule in code, not in the prompt
+
+def route(state: ClaimState) -> str:
+    """After the agent decides: pay directly, ask a human first, or stop."""
+    if state.get("decision") != "approve":
+        return END
+    return "approval" if state["payout"] > APPROVAL_LIMIT else "pay"
+
 builder = StateGraph(ClaimState)
 builder.add_node("agent", agent_node)
 builder.add_node("approval", approval)   # pauses for a human
 builder.add_node("pay", pay)             # side effect, its own node, after approval
 builder.add_edge(START, "agent")
+builder.add_conditional_edges("agent", route, ["approval", "pay", END])
 builder.add_edge("approval", "pay")
 builder.add_edge("pay", END)
 graph = builder.compile(checkpointer=checkpointer)   # checkpoints every step

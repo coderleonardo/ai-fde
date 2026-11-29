@@ -1,7 +1,8 @@
 ---
 name: gen-ai-project-framework
-description: A phase-by-phase framework for planning and building a new generative-AI or agentic-AI project. Use at the start of any gen-AI/agent project, and throughout development, to run discovery, decide whether an agent is even the right tool, design the smallest thing that works, define evals up front, add durability/security/human-in-the-loop, and produce a reviewable build plan. Trigger when the user wants to start, scope, plan, architect or review an AI agent, LLM feature, RAG system, or agentic application.
+description: A phase-by-phase framework for planning and building a new generative-AI or agentic-AI project, from "is an agent the right tool?" to handover. Use when starting, scoping, planning or architecting an AI agent, LLM feature, RAG system or agentic application, or when setting up its project documents and build plan. Runs discovery by asking questions, defines evals up front, adds durability, security and human-in-the-loop, and produces a plan the human approves before any code. Not for routine code review or debugging of an existing agent.
 license: MIT (see LICENSE)
+compatibility: Works in any skills-compatible coding agent. The code patterns assume Python with LangChain/LangGraph and Langfuse, and an OpenAI-compatible model provider.
 metadata:
   author: coderleonardo
   version: "1.0"
@@ -31,7 +32,10 @@ fact is unknown, **ask** (see the question bank) rather than assume.
 2. **Run discovery by asking questions**, not by guessing. Read
    `references/discovery-questions.md` and ask the ones that aren't already answered.
    Always get specific answers to the committee's three questions (data, autonomy,
-   accountability) before proposing anything that ships.
+   accountability) before proposing anything that ships. **Check the lethal trifecta in
+   your first reply:** if the project reads private data, ingests untrusted content
+   (emails, uploads, web pages, tool results) and can send anything out, say so up front,
+   name prompt injection as the attack, and ask which leg can be removed.
 3. **Set up the project documents** (see "Set up the project documents" below and
    `references/project-docs.md`). Confirm the **human-seeded** docs (`SPEC.md`, `BRAND.md`,
    the build brief) exist and are approved; draft the **agent-owned** ones (tech stack,
@@ -39,12 +43,10 @@ fact is unknown, **ask** (see the question bank) rather than assume.
    ask — don't invent it.
 4. **Walk the phases in order.** For the depth of any phase, read `references/phases.md`.
 5. **Check each phase's go/no-go gate** in `references/checklists.md` before moving on.
-6. **Write the plan** using `assets/PLAN_TEMPLATE.md`, saved as `docs/PLAN_<NAME>.md` and
-   filled with the project's real answers. Write no code yet.
-7. **Human verification gate:** present the plan and **wait for the human to approve it
-   before building.** Then implement phase by phase, ticking criteria and keeping checks
-   green.
-8. **Revisit** as the build proceeds — update `STATUS.md`, and measure at handover the
+6. **Write the plan, then stop for approval.** Fill `assets/PLAN_TEMPLATE.md` and follow
+   the plan → approve → implement gate (defined once, under "Set up the project
+   documents").
+7. **Revisit** as the build proceeds — update `STATUS.md`, and measure at handover the
    evals you defined in discovery.
 
 ## The phases (checklist)
@@ -139,11 +141,10 @@ don't pass:
 
 ## Output: the plan
 
-Always end discovery with a written plan from `assets/PLAN_TEMPLATE.md`, saved to the
-project (e.g. `docs/PLAN_<NAME>.md`), covering: the problem and baseline, success criteria
-and evals, the design, the autonomy map, the security review (three questions), and the
-phased build with per-phase success criteria. Present it for review; build only after the
-human approves.
+Discovery ends with a written plan from `assets/PLAN_TEMPLATE.md`, saved to the project
+(e.g. `docs/PLAN_<NAME>.md`). It covers the problem and baseline, success criteria and
+evals, the design, the autonomy map, the security review (three questions), and the phased
+build with per-phase success criteria.
 
 ## When to read the reference files
 
