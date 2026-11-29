@@ -1,0 +1,34 @@
+MIT License
+
+Copyright (c) 2026 coderleonardo
+
+This license covers **my own contributions** in this repository — in particular the
+study notes in `docs/notes/summary-and-examples/`, the Agent Skill in
+`.agents/skills/`, my build of the product, and the lab adaptations I authored
+(for example the Groq variants and `labs/week2day2_challenge.py`).
+
+It does **not** cover the underlying course material, which originates from Ed Donner's
+course "AI FDE: The Forward Deployed Engineer & Agentic AI Architect"
+(edwarddonner.com) — including the labs, the per-build briefs, the extracted slide/
+handout text, the data, and the product spec and skeleton. That material remains the
+property of its author and is used here for personal learning; it is not relicensed by
+this file. If you want to reuse the course material, get it from, and follow the terms
+of, the original source.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of the covered material (the "Software"), to deal in the Software without
+restriction, including without limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of the Software, and to permit
+persons to whom the Software is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
