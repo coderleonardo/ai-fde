@@ -19,7 +19,7 @@ NVIDIA/AMD GPU that would require passthrough for correct detection.
 ## Build the image
 
 ```bash
-docker build -t llmfit:local -f llmfit.Dockerfile .
+docker build -t llmfit:local -f tools/llmfit.Dockerfile .   # from the repo root
 ```
 
 Rebuild only when you want a newer `llmfit` version.

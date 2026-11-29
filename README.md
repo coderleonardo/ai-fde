@@ -132,7 +132,7 @@ course material.
 | `.agents/skills/agentic-project-lifecycle/` | The Agent Skill: discovery questions, phase gates, plan template, code patterns | **Keep as is.** Your coding agent uses it to run the framework |
 | `docs/PROCESS.md`, `docs/CODE_STANDARDS.md` | How to plan, build and review; how to write the code | **Keep**, adjust any rules that don't fit |
 | `lefthook.yml`, `package.json` scripts, `pyproject.toml`, `eslint.config.js`, `tsconfig.json`, `playwright.config.ts` | The quality gate: format, lint, types, tests and end-to-end tests on every commit | **Keep** |
-| `monitor.py`, `aws-emulator-setup.md` | AWS spend monitor; running AWS locally on an emulator | **Keep** if you deploy to AWS |
+| `monitor.py`, `tools/` (`aws-emulator-setup.md` and its scripts, the llmfit Docker files) | AWS spend monitor; running AWS locally on an emulator | **Keep** if you deploy to AWS |
 | `AGENTS.md` | What a coding agent reads first | **Rewrite** for your project, keeping its shape: the context, the "start here" reading list, the agent's role, the build cycle |
 | `docs/SPEC.md`, `docs/BRAND.md`, `docs/TECH_STACK.md`, `docs/STATUS.md` | UnderCover's requirements, look, stack and status | **Rewrite**: the human writes `SPEC.md` and `BRAND.md`; adapt `TECH_STACK.md`; reset `STATUS.md` |
 | `docs/<BRIEF>.md` + `docs/PLAN_<BRIEF>.md` | UnderCover's per-build briefs and plans | **Remove**; keep one pair as an example of the format if useful |

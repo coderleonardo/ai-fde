@@ -166,8 +166,8 @@ These are in `~/.bashrc`, so they work in every new terminal. They don't change 
 their own — you run them when you want to switch a shell:
 
 ```bash
-alias aws-emu='source ~/Desktop/courses/udemy-ai-fde/aws-emulator-on.sh'
-alias aws-emu-off='source ~/Desktop/courses/udemy-ai-fde/aws-emulator-off.sh'
+alias aws-emu='source ~/Desktop/courses/udemy-ai-fde/tools/aws-emulator-on.sh'
+alias aws-emu-off='source ~/Desktop/courses/udemy-ai-fde/tools/aws-emulator-off.sh'
 ```
 
 - `aws-emu` — switch the current shell to the emulator (starts it if needed).
@@ -182,7 +182,7 @@ This line in `~/.bashrc` makes **every new interactive terminal** start the emul
 and point at it automatically, no command required:
 
 ```bash
-source ~/Desktop/courses/udemy-ai-fde/aws-emulator-global.sh
+source ~/Desktop/courses/udemy-ai-fde/tools/aws-emulator-global.sh
 ```
 
 The global script only acts on interactive shells and waits at most ~3s for health, so a
@@ -260,7 +260,7 @@ kill "$(pgrep -f 'aws-emulator -p 9297')"   # clean stop: deletes ~/.aws/emulato
 
 With **global mode on**, opening a new terminal after this will start the emulator again
 (`aws-emulator-global.sh` does that). To stop it and keep it stopped, also comment out the
-`source ~/Desktop/courses/udemy-ai-fde/aws-emulator-global.sh` line in `~/.bashrc`.
+`source ~/Desktop/courses/udemy-ai-fde/tools/aws-emulator-global.sh` line in `~/.bashrc`.
 
 ## Upgrade
 
