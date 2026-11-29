@@ -169,7 +169,7 @@ def approval(state: ClaimState):
     return {"approved_by": answer["handler"]}
 
 # later, when a human approves:
-graph.invoke(Command(resume={"handler": "Dana Whitfield"}), config)
+graph.invoke(Command(resume={"handler": "the approver's id"}), config)
 ```
 
 ## Phase 6 — Security: least-privilege + layered guardrails

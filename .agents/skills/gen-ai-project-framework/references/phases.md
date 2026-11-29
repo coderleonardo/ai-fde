@@ -1,7 +1,8 @@
 # Phases in depth
 
 Read the section for the phase you're in. Each gives what to decide, how to decide it, and
-the worked example from the UnderCover build (a travel-insurer claim agent).
+a worked example. The running example is a **claims agent** (a travel insurer that decides
+insurance claims) — it's illustrative; adapt it to your own domain.
 
 ## Phase 0 — Is an agent the right tool?
 
@@ -17,7 +18,7 @@ solve it?
 - Three traps to reject: the "Agent for X" with no problem; mirroring a human org chart
   with one agent per role; trusting plausible output as accurate.
 
-Example: UnderCover handlers decide a queue of claims by hand. Measurable: share of claims
+Example: claims handlers decide a queue of claims by hand. Measurable: share of claims
 settled straight through, at handler-level accuracy. The baseline is a single LLM call per
 claim before any agent.
 

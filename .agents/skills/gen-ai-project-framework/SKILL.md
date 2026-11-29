@@ -1,10 +1,11 @@
 ---
 name: gen-ai-project-framework
 description: A phase-by-phase framework for planning and building a new generative-AI or agentic-AI project. Use at the start of any gen-AI/agent project, and throughout development, to run discovery, decide whether an agent is even the right tool, design the smallest thing that works, define evals up front, add durability/security/human-in-the-loop, and produce a reviewable build plan. Trigger when the user wants to start, scope, plan, architect or review an AI agent, LLM feature, RAG system, or agentic application.
-license: MIT
+license: MIT (see LICENSE)
 metadata:
   author: coderleonardo
   version: "1.0"
+  source: "Distilled from Ed Donner's course 'AI FDE: The Forward Deployed Engineer & Agentic AI Architect' (edwarddonner.com)"
 ---
 
 # Building a generative-AI project
@@ -13,6 +14,11 @@ A reusable method for taking an agentic/LLM project from an idea to production. 
 across the **whole** development process: run discovery first, design the smallest thing
 that works, then layer in evaluation, durability, security and deployment. Produce a plan
 the human reviews before any build.
+
+> This framework is distilled from Ed Donner's course *"AI FDE: The Forward Deployed
+> Engineer & Agentic AI Architect"* ([edwarddonner.com](https://edwarddonner.com/)). The
+> concepts and the worked example (a claims agent) originate there; this skill packages
+> them for reuse.
 
 Ground every answer in the user's actual project — do not invent requirements. Where a
 fact is unknown, **ask** (see the question bank) rather than assume.
