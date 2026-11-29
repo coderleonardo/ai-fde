@@ -1,7 +1,5 @@
 # A Framework for Building Agentic AI Projects
 
-![An alien in disguise joins a line of travelers](assets/undercover.jpg)
-
 A practical, reusable playbook for taking an agentic AI project from an idea to production
 — the decisions, guardrails and checks that apply to **any** such project, not just this
 one. It's distilled from building **UnderCover** (a fictional travel insurer's claims
