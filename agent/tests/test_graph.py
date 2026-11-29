@@ -4,7 +4,7 @@ from langchain_core.messages import AIMessage, ToolMessage
 from langchain_core.runnables import RunnableConfig
 
 from agent import checkpoints, graph, harness
-from agent.tests.stubs import StoppingModel, decision, stub
+from agent.tests.stubs import StoppingModel, check, decision, stub
 from agent.tools import ClaimContext
 from backend.main import app
 from backend.tests.signin import as_both, as_handler
@@ -25,7 +25,7 @@ def steps() -> list[str]:
 
 def saved_graph():
     """The claim graph as a fresh process would build it, on the saved threads."""
-    return graph.build(stub(), "Instructions.", checkpoints.saver())
+    return graph.build(stub(), check(), "Instructions.", checkpoints.saver())
 
 
 def sign_off() -> None:
@@ -119,13 +119,13 @@ def test_a_backend_refusal_reaches_the_model_and_the_run_goes_on(models):
 
 
 def test_the_agent_node_retries_the_model():
-    worker = graph.build(stub(), "Instructions.", checkpoints.saver())
+    worker = graph.build(stub(), check(), "Instructions.", checkpoints.saver())
     assert worker.builder.nodes["agent"].retry_policy
 
 
 def test_the_model_sees_its_instructions_first():
     llm = stub()
-    worker = graph.build(llm, "Instructions.", checkpoints.saver())
+    worker = graph.build(llm, check(), "Instructions.", checkpoints.saver())
     worker.invoke(
         {"messages": [AIMessage("Hi")], "claim_id": CLAIM, "model_calls": 0},
         CONFIG,

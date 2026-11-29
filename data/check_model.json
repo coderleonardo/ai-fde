@@ -1,0 +1,6 @@
+{
+  "model": "openai/gpt-6-luna",
+  "reasoning_efforts": ["none"],
+  "input_price": 0.10,
+  "output_price": 0.50
+}

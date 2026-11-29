@@ -18,6 +18,9 @@ from agent import api, checkpoints, claims, graph, tracing
 from agent.tools import ClaimContext
 
 GROQ_BASE_URL = "https://api.groq.com/openai/v1"
+OPENROUTER_URL = "https://openrouter.ai"  # the judge's setting, OPENROUTER_URL
+CHECK_MODEL = "openai/gpt-6-luna"
+CHECK_EFFORT = "none"
 DEFAULT_EFFORT = "default"  # no reasoning effort is sent
 STEP_RESULT_LENGTH = 120
 WAITING = "Waiting for a handler's sign-off"
@@ -28,10 +31,15 @@ working: set[str] = set()
 working_lock = Lock()
 
 
+def free_model() -> str | None:
+    """The one model everything runs on when MODEL_NAME is set, as on the free route."""
+    return os.getenv("MODEL_NAME")
+
+
 def model_settings(config: dict) -> tuple[str, str]:
     """The model and reasoning effort a version runs on: its own, or with MODEL_NAME
-    set, as on the free route, that model at the default effort."""
-    free = os.getenv("MODEL_NAME")
+    set, that model at the default effort."""
+    free = free_model()
     if free:
         return free, DEFAULT_EFFORT
     return config["model"], config["reasoning_effort"]
@@ -57,6 +65,28 @@ def model(config: dict) -> ChatOpenAI:
         timeout=120,
         max_retries=5,
         reasoning_effort=None if effort == DEFAULT_EFFORT else effort,
+    )
+
+
+def check_model() -> ChatOpenAI:
+    """The model of the check for hidden instructions: GPT-6 Luna on OpenRouter with
+    no reasoning, or with MODEL_NAME set, that model with no reasoning effort set."""
+    free = free_model()
+    if free:
+        return ChatOpenAI(
+            model=free,
+            base_url=GROQ_BASE_URL,
+            api_key=SecretStr(os.environ["GROQ_API_KEY"]),
+            timeout=120,
+            max_retries=5,
+        )
+    return ChatOpenAI(
+        model=CHECK_MODEL,
+        base_url=f"{os.getenv('OPENROUTER_URL', OPENROUTER_URL)}/api/v1",
+        api_key=SecretStr(os.environ["OPENROUTER_API_KEY"]),
+        reasoning_effort=CHECK_EFFORT,
+        timeout=120,
+        max_retries=5,
     )
 
 
@@ -96,7 +126,9 @@ def advance(
     dispatch.
     """
     version, tags = configuration(run_id)
-    worker = graph.build(model(version), version["instructions"], checkpoints.saver())
+    worker = graph.build(
+        model(version), check_model(), version["instructions"], checkpoints.saver()
+    )
     config = tracing.config(claim_id, thread_id, tags)
     config["configurable"] = {"thread_id": thread_id}
 

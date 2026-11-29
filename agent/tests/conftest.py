@@ -3,6 +3,7 @@ from fastapi.testclient import TestClient
 from langchain_core.language_models import BaseChatModel
 
 from agent import api, checkpoints, dispatcher, graph, harness
+from agent.tests.stubs import StubCheck, check
 from backend.main import app
 
 
@@ -29,5 +30,18 @@ def models(monkeypatch):
     def use(*llms: BaseChatModel) -> None:
         queue = list(llms)
         monkeypatch.setattr(harness, "model", lambda config: queue.pop(0))
+
+    return use
+
+
+@pytest.fixture(autouse=True)
+def checks(monkeypatch):
+    """Give every claim a stub check that passes it, unless a test scripts one."""
+    current = {"check": check()}
+    monkeypatch.setattr(harness, "check_model", lambda: current["check"])
+
+    def use(*answers) -> StubCheck:
+        current["check"] = check(*answers)
+        return current["check"]
 
     return use

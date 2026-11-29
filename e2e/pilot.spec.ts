@@ -31,7 +31,7 @@ test("the queue lists the claims and opens one", async ({ page }) => {
   await expect(
     page.getByRole("heading", { name: "Claims queue" }),
   ).toBeVisible();
-  await expect(page.locator(".table-wrap tbody tr")).toHaveCount(25);
+  await expect(page.locator(".table-wrap tbody tr")).toHaveCount(26);
   await page.getByRole("link", { name: "CLM-1001" }).click();
   await expect(page.getByText("Airport hotel, one night")).toBeVisible();
   await expect(page.getByText("UnderCover Premium")).toBeVisible();

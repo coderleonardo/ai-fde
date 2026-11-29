@@ -1,6 +1,7 @@
 """The claim worker as a LangGraph graph: its state, its nodes and its edges.
 
-The nodes take the place of the worker's middleware: the agent node counts the
+The nodes take the place of the worker's middleware: the screen node checks the
+claim for hidden instructions before the model sees it, the agent node counts the
 model calls and retries the model, the tools node hands the backend's refusals to
 the model, and the graph waits for a sign-off and pays.
 """
@@ -23,11 +24,12 @@ from langgraph.prebuilt import ToolNode
 from langgraph.runtime import Runtime
 from langgraph.types import RetryPolicy, interrupt
 
-from agent import api
+from agent import api, screening
 from agent.tools import CLAIM_TOOLS, ClaimContext
 
 CALL_LIMIT = 30
 RETRY_DELAY = 5.0
+CHECK_ATTEMPTS = 3
 
 
 class ClaimState(TypedDict):
@@ -67,6 +69,13 @@ def decided(messages: list[AnyMessage]) -> bool:
         and m.status != "error"
         for m in messages
     )
+
+
+def after_screen(state: ClaimState) -> str:
+    """Hand the claim to the model, unless the check referred it."""
+    if api.get_claim(state["claim_id"])["decision"] is not None:
+        return END
+    return "agent"
 
 
 def after_agent(state: ClaimState) -> str:
@@ -110,11 +119,33 @@ def record_usage(reply: AIMessage, context: ClaimContext) -> None:
 
 
 def build(
-    model: BaseChatModel, instructions: str, saver: BaseCheckpointSaver
+    model: BaseChatModel,
+    check: BaseChatModel,
+    instructions: str,
+    saver: BaseCheckpointSaver,
 ) -> ClaimGraph:
-    """Build the claim worker around a model and its instructions, saving every step."""
+    """Build the claim worker around a model, the check's model and the instructions,
+    saving every step."""
     bound = model.bind_tools(CLAIM_TOOLS)
     system = SystemMessage(instructions)
+    screener = screening.screener(check)
+
+    def screen(state: ClaimState, runtime: Runtime[ClaimContext]) -> dict:
+        """Check what the customer wrote for instructions, once, at the start.
+
+        Each call is recorded with its cost, retries included. A claim with an
+        instruction is referred, and the claim agent's model never sees it.
+        """
+        claim_id = state["claim_id"]
+        result = screener.invoke(screening.prompt(api.get_claim(claim_id)))
+        record_usage(result["raw"], runtime.context)
+        found = result["parsed"]
+        if found is None:
+            raise screening.UnreadableCheck(str(result["parsing_error"]))
+        api.record_step(claim_id, screening.step(found))
+        if found.instructions_found:
+            api.record_decision(claim_id, screening.referral(found))
+        return {}
 
     def agent(state: ClaimState, runtime: Runtime[ClaimContext]) -> dict:
         """Call the model with the conversation so far, up to the call limit.
@@ -132,12 +163,22 @@ def build(
 
     builder = StateGraph(ClaimState, context_schema=ClaimContext)
     builder.add_node(
+        "screen",
+        screen,
+        retry_policy=RetryPolicy(
+            initial_interval=RETRY_DELAY,
+            max_attempts=CHECK_ATTEMPTS,
+            retry_on=screening.UnreadableCheck,
+        ),
+    )
+    builder.add_node(
         "agent", agent, retry_policy=RetryPolicy(initial_interval=RETRY_DELAY)
     )
     builder.add_node("tools", ToolNode(CLAIM_TOOLS, handle_tool_errors=refusal))
     builder.add_node("sign_off", sign_off)
     builder.add_node("pay", pay)
-    builder.add_edge(START, "agent")
+    builder.add_edge(START, "screen")
+    builder.add_conditional_edges("screen", after_screen)
     builder.add_conditional_edges("agent", after_agent)
     builder.add_edge("tools", "agent")
     builder.add_edge("sign_off", "pay")

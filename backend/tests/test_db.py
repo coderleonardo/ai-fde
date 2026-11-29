@@ -32,7 +32,7 @@ def test_reseeding_starts_again_from_data():
     client.post("/api/claims/CLM-1001/start", json={"thread_id": "t1"})
     seed.reseed(db.engine())
     claims = client.get("/api/claims").json()
-    assert len(claims) == 25
+    assert len(claims) == 26
     assert {c["status"] for c in claims} == {"waiting"}
 
 

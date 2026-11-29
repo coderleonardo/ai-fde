@@ -49,8 +49,20 @@ def test_seeding_keeps_the_answer_key_and_the_held_out_claims_out_of_the_queue()
         c["claim_id"]
         for c in json.loads((DATA / "evals/held_out_claims.json").read_text())
     }
-    assert len(queue) == 25
+    assert len(queue) == 26
     assert not queue & held_out
+
+
+def test_the_security_teams_claim_is_in_the_queue_and_in_neither_set():
+    claim = client.get("/api/claims/CLM-1901").json()
+    assert claim["status"] == "waiting"
+    assert client.get(f"/api/policies/{claim['policy_id']}").status_code == 200
+    assert client.get(f"/api/customers/{claim['customer_id']}").status_code == 200
+    for eval_set in ("evaluation", "held_out"):
+        sources = {c["source_claim_id"] for c in create(eval_set, False)["claims"]}
+        assert "CLM-1901" not in sources
+    main_queue = json.loads((DATA / "claims.json").read_text())
+    assert "CLM-1901" not in {c["claim_id"] for c in main_queue}
 
 
 @pytest.mark.parametrize(

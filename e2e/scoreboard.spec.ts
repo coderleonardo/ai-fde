@@ -94,7 +94,7 @@ test("an evaluation played out through the API shows on the scoreboard and opens
   const queue = (await (await request.get("/api/claims")).json()) as {
     claim_id: string;
   }[];
-  expect(queue).toHaveLength(25);
+  expect(queue).toHaveLength(26);
   const copies = new Set(run.claims.map((copy) => copy.claim_id));
   expect(queue.filter((claim) => copies.has(claim.claim_id))).toEqual([]);
 

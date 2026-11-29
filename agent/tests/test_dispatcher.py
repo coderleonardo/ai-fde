@@ -76,7 +76,7 @@ def test_never_more_than_n_claims_are_worked_at_once(monkeypatch):
     monkeypatch.setattr(harness, "work_in_run", stand_in)
     dispatcher.dispatch(new_dispatch(3), 3)
     assert most[0] == 3
-    assert len(worked) == 25
+    assert len(worked) == 26
     assert all(c["status"] == "decided" for c in api.list_claims())
 
 

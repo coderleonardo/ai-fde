@@ -70,12 +70,13 @@ def test_a_full_run_looks_up_sections_and_records_the_decision(run):
 
 def test_the_worker_reads_its_own_claim(run):
     run(stub(("get_claim", {})))
-    assert steps()[1].startswith('get_claim returned: {"claim_id": "CLM-1001"')
+    assert steps()[2].startswith('get_claim returned: {"claim_id": "CLM-1001"')
 
 
 def test_steps_are_recorded_in_order(run):
     run(stub(read("manual", 99)))
-    assert steps()[:3] == [
+    assert steps()[:4] == [
+        "Security check: no instructions. The customer only describes the loss.",
         'Calling read_section({"document": "manual", "number": 99})',
         "read_section returned: Refused (404): No section 99 in the manual",
         "Finished: Done.",

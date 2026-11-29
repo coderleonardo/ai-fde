@@ -18,4 +18,4 @@ def test_the_database_is_seeded_at_startup(tmp_path, monkeypatch):
     monkeypatch.setenv("UNDERCOVER_DB", str(tmp_path / "new.db"))
     assert not inspect(engine()).has_table("claims")
     with TestClient(app):
-        assert len(client.get("/api/claims").json()) == 25
+        assert len(client.get("/api/claims").json()) == 26

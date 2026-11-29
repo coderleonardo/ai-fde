@@ -1,9 +1,12 @@
 import json
 
+import pytest
 from fastapi.testclient import TestClient
 
+from backend.db import engine
 from backend.main import app
 from backend.seed import DATA
+from backend.settings import price
 from backend.tests.signin import MARCUS, as_agent, as_both, as_handler
 
 client = TestClient(app, headers=as_both())
@@ -97,3 +100,10 @@ def test_the_models_allowed_with_their_efforts_and_prices(monkeypatch):
             "output_price": 0,
         }
     ]
+
+
+def test_the_checks_model_is_priced_but_not_a_model_allowed():
+    with engine().connect() as db:
+        assert price(db, "openai/gpt-6-luna", 1000, 100) == pytest.approx(0.00015)
+    allowed = {m["model"] for m in client.get("/api/models").json()}
+    assert "openai/gpt-6-luna" not in allowed

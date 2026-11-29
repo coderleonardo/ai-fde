@@ -15,6 +15,7 @@ router = APIRouter()
 
 PLATFORM = "platform"
 MODELS = "models"
+CHECK_MODEL = "check_model"
 FREE_EFFORT = "default"
 
 
@@ -46,9 +47,15 @@ def models_allowed(db: Connection) -> list[AllowedModel]:
     return [AllowedModel(**model) for model in json.loads(setting(db, MODELS))]
 
 
+def check_model(db: Connection) -> AllowedModel:
+    """The model of the check for instructions hidden in a claim, with its price."""
+    return AllowedModel.model_validate_json(setting(db, CHECK_MODEL))
+
+
 def price(db: Connection, model: str, input_tokens: int, output_tokens: int) -> float:
-    """What a model call cost, from its tokens; nothing for a model not allowed."""
-    for allowed in models_allowed(db):
+    """What a model call cost, from its tokens: a model allowed or the check's model,
+    and nothing for any other."""
+    for allowed in [*models_allowed(db), check_model(db)]:
         if allowed.model == model:
             return (
                 input_tokens * allowed.input_price

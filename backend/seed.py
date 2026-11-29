@@ -80,8 +80,13 @@ def load_answer_key(conn: Connection) -> None:
 
 
 def load_records(conn: Connection) -> None:
-    """Load the claims, the records, the settings and the answer key from data/."""
-    conn.execute(insert(claims), [claim_row(claim) for claim in load("claims.json")])
+    """Load the claims, the records, the settings and the answer key from data/.
+
+    The security team's claims in data/security/ join the queue with their policies
+    and customers. Their handler's decisions stay out, so no evaluation picks them.
+    """
+    queue = load("claims.json") + load("security/claims.json")
+    conn.execute(insert(claims), [claim_row(claim) for claim in queue])
     load_answer_key(conn)
     for table, key, name in [
         (policies, "policy_id", "policies.json"),
@@ -89,7 +94,10 @@ def load_records(conn: Connection) -> None:
     ]:
         conn.execute(
             insert(table),
-            [{key: row[key], "data": json.dumps(row)} for row in load(name)],
+            [
+                {key: row[key], "data": json.dumps(row)}
+                for row in load(name) + load(f"security/{name}")
+            ],
         )
     conn.execute(
         insert(handlers),
@@ -107,6 +115,7 @@ def load_records(conn: Connection) -> None:
         "company": json.dumps(company),
         "platform": json.dumps(platform),
         "models": json.dumps(load("models.json")),
+        "check_model": json.dumps(load("check_model.json")),
         "current_config_version": "1",
         "current_recipe_version": "1",
         "plans": json.dumps(load("plans.json")),

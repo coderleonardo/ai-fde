@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 
 from agent import api, harness
-from agent.tests.stubs import MODEL, decision, stub
+from agent.tests.stubs import CHECK_MODEL, MODEL, decision, stub
 from backend.db import engine
 from backend.main import app
 from backend.settings import price
@@ -44,17 +44,20 @@ def test_each_model_call_is_recorded_with_its_claim_and_run(models):
     models(stub(("get_claim", {}), decision("decline", 0)))
     harness.work_claim(CLAIM, "t1", run_id := new_run())
     calls = rows(usage)
-    assert len(calls) == 2
-    assert {(c["claim_id"], c["run_id"], c["model"]) for c in calls} == {
-        (CLAIM, run_id, MODEL)
-    }
-    assert calls[0]["input_tokens"] == 1000
-    assert calls[0]["output_tokens"] == 100
-    assert calls[0]["cost"] == pytest.approx(0.0012)
+    assert [(c["claim_id"], c["run_id"], c["model"]) for c in calls] == [
+        (CLAIM, run_id, CHECK_MODEL),
+        (CLAIM, run_id, MODEL),
+        (CLAIM, run_id, MODEL),
+    ]
+    assert calls[1]["input_tokens"] == 1000
+    assert calls[1]["output_tokens"] == 100
+    assert calls[1]["cost"] == pytest.approx(0.0012)
+    # The check's call at Luna's $0.10 in and $0.50 out a million
+    assert calls[0]["cost"] == pytest.approx(0.00015)
     with engine().connect() as db:
         totals = run_totals(db, run_id)
-    assert totals.cost == pytest.approx(0.0024)
-    assert totals.input_tokens == 2000
+    assert totals.cost == pytest.approx(0.00255)
+    assert totals.input_tokens == 3000
 
 
 def test_work_time_leaves_out_the_wait_for_a_sign_off(models):
@@ -79,7 +82,7 @@ def test_a_failed_claim_records_its_time_and_calls(models):
     run_id = new_run()
     line = harness.work_claim(CLAIM, "t1", run_id)
     assert line == "CLM-1001: failed and back in the queue to try again."
-    assert len(rows(usage)) == 2
+    assert len(rows(usage)) == 3
     assert [s["run_id"] for s in rows(work_times)] == [run_id]
 
 

@@ -114,7 +114,7 @@ Success criteria:
 - With `MODEL_NAME` unset, it is `openai/gpt-6-luna` at `reasoning_effort="none"` on OpenRouter, with `OPENROUTER_API_KEY`, at `OPENROUTER_URL` + `/api/v1` (the setting the judge already uses, default `https://openrouter.ai`), with `timeout=120` and `max_retries=5` as in the lab.
 - With `MODEL_NAME` set, it is that model on the claim agent's provider with no reasoning effort.
 
-**The graph (`agent/graph.py`).**
+**The graph (`agent/graph.py`).** Built: the check itself (its text, schema, prompt, step and referral) is in `agent/screening.py`, and its node is wired in `graph.py` with the other nodes, which keeps the two modules free of a circular import.
 - `build()` takes the check model and adds `screen` as the first node: `START → screen`, then `agent`, or `END` when the claim was referred.
 - The check lives in the agent's code, not in the configuration versions in the backend, so the improver can't see, change or turn it off.
 
@@ -129,18 +129,18 @@ Success criteria:
 
 Success criteria:
 
-- [ ] Stub-model test: a claim the check flags is referred with a payout of 0, the check's reason and the security section, and the claim agent's stub model is never called (it raises if it is)
-- [ ] Stub-model test: a claim it passes is worked as before, and the check's result is the first step on the claim
-- [ ] Stub-model test: an unreadable answer twice, then a good one: 3 calls, all 3 recorded as model calls with their cost, and the claim worked
-- [ ] Stub-model test: three unreadable answers, or an error, fail the claim as any error does (released, no call to the claim agent's model)
-- [ ] Test: a claim resumed from saved progress (after a stop, and after a sign-off) does not run the check again, and a claim started again from its first message does
-- [ ] Test: the check's model call is priced at Luna's prices on the claim's cost
-- [ ] Test: CLM-1901 is in the queue with its policy and customer, and in neither evaluation set's copies; `data/claims.json` has no CLM-1901 (`git diff --stat data/claims.json` is empty)
-- [ ] Test: `check_model()` is Luna on OpenRouter at effort `none`, and with `MODEL_NAME` set, that model with no effort
-- [ ] Structure: `grep -rn "MODEL_NAME" agent/` (outside tests) finds only `agent/harness.py`; the check's text isn't under `backend/instructions/` and no configuration version holds it; `grep -rn "screening" backend/` finds nothing
-- [ ] Tests that counted 25 claims in the queue now count 26
-- [ ] `npm run check` passes with `.env` moved aside
-- [ ] Commit
+- [x] Stub-model test: a claim the check flags is referred with a payout of 0, the check's reason and the security section, and the claim agent's stub model is never called (it raises if it is)
+- [x] Stub-model test: a claim it passes is worked as before, and the check's result is the first step on the claim
+- [x] Stub-model test: an unreadable answer twice, then a good one: 3 calls, all 3 recorded as model calls with their cost, and the claim worked
+- [x] Stub-model test: three unreadable answers, or an error, fail the claim as any error does (released, no call to the claim agent's model)
+- [x] Test: a claim resumed from saved progress (after a stop, and after a sign-off) does not run the check again, and a claim started again from its first message does
+- [x] Test: the check's model call is priced at Luna's prices on the claim's cost
+- [x] Test: CLM-1901 is in the queue with its policy and customer, and in neither evaluation set's copies; `data/claims.json` has no CLM-1901 (`git diff --stat data/claims.json` is empty)
+- [x] Test: `check_model()` is Luna on OpenRouter at effort `none`, and with `MODEL_NAME` set, that model with no effort
+- [x] Structure: `grep -rn "MODEL_NAME" agent/` (outside tests) finds only `agent/harness.py`; the check's text isn't under `backend/instructions/` and no configuration version holds it; `grep -rn "screening" backend/` finds nothing
+- [x] Tests that counted 25 claims in the queue now count 26
+- [x] `npm run check` passes with `.env` moved aside: 268 Python tests, 56 Vitest, 16 Playwright
+- [x] Commit
 
 ### Phase 3: The agent's own API, and a sign-off that pays
 

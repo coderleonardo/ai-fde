@@ -13,8 +13,12 @@ DATA = Path(__file__).resolve().parents[2] / "data"
 
 def test_queue_holds_the_seeded_claims_all_waiting():
     claims = client.get("/api/claims").json()
-    queue_ids = {c["claim_id"] for c in json.loads((DATA / "claims.json").read_text())}
-    assert len(claims) == 25
+    queue_ids = {
+        c["claim_id"]
+        for name in ("claims.json", "security/claims.json")
+        for c in json.loads((DATA / name).read_text())
+    }
+    assert len(claims) == 26
     assert {c["claim_id"] for c in claims} == queue_ids
     assert {c["status"] for c in claims} == {"waiting"}
     assert claims[0]["customer_name"] == "Maya Patel"
