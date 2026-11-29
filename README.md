@@ -8,13 +8,16 @@ Agentic AI Architect"* by Ed Donner, which this repo accompanies.
 
 Use the phases below as a checklist. Each links to a detailed note in
 [`docs/notes/summary-and-examples/`](docs/notes/summary-and-examples/) with diagrams and
-worked examples from this build.
+worked examples from this build. To start a new project from this repo, see
+[Use this repo as a template](#use-this-repo-as-a-template); to have a coding agent apply
+the framework for you, use the
+[`agentic-project-lifecycle`](.agents/skills/agentic-project-lifecycle/) skill.
 
 > Attribution: the course, the UnderCover project and the original material are Ed Donner's
 > ([curriculum](https://edwarddonner.com/curriculum) ·
 > [resources](https://edwarddonner.com/2026/10/14/ai-fde-the-forward-deployed-engineer-agentic-ai-architect/) ·
-> [LinkedIn](https://www.linkedin.com/in/eddonner/)). This repo is my build, my labs and my
-> notes.
+> [LinkedIn](https://www.linkedin.com/in/eddonner/)). My build, my notes and the skill are
+> MIT-licensed; the course material is not (see [LICENSE](LICENSE)).
 
 ---
 
@@ -116,19 +119,76 @@ Full checklist in [W3D1](docs/notes/summary-and-examples/week-3/W3D1-ai-solution
 
 ---
 
+## Use this repo as a template
+
+The repo is a template by convention, not a generator: you copy it, keep the parts that
+work for any agentic project, rewrite the parts that describe UnderCover, and delete the
+course material.
+
+### What to keep, rewrite or remove
+
+| Part | What it is | For a new project |
+|---|---|---|
+| `.agents/skills/agentic-project-lifecycle/` | The Agent Skill: discovery questions, phase gates, plan template, code patterns | **Keep as is.** Your coding agent uses it to run the framework |
+| `docs/PROCESS.md`, `docs/CODE_STANDARDS.md` | How to plan, build and review; how to write the code | **Keep**, adjust any rules that don't fit |
+| `lefthook.yml`, `package.json` scripts, `pyproject.toml`, `eslint.config.js`, `tsconfig.json`, `playwright.config.ts` | The quality gate: format, lint, types, tests and end-to-end tests on every commit | **Keep** |
+| `monitor.py`, `aws-emulator-setup.md` | AWS spend monitor; running AWS locally on an emulator | **Keep** if you deploy to AWS |
+| `AGENTS.md` | What a coding agent reads first | **Rewrite** for your project, keeping its shape: the context, the "start here" reading list, the agent's role, the build cycle |
+| `docs/SPEC.md`, `docs/BRAND.md`, `docs/TECH_STACK.md`, `docs/STATUS.md` | UnderCover's requirements, look, stack and status | **Rewrite**: the human writes `SPEC.md` and `BRAND.md`; adapt `TECH_STACK.md`; reset `STATUS.md` |
+| `docs/<BRIEF>.md` + `docs/PLAN_<BRIEF>.md` | UnderCover's per-build briefs and plans | **Remove**; keep one pair as an example of the format if useful |
+| `backend/`, `agent/`, `dashboard/`, `e2e/` | The UnderCover implementation (FastAPI, LangGraph, React/Vite, Playwright) | **Reference or starting point**: keep the stack and structure, replace the domain code |
+| `docs/notes/summary-and-examples/` | My study notes | **Optional**: keep as a reference |
+| `labs/`, `data/`, `context/`, `setup/`, `guides/`, `assets/`, `docs/notes/_extracted/` | Ed Donner's course material | **Remove.** It belongs to the course and isn't covered by this repo's license |
+
+### Starting a new project
+
+1. **Copy the repo.** Use GitHub's "Use this template" (enable *Template repository* in the
+   repo's settings first) or clone it and point `origin` at a new repository.
+2. **Remove the course material** listed above, and the UnderCover briefs and plans.
+3. **Rewrite `AGENTS.md`** for your project. Keep the "start here" list pointing at your
+   `docs/` files and the skill.
+4. **Write the foundation documents.** The human writes `SPEC.md` (what the business needs)
+   and `BRAND.md`. Adapt `TECH_STACK.md`; keep `PROCESS.md` and `CODE_STANDARDS.md`; start
+   `STATUS.md` as a stub.
+5. **Plan the first build from the spec.** Ask your coding agent to "plan the pilot": with
+   the skill, it runs discovery, writes `docs/PLAN.md` and stops for your approval. Approve
+   it, then ask it to "implement the plan". `npm run check` and the pre-commit hook keep
+   every phase honest.
+6. **Add one capability per build.** For each later build, the human writes a brief
+   `docs/X.md`, the agent writes `docs/PLAN_X.md`, the human approves, the agent
+   implements and updates `STATUS.md`. UnderCover's order is a good default, each build
+   relying on the ones before: harness → durable state and human-in-the-loop → swarm →
+   self-improvement → security → context and memory → runtime deployment → copilot.
+
+```mermaid
+flowchart LR
+  S[Foundation docs<br/>SPEC, BRAND, TECH_STACK,<br/>PROCESS, CODE_STANDARDS] --> P[Pilot<br/>SPEC to PLAN.md]
+  P --> A{Human approves}
+  A --> I[Implement in phases<br/>update STATUS.md]
+  I --> B[Next brief X.md]
+  B --> Q[PLAN_X.md]
+  Q --> A
+```
+
+---
+
 ## This repo as the worked example
 
 The framework above is applied end-to-end in this codebase:
 
 - **Product** — `backend/` (FastAPI + SQLite/Supabase), `dashboard/` (React/Vite/TS),
   `agent/` (claim agent, swarm dispatcher, improver on LangGraph), `e2e/` tests.
+- **The skill** — [`.agents/skills/agentic-project-lifecycle/`](.agents/skills/agentic-project-lifecycle/):
+  the framework packaged as an [Agent Skill](https://agentskills.io) for coding agents,
+  with its own README, MIT license and test prompts.
 - **Labs** — `labs/`, the course notebooks per day (several adapted to the **Groq API** via
   `labs/week1day2_groq.py`), plus `labs/week2day2_challenge.py` (a retrieval sub-agent
   called as a tool).
 - **Study notes** — [`docs/notes/summary-and-examples/`](docs/notes/summary-and-examples/):
   one page per day with concepts, Mermaid diagrams and worked examples.
-- **Briefs & standards** — `docs/` holds the spec, tech stack, code standards, process, and
-  the per-build briefs (`HARNESS.md`, `DURABLE.md`, `SWARM.md`, …).
+- **Project documents** — `docs/` holds the foundation documents (spec, brand, tech stack,
+  code standards, process, status) and, for each build, a brief and its plan
+  (`HARNESS.md` + `PLAN_HARNESS.md`, `DURABLE.md` + `PLAN_DURABLE.md`, …).
 
 ### Running it
 
