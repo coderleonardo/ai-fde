@@ -1,5 +1,5 @@
 ---
-name: gen-ai-project-framework
+name: agentic-project-lifecycle
 description: A phase-by-phase framework for planning and building a new generative-AI or agentic-AI project, from "is an agent the right tool?" to handover. Use when starting, scoping, planning or architecting an AI agent, LLM feature, RAG system or agentic application, or when setting up its project documents and build plan. Runs discovery by asking questions, defines evals up front, adds durability, security and human-in-the-loop, and produces a plan the human approves before any code. Not for routine code review or debugging of an existing agent.
 license: MIT (see LICENSE)
 compatibility: Works in any skills-compatible coding agent. The code patterns assume Python with LangChain/LangGraph and Langfuse, and an OpenAI-compatible model provider.

@@ -1,4 +1,4 @@
-# gen-ai-project-framework — an Agent Skill
+# agentic-project-lifecycle — an Agent Skill
 
 A reusable [Agent Skill](https://agentskills.io) that guides a coding agent through
 **planning and building a new generative-AI / agentic-AI project** — from "should this even
@@ -39,10 +39,10 @@ agent scans:
 
 ```bash
 # example: into a project's .agents/skills/
-cp -r gen-ai-project-framework /path/to/your/project/.agents/skills/
+cp -r agentic-project-lifecycle /path/to/your/project/.agents/skills/
 ```
 
-Keep the folder name `gen-ai-project-framework` (it must match the `name` in `SKILL.md`).
+Keep the folder name `agentic-project-lifecycle` (it must match the `name` in `SKILL.md`).
 
 ## Use
 
