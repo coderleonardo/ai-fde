@@ -36,7 +36,7 @@ coverage/
 # Playwright, with the end-to-end tests' saved sign-ins
 test-results/
 playwright-report/
-e2e/.auth/
+src/undercover/e2e/.auth/
 .playwright-mcp/
 
 # AWS and AgentCore

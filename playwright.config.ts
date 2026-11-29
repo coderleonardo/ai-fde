@@ -1,7 +1,7 @@
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { defineConfig } from "@playwright/test";
-import { API_KEY } from "./e2e/agent";
+import { API_KEY } from "./src/undercover/e2e/agent";
 
 // The tests run on their own ports and a fresh database, apart from `npm run dev`.
 const backend = "http://127.0.0.1:8001";
@@ -11,26 +11,29 @@ const judge = "http://127.0.0.1:8005";
 const database = join(tmpdir(), `undercover-e2e-${String(Date.now())}.db`);
 
 export default defineConfig({
-  testDir: "e2e",
-  outputDir: "e2e/test-results",
+  testDir: "src/undercover/e2e",
+  outputDir: "src/undercover/e2e/test-results",
   reporter: "list",
   use: { baseURL: "http://localhost:5174" },
   webServer: [
     {
       // A stand-in for the agent's service, which records what the backend hands it.
       command: "uv run -m e2e.agent_stand_in 8003",
+      cwd: "src/undercover",
       url: `${agent}/calls`,
       reuseExistingServer: false,
     },
     {
       // A stand-in for Supabase Auth, which signs the handlers in.
       command: "uv run -m e2e.auth_stand_in 8004",
+      cwd: "src/undercover",
       url: `${supabase}/auth/v1/.well-known/jwks.json`,
       reuseExistingServer: false,
     },
     {
       // A stand-in for the judge's Decisions endpoint on OpenRouter.
       command: "uv run -m e2e.judge_stand_in 8005",
+      cwd: "src/undercover",
       url: `${judge}/docs`,
       reuseExistingServer: false,
     },
@@ -49,7 +52,7 @@ export default defineConfig({
       reuseExistingServer: false,
     },
     {
-      command: "npx vite dashboard --port 5174 --strictPort",
+      command: "npx vite src/undercover/dashboard --port 5174 --strictPort",
       url: "http://localhost:5174",
       env: {
         UNDERCOVER_API: backend,

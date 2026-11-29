@@ -77,11 +77,11 @@ Success criteria:
 
 Success criteria:
 
-- [ ] `npm run check` passes in full with `.env` moved aside: Python, the server group's import, prettier, eslint, tsc, vitest at 80%, Playwright
-- [ ] `npm run build` writes `src/undercover/dashboard/dist` with no warnings, with and without `.env`
-- [ ] The pre-commit hook runs the Python checks for a change under `src/undercover/agent/` and the TypeScript checks for one under `src/undercover/dashboard/`
-- [ ] `git status --ignored` shows no build output, coverage or test results left unignored by the move
-- [ ] Commit
+- [x] `npm run check` passes in full with `.env` moved aside (checked in parts: Python 282 at 98.5%, the server group from `src/undercover` with `--directory`, 56 Vitest, 16 Playwright): Python, the server group's import, prettier, eslint, tsc, vitest at 80%, Playwright
+- [x] `npm run build` writes `src/undercover/dashboard/dist` with no warnings, with and without `.env`
+- [x] The pre-commit hook runs the Python checks for a change under `src/undercover/agent/` and the TypeScript checks for one under `src/undercover/dashboard/`
+- [x] `git status --ignored` shows no build output, coverage or test results left unignored by the move
+- [x] Commit
 
 ### Phase 3: The deployment and the notebooks
 
@@ -98,7 +98,7 @@ Success criteria:
 
 Success criteria:
 
-- [ ] `npm run check:server` passes and leaves `.venv` as it was
+- [x] `npm run check:server` passes, from `src/undercover` with `--directory` (done in Phase 2, as `npm run check` needs it)
 - [ ] The Lambda package, built in a temporary folder exactly as the edited Lab 2 cell builds it, holds `backend/`, `data/` and `dashboard/dist/` and no `.db` file. Lambda's handler, run from that folder in a clean Python, answers a Function URL event for `/api/health` and serves `index.html` at `/`, and the zip is under 50 MB
 - [ ] Both edited notebooks are valid JSON, `nbformat` validates them, and `git diff` shows only the path lines changed
 - [ ] `grep` finds no `../backend`, `../agent` or `../dashboard` left in `labs/*.ipynb`

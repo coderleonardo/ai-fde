@@ -10,5 +10,5 @@
     "skipLibCheck": true,
     "types": ["node", "vite/client"]
   },
-  "include": ["dashboard", "e2e", "playwright.config.ts"]
+  "include": ["src/undercover/dashboard", "src/undercover/e2e", "playwright.config.ts"]
 }

@@ -44,7 +44,7 @@ export default defineConfig(
     languageOptions: { globals: globals.node },
   },
   {
-    files: ["dashboard/src/**/*.tsx"],
+    files: ["src/undercover/dashboard/src/**/*.tsx"],
     extends: [
       reactHooks.configs.flat["recommended-latest"],
       jsxA11y.configs.recommended,
@@ -53,11 +53,11 @@ export default defineConfig(
     languageOptions: { globals: globals.browser },
   },
   {
-    files: ["dashboard/src/**/*.test.tsx"],
+    files: ["src/undercover/dashboard/src/**/*.test.tsx"],
     extends: [vitest.configs.recommended],
   },
   {
-    files: ["e2e/**/*.ts"],
+    files: ["src/undercover/e2e/**/*.ts"],
     extends: [playwright.configs["flat/recommended"]],
   },
   prettier,

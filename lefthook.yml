@@ -5,7 +5,7 @@ pre-commit:
   parallel: true
   jobs:
     - name: python
-      glob: "{backend,agent}/**/*.py"
+      glob: "src/undercover/{backend,agent}/**/*.py"
       group:
         piped: true
         jobs:
@@ -14,7 +14,7 @@ pre-commit:
           - run: npm run check:python
 
     - name: typescript
-      glob: ["{dashboard,e2e}/**", "*.config.*"]
+      glob: ["src/undercover/{dashboard,e2e}/**", "*.config.*"]
       group:
         piped: true
         jobs:

@@ -8,16 +8,16 @@
   "scripts": {
     "prepare": "lefthook install && playwright install chromium",
     "dev": "concurrently -k -n backend,agent,dashboard npm:dev:backend npm:dev:agent npm:dev:dashboard",
-    "dev:backend": "uv run --env-file .env -m uvicorn backend.main:app --reload --reload-dir backend",
+    "dev:backend": "uv run --env-file .env -m uvicorn backend.main:app --reload --reload-dir src/undercover/backend",
     "dev:agent": "uv run --env-file .env -m uvicorn agent.service:app --port 8002",
-    "dev:dashboard": "vite dashboard",
-    "build": "vite build dashboard",
+    "dev:dashboard": "vite src/undercover/dashboard",
+    "build": "vite build src/undercover/dashboard",
     "seed": "uv run --env-file .env -m backend.seed",
-    "format": "uv run ruff format && prettier --write -u dashboard e2e *.config.*",
+    "format": "uv run ruff format && prettier --write -u src/undercover/dashboard src/undercover/e2e *.config.*",
     "check": "npm run check:python && npm run check:server && npm run check:ts && npm run e2e",
     "check:python": "uv run ruff format --check && uv run ruff check && pyright && uv run pytest -q",
-    "check:server": "uv run --isolated --only-group server python -c \"import backend.main\"",
-    "check:ts": "prettier --check -u dashboard e2e *.config.* && eslint dashboard e2e *.config.* && tsc && vitest run --root dashboard --coverage",
+    "check:server": "uv run --isolated --only-group server --directory src/undercover python -c \"import backend.main\"",
+    "check:ts": "prettier --check -u src/undercover/dashboard src/undercover/e2e *.config.* && eslint src/undercover/dashboard src/undercover/e2e *.config.* && tsc && vitest run --root src/undercover/dashboard --coverage",
     "e2e": "playwright test"
   },
   "dependencies": {

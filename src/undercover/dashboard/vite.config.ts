@@ -8,7 +8,7 @@ export default defineConfig({
   // set win, so a build also works with no .env. Vitest reads no .env at all.
   envDir: process.env.VITEST
     ? false
-    : fileURLToPath(new URL("..", import.meta.url)),
+    : fileURLToPath(new URL("../../..", import.meta.url)),
   server: {
     proxy: { "/api": process.env.UNDERCOVER_API ?? "http://127.0.0.1:8000" },
   },
