@@ -3,7 +3,7 @@ from fastapi.testclient import TestClient
 from langchain_core.messages import AIMessage, ToolMessage
 from langchain_core.runnables import RunnableConfig
 
-from agent import checkpoints, graph, harness
+from agent import api, checkpoints, graph, harness
 from agent.tests.stubs import StoppingModel, check, decision, stub
 from agent.tools import ClaimContext
 from backend.main import app
@@ -52,10 +52,15 @@ def test_a_payout_over_the_limit_pauses_for_a_sign_off():
 
 
 @pytest.mark.usefixtures("held")
-def test_a_sign_off_resumes_the_claim_and_pays_it_once(models):
+def test_a_resume_after_the_sign_off_finishes_without_paying(models, monkeypatch):
     sign_off()
     after = stub()
     models(after)
+
+    def no_payment(claim_id: str, amount: float) -> dict:
+        raise AssertionError("the sign-off paid the claim, so nothing pays it again")
+
+    monkeypatch.setattr(api, "pay_claim", no_payment)
     assert harness.resume_claim(CLAIM) == "CLM-1001: approve, $1,250.00, paid."
     claim = get()
     assert claim["status"] == "decided"

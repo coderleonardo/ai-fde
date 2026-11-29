@@ -1,11 +1,11 @@
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import update
+from sqlalchemy import func, select, update
 
 from backend import agent_service
 from backend.db import engine
 from backend.main import app
-from backend.tables import claims
+from backend.tables import claims, payments
 from backend.tests.signin import DANA, MARCUS, PRIYA, as_agent, as_both, as_handler
 
 client = TestClient(app, headers=as_both())
@@ -59,26 +59,29 @@ def test_a_payout_of_exactly_the_limit_needs_no_sign_off():
 
 
 @pytest.mark.usefixtures("started")
-def test_payment_over_limit_is_blocked_until_sign_off(agent_calls):
+def test_a_payout_over_the_limit_is_paid_once_by_the_sign_off(agent_calls):
     assert decide("approve", 1250).json()["status"] == "awaiting_signoff"
     response = client.post(f"{CLAIM}/pay", json={"amount": 1250})
-    assert response.status_code == 409
+    assert response.status_code == 403
     claim = client.get(CLAIM).json()
     assert claim["status"] == "awaiting_signoff"
     assert claim["payment"] is None
 
-    claim = client.post(f"{CLAIM}/sign-off", headers=as_handler()).json()
-    assert claim["status"] == "in_progress"
-    assert claim["signed_off_by"] == "HND-01"
-    assert claim["signed_off_at"]
-    assert claim["payment"] is None
-    assert agent_calls == ["/claims/CLM-1001/resume"]
-
-    paid = client.post(f"{CLAIM}/pay", json={"amount": 1250}).json()
+    paid = client.post(f"{CLAIM}/sign-off", headers=as_handler()).json()
     assert paid["status"] == "decided"
+    assert paid["signed_off_by"] == "HND-01"
     assert paid["payment"]["amount"] == 1250
     assert paid["payment"]["signed_off_by"] == "HND-01"
-    assert paid["payment"]["signed_off_at"] == claim["signed_off_at"]
+    assert paid["payment"]["signed_off_at"] == paid["signed_off_at"]
+    assert agent_calls == ["/claims/CLM-1001/resume"]
+    steps = [s["text"] for s in client.get(f"{CLAIM}/steps").json()]
+    assert steps[-1] == "Signed off by Dana Whitfield and paid $1,250.00"
+
+    again = client.post(f"{CLAIM}/sign-off", headers=as_handler())
+    assert again.status_code == 409
+    assert client.post(f"{CLAIM}/pay", json={"amount": 1250}).status_code == 403
+    with engine().connect() as db:
+        assert db.execute(select(func.count()).select_from(payments)).scalar() == 1
 
 
 @pytest.mark.usefixtures("started")
@@ -92,7 +95,7 @@ def test_a_sign_off_stands_if_the_agent_cant_be_reached(monkeypatch):
 
 
 @pytest.mark.usefixtures("started")
-def test_a_payout_over_the_limit_needs_a_sign_off_whatever_its_status():
+def test_a_payment_over_the_limit_is_refused_whatever_its_status():
     decide("approve", 1250)
     with engine().begin() as conn:
         conn.execute(
@@ -100,7 +103,16 @@ def test_a_payout_over_the_limit_needs_a_sign_off_whatever_its_status():
             .where(claims.c.claim_id == "CLM-1001")
             .values(status="in_progress")
         )
-    assert client.post(f"{CLAIM}/pay", json={"amount": 1250}).status_code == 409
+    assert client.post(f"{CLAIM}/pay", json={"amount": 1250}).status_code == 403
+
+
+@pytest.mark.parametrize("claim_id", ["CLM-1901", "CLM-9999"])
+def test_a_payment_over_the_limit_is_refused_before_the_claim_is_read(claim_id):
+    response = client.post(f"/api/claims/{claim_id}/pay", json={"amount": 4800})
+    assert response.status_code == 403
+    assert response.json()["detail"] == (
+        "Payments over the approval limit of $1,000.00 are paid on a handler's sign-off"
+    )
 
 
 @pytest.mark.usefixtures("started")

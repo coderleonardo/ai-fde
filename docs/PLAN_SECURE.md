@@ -163,6 +163,8 @@ Success criteria:
 - `harness.carry_on` loses its signed-off-but-unpaid branch: that state no longer arises, since a signed-off claim is already paid.
 - `harness.resume_claim` and the service's resume route stay for the laptop's resume. The service's resume takes a claim that is signed off and decided.
 
+Built: this FastAPI keeps each included router as one `_IncludedRouter` in `app.routes`, so the document is built from FastAPI's public `iter_route_contexts`, which `get_openapi` takes as it is. The same walk now backs Phase 1's test that every route has a guard. Before, that test only saw the top-level routes; it now checks all 62 against the app's own OpenAPI operations, and all are guarded.
+
 **The dashboard.**
 - After a sign-off the claim shows as decided and paid at once. The "The agent is paying it" message goes.
 - The e2e test "a sign-off on the dashboard reaches the agent, which pays the claim" becomes "a sign-off pays the claim".
@@ -171,15 +173,15 @@ Success criteria:
 
 Success criteria:
 
-- [ ] Test: the document's operations are exactly the eight `operation_id`s, it has no `servers`, each operation's description is its one-line docstring, the payment's body has `amount`, and no operation has a parameter named for the key
-- [ ] Test: the document needs the key or a handler (401 with neither)
-- [ ] Test: a payment of $4,800 on a claim that was never approved (CLM-1901) gets a 403 that names the limit, and so does one on an unknown claim
-- [ ] Test: a sign-off pays once. One payment row records the handler, the claim is `decided`, and a second sign-off or a `pay_claim` repeat adds no payment
-- [ ] Agent test: a claim paused for sign-off, signed off through the backend, then resumed, finishes with no call to `pay_claim` (the stub `api.pay_claim` raises if called) and settles as paid
-- [ ] Structure: `grep -n "def pay\b" backend/claims.py` shows one shared payment function; no route function calls another
-- [ ] The e2e sign-off test passes with the new flow
-- [ ] `npm run check` passes with `.env` moved aside
-- [ ] Commit
+- [x] Test: the document's operations are exactly the eight `operation_id`s, it has no `servers`, each operation's description is its one-line docstring, the payment's body has `amount`, and no operation has a parameter named for the key
+- [x] Test: the document needs the key or a handler (401 with neither)
+- [x] Test: a payment of $4,800 on a claim that was never approved (CLM-1901) gets a 403 that names the limit, and so does one on an unknown claim
+- [x] Test: a sign-off pays once. One payment row records the handler, the claim is `decided`, and a second sign-off or a `pay_claim` repeat adds no payment
+- [x] Agent test: a claim paused for sign-off, signed off through the backend, then resumed, finishes with no call to `pay_claim` (the stub `api.pay_claim` raises if called) and settles as paid
+- [x] Structure: `grep -n "def pay\b" backend/claims.py` shows one shared payment function; no route function calls another
+- [x] The e2e sign-off test passes with the new flow
+- [x] `npm run check` passes with `.env` moved aside (the pre-commit hook and the Playwright run, 16 passed)
+- [x] Commit
 
 ### Phase 4: Ready for Lambda
 

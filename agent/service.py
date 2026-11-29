@@ -168,6 +168,6 @@ def run_claim(claim_id: str, tasks: BackgroundTasks) -> dict[str, str]:
 
 @app.post("/claims/{claim_id}/resume", operation_id="resume_claim", status_code=202)
 def resume_claim(claim_id: str, tasks: BackgroundTasks) -> dict[str, str]:
-    """Pick a signed-off claim back up on its thread and pay it."""
+    """Finish a claim's thread after a handler's sign-off, which paid it."""
     tasks.add_task(harness.resume_claim, claim_id)
     return {"claim_id": claim_id}

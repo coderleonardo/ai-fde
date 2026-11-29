@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from backend import (
+    agent_api,
     auth,
     claims,
     configuration,
@@ -39,6 +40,7 @@ app.include_router(evaluations.router)
 app.include_router(settings.router)
 app.include_router(configuration.router)
 app.include_router(rounds.router)
+app.include_router(agent_api.router)
 
 
 @app.get("/api/health", operation_id="health")

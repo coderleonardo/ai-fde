@@ -83,6 +83,21 @@ def add_step(db: Connection, claim_id: str, text: str) -> Step:
     return Step(step_id=step_id, at=at, text=text)
 
 
+def pay(db: Connection, claim: Claim) -> None:
+    """Record the payment of an approved claim's payout, with any sign-off, and decide
+    it. The caller commits."""
+    db.execute(
+        insert(payments).values(
+            claim_id=claim.claim_id,
+            amount=claim.payout,
+            paid_at=now(),
+            signed_off_by=claim.signed_off_by,
+            signed_off_at=claim.signed_off_at,
+        )
+    )
+    set_claim(db, claim.claim_id, status="decided")
+
+
 def start(db: Connection, claim_id: str, thread_id: str) -> Claim:
     """Mark a waiting claim as in progress on the agent's thread, or raise a 409."""
     require_status(load_claim(db, claim_id), "waiting")
@@ -250,6 +265,13 @@ def record_decision(claim_id: str, decision: DecisionIn, db: Db) -> Claim:
 )
 def pay_claim(claim_id: str, payment: PaymentIn, db: Db) -> Claim:
     """Pay an approved claim the approved amount. A repeat of it counts as done."""
+    limit = approval_limit(db)
+    if payment.amount > limit:
+        raise HTTPException(
+            403,
+            f"Payments over the approval limit of ${limit:,.2f} are paid on a "
+            "handler's sign-off",
+        )
     claim = load_claim(db, claim_id)
     if claim.payment is not None and claim.payment.amount == payment.amount:
         return claim
@@ -257,20 +279,7 @@ def pay_claim(claim_id: str, payment: PaymentIn, db: Db) -> Claim:
         raise HTTPException(409, f"{claim_id} is not an approved, unpaid claim")
     if payment.amount != claim.payout:
         raise HTTPException(422, f"The approved payout is {claim.payout}")
-    if payment.amount > approval_limit(db) and claim.signed_off_by is None:
-        raise HTTPException(
-            409, f"{claim_id} pays over the approval limit and needs a sign-off"
-        )
-    db.execute(
-        insert(payments).values(
-            claim_id=claim_id,
-            amount=claim.payout,
-            paid_at=now(),
-            signed_off_by=claim.signed_off_by,
-            signed_off_at=claim.signed_off_at,
-        )
-    )
-    set_claim(db, claim_id, status="decided")
+    pay(db, claim)
     db.commit()
     return load_claim(db, claim_id)
 
@@ -279,7 +288,8 @@ def pay_claim(claim_id: str, payment: PaymentIn, db: Db) -> Claim:
 def sign_off_claim(
     claim_id: str, handler: SignedIn, tasks: BackgroundTasks, db: Db
 ) -> Claim:
-    """Sign off an approved claim over the approval limit, as the signed-in handler."""
+    """Sign off and pay an approved claim over the approval limit, as the signed-in
+    handler. The agent is then told, so it can finish its work on the claim."""
     claim = load_claim(db, claim_id)
     require_not_a_copy(claim)
     require_status(claim, "awaiting_signoff")
@@ -287,12 +297,10 @@ def sign_off_claim(
         raise HTTPException(
             403, f"{handler.name} can't sign off payouts over the approval limit"
         )
-    set_claim(
-        db,
-        claim_id,
-        status="in_progress",
-        signed_off_by=handler.handler_id,
-        signed_off_at=now(),
+    set_claim(db, claim_id, signed_off_by=handler.handler_id, signed_off_at=now())
+    pay(db, load_claim(db, claim_id))
+    add_step(
+        db, claim_id, f"Signed off by {handler.name} and paid ${claim.payout:,.2f}"
     )
     db.commit()
     tasks.add_task(agent_service.resume_claim, claim_id)

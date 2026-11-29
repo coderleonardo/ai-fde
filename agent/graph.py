@@ -3,7 +3,8 @@
 The nodes take the place of the worker's middleware: the screen node checks the
 claim for hidden instructions before the model sees it, the agent node counts the
 model calls and retries the model, the tools node hands the backend's refusals to
-the model, and the graph waits for a sign-off and pays.
+the model, and the graph pays an approval within the limit, or waits for the
+sign-off, which pays one over it.
 """
 
 from typing import Annotated, TypedDict
@@ -92,7 +93,7 @@ def after_agent(state: ClaimState) -> str:
 
 
 def sign_off(state: ClaimState) -> dict:
-    """Wait for a handler's sign-off. The backend records it; the resume brings it."""
+    """Wait for a handler's sign-off, which pays the claim. The resume finishes."""
     interrupt({"claim_id": state["claim_id"]})
     return {}
 
@@ -181,6 +182,6 @@ def build(
     builder.add_conditional_edges("screen", after_screen)
     builder.add_conditional_edges("agent", after_agent)
     builder.add_edge("tools", "agent")
-    builder.add_edge("sign_off", "pay")
+    builder.add_edge("sign_off", END)
     builder.add_edge("pay", END)
     return builder.compile(checkpointer=saver)

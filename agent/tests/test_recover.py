@@ -33,12 +33,10 @@ def test_a_claim_stopped_partway_is_finished_on_its_thread(models):
     assert any(m.type == "tool" for m in later.seen[0])
 
 
-def test_a_claim_signed_off_while_the_agent_was_away_is_paid_once(models):
+def test_a_claim_signed_off_while_the_agent_was_away_is_paid_by_the_sign_off(models):
     models(stub(decision("approve", 1250)))
     harness.run_claim("CLM-1001", "thread-1")
     client.post("/api/claims/CLM-1001/sign-off", headers=as_handler())
-    models(stub())
-    assert harness.recover() == ["CLM-1001: approve, $1,250.00, paid."]
     assert get("CLM-1001")["payment"]["signed_off_by"] == "HND-01"
     assert harness.recover() == []
 

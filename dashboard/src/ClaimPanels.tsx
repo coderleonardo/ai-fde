@@ -24,7 +24,7 @@ export function DecisionPanel({ claim }: Readonly<{ claim: Claim }>) {
           </p>
           <p>{claim.reasons}</p>
           <p className="note">Policy section: {claim.policy_section}</p>
-          {claim.payment ? (
+          {claim.payment && (
             <p className="note">
               Paid {money(claim.payment.amount)} on{" "}
               {claim.payment.paid_at.slice(0, 10)}
@@ -32,14 +32,6 @@ export function DecisionPanel({ claim }: Readonly<{ claim: Claim }>) {
                 claim.payment.signed_off_at &&
                 `, signed off by ${claim.payment.signed_off_by} on ${when(claim.payment.signed_off_at)}`}
             </p>
-          ) : (
-            claim.signed_off_by &&
-            claim.signed_off_at && (
-              <p className="note">
-                Signed off by {claim.signed_off_by} on{" "}
-                {when(claim.signed_off_at)}. The agent is paying it.
-              </p>
-            )
           )}
         </>
       ) : (

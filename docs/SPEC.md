@@ -23,7 +23,7 @@ A dispatch works the queue: every claim left in progress and every waiting claim
 
 A dispatch puts its own problems right. A claim that hits the model provider's rate limit or a timeout waits and carries on from where it got to, as the same attempt; one still hitting them after its waits stays in progress for the next dispatch. A claim that fails with any other error goes back to the queue and the same dispatch tries it once more, and a claim that fails twice is left for a handler. One bad claim never stops the dispatch, and no claim is ever decided or paid twice.
 
-When the agent approves a payout that needs a handler's sign-off, it stops and waits for the handler, keeping everything it has worked out. As soon as a handler signs off on the dashboard, the agent picks the claim up from where it stopped and pays it; between the sign-off and the payment the claim shows as in progress. If the agent isn't running at that moment, the next dispatch picks the claim up. The payment records who signed off and when.
+When the agent approves a payout that needs a handler's sign-off, it stops and waits for the handler, keeping everything it has worked out. When a handler signs off on the dashboard, the sign-off pays the claim and the claim is decided, whether or not the agent is running. The payment records who signed off and when. The agent is then told, so it can finish its work on the claim without paying it again.
 
 Work survives a restart. If the agent is stopped partway through a claim, by a crash, a restart or Ctrl-C, the next dispatch carries on with that claim from where it got to, and that doesn't count as a new attempt. A dispatch that was stopped shows as stopped, and the next dispatch finishes the claims it left.
 
@@ -62,7 +62,7 @@ A judge grades each evaluated claim's explanation against the handler's reason a
 
 ## Rules
 
-- A payout over the approval limit needs a handler's sign-off. The limit is a setting, $1,000 to start with, and a new limit applies to the decisions recorded after it. The agent can approve such a claim, but the payment waits until a handler who can sign off over the limit does. The system must block the payment until then, even if the agent tries to pay.
+- A payout over the approval limit needs a handler's sign-off. The limit is a setting, $1,000 to start with, and a new limit applies to the decisions recorded after it. The agent can approve such a claim, but only a handler who can sign off over the limit pays it, by signing off. The agent's payment operation refuses any amount over the limit, on any claim, so the system blocks the payment even if the agent tries to pay.
 - Decisions follow the policy wording and the claims manual (`data/claims_manual.md`). The wording comes first; the manual covers what it leaves open.
 - Our handlers' own decisions on these claims are in `data/evals/`. We use them to check the agent's work. The claim agent must never see them. The improver reads the evaluation set's decisions and reasons, to learn from the claim agent's mistakes; nothing in the agent reads the held-out set's, so the held-out scores stay a fair test. The dashboard shows both sets' decisions on the scoreboard.
 - Amounts are in US dollars.

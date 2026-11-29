@@ -190,21 +190,16 @@ def work_claim(claim_id: str, thread_id: str, run_id: str | None) -> str:
     return work(claim_id, thread_id, run_id, graph.opening(claim_id))
 
 
-def resume(claim: dict, run_id: str | None) -> str:
-    """Pick up a signed-off claim on its thread, pay it, and report in one line."""
-    signed_off = Command(resume={"handler_id": claim["signed_off_by"]})
-    return work(claim["claim_id"], claim["thread_id"], run_id, signed_off)
-
-
 def resume_claim(claim_id: str) -> str:
-    """Pick up a claim signed off on the dashboard and pay it, outside any run."""
-    return resume(api.get_claim(claim_id), None)
+    """Finish a claim's thread after a handler's sign-off, which paid it, and report
+    in one line."""
+    claim = api.get_claim(claim_id)
+    signed_off = Command(resume={"handler_id": claim["signed_off_by"]})
+    return work(claim_id, claim["thread_id"], None, signed_off)
 
 
 def carry_on(claim: dict, run_id: str | None) -> str:
     """Carry on with a claim left in progress, on its own thread, and report."""
-    if claim["signed_off_by"] and claim["payment"] is None:
-        return resume(claim, run_id)
     claim_id = claim["claim_id"]
     thread_id = claim["thread_id"]
     saved = checkpoints.saver().get_tuple({"configurable": {"thread_id": thread_id}})
@@ -212,7 +207,7 @@ def carry_on(claim: dict, run_id: str | None) -> str:
 
 
 def recover() -> list[str]:
-    """Carry on with claims stopped partway or signed off while the agent was away.
+    """Carry on with claims stopped partway.
 
     Claims this process is working now are left alone.
     """

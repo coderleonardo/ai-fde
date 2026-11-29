@@ -83,11 +83,18 @@ it("starts the agent and polls the steps while it works", async () => {
 });
 
 it("signs off a payout over the limit, then shows it paid", async () => {
+  // The sign-off pays the claim, so it comes back decided and paid.
   const signedOff = {
     ...approvedOverLimit,
-    status: "in_progress" as const,
+    status: "decided" as const,
     signed_off_by: "HND-01",
     signed_off_at: "2026-11-07T10:05:00+00:00",
+    payment: {
+      amount: 1250,
+      paid_at: "2026-11-07T10:05:00+00:00",
+      signed_off_by: "HND-01",
+      signed_off_at: "2026-11-07T10:05:00+00:00",
+    },
   };
   const table = routes(approvedOverLimit, {
     "POST /api/claims/CLM-1001/sign-off": signedOff,
@@ -104,10 +111,10 @@ it("signs off a payout over the limit, then shows it paid", async () => {
   fireEvent.click(button);
   expect(
     await screen.findByText(
-      "Signed off by HND-01 on 2026-11-07 at 10:05 UTC. The agent is paying it.",
+      "Paid $1,250.00 on 2026-11-07, signed off by HND-01 on 2026-11-07 at 10:05 UTC",
     ),
   ).toBeDefined();
-  expect(screen.getByText("In progress")).toBeDefined();
+  expect(screen.getByText("Decided")).toBeDefined();
   const signOff = fetch.mock.calls.find(([path]) => path.endsWith("/sign-off"));
   expect(signOff?.[1]?.method).toBe("POST");
   expect(new Headers(signOff?.[1]?.headers).get("Authorization")).toBe(

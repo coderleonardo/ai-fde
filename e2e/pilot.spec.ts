@@ -54,7 +54,7 @@ test("a declined claim shows its decision and reasons", async ({
   await expect(page.locator(".chip.decided")).toBeVisible();
 });
 
-test("a sign-off on the dashboard reaches the agent, which pays the claim", async ({
+test("a sign-off on the dashboard pays the claim, and the agent is told", async ({
   page,
   request,
 }) => {
@@ -62,16 +62,18 @@ test("a sign-off on the dashboard reaches the agent, which pays the claim", asyn
   const pay = await request.post("/api/claims/CLM-1003/pay", {
     data: { amount: 1250 },
   });
-  expect(pay.status()).toBe(409);
+  expect(pay.status()).toBe(403);
 
   await page.goto("/#/claims/CLM-1003");
   await expect(page.locator(".chip.awaiting_signoff")).toBeVisible();
   await expect(page.getByText(/^Paid/)).toHaveCount(0);
   await expect(page.getByText("as Dana Whitfield")).toBeVisible();
   await page.getByRole("button", { name: "Sign off and pay" }).click();
-  await expect(page.locator(".chip.in_progress")).toBeVisible();
+  await expect(page.locator(".chip.decided")).toBeVisible();
   await expect(
-    page.getByText(/Signed off by HND-01 on .* UTC\. The agent is paying it\./),
+    page.getByText(
+      /Paid \$1,250\.00 on .*, signed off by HND-01 on .* at \d\d:\d\d UTC/,
+    ),
   ).toBeVisible();
   await expect
     .poll(async () => {
@@ -79,18 +81,6 @@ test("a sign-off on the dashboard reaches the agent, which pays the claim", asyn
       return ((await calls.json()) as { path: string }[]).map((c) => c.path);
     })
     .toContain("/claims/CLM-1003/resume");
-
-  // The stand-in doesn't pay, so the test pays as the agent would.
-  const paid = await request.post("/api/claims/CLM-1003/pay", {
-    data: { amount: 1250 },
-  });
-  expect(paid.ok()).toBe(true);
-  await expect(page.locator(".chip.decided")).toBeVisible();
-  await expect(
-    page.getByText(
-      /Paid \$1,250\.00 on .*, signed off by HND-01 on .* at \d\d:\d\d UTC/,
-    ),
-  ).toBeVisible();
 });
 
 test("the configuration shows version 1 read only, in place of the instructions", async ({

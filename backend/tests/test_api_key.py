@@ -1,5 +1,5 @@
 import pytest
-from fastapi.routing import APIRoute
+from fastapi.routing import APIRoute, iter_route_contexts
 from fastapi.testclient import TestClient
 
 from backend import auth
@@ -56,9 +56,9 @@ def test_without_a_key_set_the_agent_is_refused_and_handlers_carry_on(monkeypatc
         assert step({"X-API-Key": ""}).status_code == 401
 
 
-def guards(route: APIRoute) -> set:
+def guards(context) -> set:
     found = set()
-    pending = [route.dependant]
+    pending = [context.dependant]
     while pending:
         dependant = pending.pop()
         found.add(dependant.call)
@@ -67,6 +67,12 @@ def guards(route: APIRoute) -> set:
 
 
 def test_every_route_but_health_has_a_guard():
-    routes = [r for r in app.routes if isinstance(r, APIRoute)]
-    unguarded = [r.path for r in routes if not guards(r)]
+    routes = [
+        context
+        for context in iter_route_contexts(app.routes)
+        if isinstance(context.original_route, APIRoute)
+    ]
+    operations = [op for path in app.openapi()["paths"].values() for op in path]
+    assert len(routes) == len(operations)
+    unguarded = [context.path for context in routes if not guards(context)]
     assert unguarded == ["/api/health"]

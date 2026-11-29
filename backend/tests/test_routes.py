@@ -5,6 +5,7 @@ OPERATIONS = {
     "answer_proposal",
     "create_round",
     "create_round_evaluation",
+    "get_agent_api",
     "get_improver_instructions",
     "get_proposal_diff",
     "get_round",
