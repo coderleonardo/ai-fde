@@ -6,9 +6,10 @@ from backend import agent_service
 from backend.db import engine
 from backend.main import app
 from backend.tables import claims
-from backend.tests.signin import DANA, MARCUS, PRIYA, as_handler
+from backend.tests.signin import DANA, MARCUS, PRIYA, as_agent, as_both, as_handler
 
-client = TestClient(app)
+client = TestClient(app, headers=as_both())
+key_only = TestClient(app, headers=as_agent())
 CLAIM = "/api/claims/CLM-1001"
 REAL_SEND = agent_service.send
 
@@ -140,7 +141,7 @@ def test_payout_must_fit_the_decision(decision, payout):
 @pytest.mark.usefixtures("started")
 def test_sign_off_rules():
     decide("approve", 1250)
-    assert client.post(f"{CLAIM}/sign-off").status_code == 401
+    assert key_only.post(f"{CLAIM}/sign-off").status_code == 401
     for email in (MARCUS, PRIYA):
         response = client.post(f"{CLAIM}/sign-off", headers=as_handler(email))
         assert response.status_code == 403

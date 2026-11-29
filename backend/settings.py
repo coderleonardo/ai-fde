@@ -6,7 +6,7 @@ import os
 from fastapi import APIRouter
 from sqlalchemy import Connection, insert, select, update
 
-from backend.auth import Senior
+from backend.auth import AGENT_OR_HANDLER, SIGNED_IN, Senior
 from backend.db import Db, now, setting
 from backend.models import AllowedModel, SettingChange, Settings, SettingsIn
 from backend.tables import setting_changes, settings
@@ -57,7 +57,7 @@ def price(db: Connection, model: str, input_tokens: int, output_tokens: int) -> 
     return 0.0
 
 
-@router.get("/api/settings", operation_id="get_settings")
+@router.get("/api/settings", operation_id="get_settings", dependencies=[SIGNED_IN])
 def get_settings(db: Db) -> Settings:
     """Read the platform's settings."""
     return read_settings(db)
@@ -89,7 +89,11 @@ def change_settings(new: SettingsIn, handler: Senior, db: Db) -> Settings:
     return read_settings(db)
 
 
-@router.get("/api/settings/changes", operation_id="list_setting_changes")
+@router.get(
+    "/api/settings/changes",
+    operation_id="list_setting_changes",
+    dependencies=[SIGNED_IN],
+)
 def list_setting_changes(db: Db) -> list[SettingChange]:
     """List the changes to the settings, newest first, with who made them."""
     rows = db.execute(
@@ -101,7 +105,7 @@ def list_setting_changes(db: Db) -> list[SettingChange]:
     ]
 
 
-@router.get("/api/models", operation_id="list_models")
+@router.get("/api/models", operation_id="list_models", dependencies=[AGENT_OR_HANDLER])
 def list_models(db: Db) -> list[AllowedModel]:
     """List the models the claim agent may use, with their efforts and prices."""
     return models_allowed(db)

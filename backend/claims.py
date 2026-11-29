@@ -6,7 +6,7 @@ from fastapi import APIRouter, BackgroundTasks, HTTPException
 from sqlalchemy import Connection, insert, select, update
 
 from backend import agent_service
-from backend.auth import SIGNED_IN, SignedIn
+from backend.auth import AGENT, AGENT_OR_HANDLER, SIGNED_IN, SignedIn
 from backend.db import Db, now
 from backend.models import (
     Claim,
@@ -91,7 +91,7 @@ def start(db: Connection, claim_id: str, thread_id: str) -> Claim:
     return load_claim(db, claim_id)
 
 
-@router.get("/api/claims", operation_id="list_claims")
+@router.get("/api/claims", operation_id="list_claims", dependencies=[AGENT_OR_HANDLER])
 def list_claims(db: Db) -> list[ClaimSummary]:
     """List the claims queue with where each claim stands, without any copies."""
     rows = db.execute(
@@ -106,13 +106,17 @@ def list_claims(db: Db) -> list[ClaimSummary]:
     ]
 
 
-@router.get("/api/claims/{claim_id}", operation_id="get_claim")
+@router.get(
+    "/api/claims/{claim_id}", operation_id="get_claim", dependencies=[AGENT_OR_HANDLER]
+)
 def get_claim(claim_id: str, db: Db) -> Claim:
     """Read one claim in full, with its decision and payment."""
     return load_claim(db, claim_id)
 
 
-@router.get("/api/claims/{claim_id}/steps", operation_id="list_steps")
+@router.get(
+    "/api/claims/{claim_id}/steps", operation_id="list_steps", dependencies=[SIGNED_IN]
+)
 def list_steps(claim_id: str, db: Db) -> list[Step]:
     """List the agent's steps on a claim, in order."""
     load_claim(db, claim_id)
@@ -124,13 +128,17 @@ def list_steps(claim_id: str, db: Db) -> list[Step]:
     return [Step(**row._asdict()) for row in rows]
 
 
-@router.post("/api/claims/{claim_id}/start", operation_id="start_claim")
+@router.post(
+    "/api/claims/{claim_id}/start", operation_id="start_claim", dependencies=[AGENT]
+)
 def start_claim(claim_id: str, start_in: StartIn, db: Db) -> Claim:
     """Mark a waiting claim as in progress, on the agent's thread."""
     return start(db, claim_id, start_in.thread_id)
 
 
-@router.post("/api/claims/{claim_id}/release", operation_id="release_claim")
+@router.post(
+    "/api/claims/{claim_id}/release", operation_id="release_claim", dependencies=[AGENT]
+)
 def release_claim(claim_id: str, release: ReleaseIn, db: Db) -> Claim:
     """Return a failed claim to the queue, or leave it for a handler after two."""
     claim = load_claim(db, claim_id)
@@ -162,7 +170,9 @@ def release_claim(claim_id: str, release: ReleaseIn, db: Db) -> Claim:
     return load_claim(db, claim_id)
 
 
-@router.post("/api/claims/{claim_id}/reads", operation_id="read_section")
+@router.post(
+    "/api/claims/{claim_id}/reads", operation_id="read_section", dependencies=[AGENT]
+)
 def read_section(claim_id: str, read: ReadIn, db: Db) -> SectionText:
     """Read one section of the wording or the manual, recording the read on a claim."""
     load_claim(db, claim_id)
@@ -184,7 +194,9 @@ def read_section(claim_id: str, read: ReadIn, db: Db) -> SectionText:
     return section
 
 
-@router.get("/api/claims/{claim_id}/reads", operation_id="list_reads")
+@router.get(
+    "/api/claims/{claim_id}/reads", operation_id="list_reads", dependencies=[SIGNED_IN]
+)
 def list_reads(claim_id: str, db: Db) -> list[Read]:
     """List the sections of the wording and the manual read on a claim, in order."""
     load_claim(db, claim_id)
@@ -196,7 +208,9 @@ def list_reads(claim_id: str, db: Db) -> list[Read]:
     return [Read(**row._asdict()) for row in rows]
 
 
-@router.post("/api/claims/{claim_id}/steps", operation_id="record_step")
+@router.post(
+    "/api/claims/{claim_id}/steps", operation_id="record_step", dependencies=[AGENT]
+)
 def record_step(claim_id: str, step: StepIn, db: Db) -> Step:
     """Add a step to the agent's record of its work on a claim."""
     load_claim(db, claim_id)
@@ -205,7 +219,11 @@ def record_step(claim_id: str, step: StepIn, db: Db) -> Step:
     return recorded
 
 
-@router.post("/api/claims/{claim_id}/decision", operation_id="record_decision")
+@router.post(
+    "/api/claims/{claim_id}/decision",
+    operation_id="record_decision",
+    dependencies=[AGENT],
+)
 def record_decision(claim_id: str, decision: DecisionIn, db: Db) -> Claim:
     """Record the decision on a claim in progress. A repeat of it counts as done."""
     claim = load_claim(db, claim_id)
@@ -227,7 +245,9 @@ def record_decision(claim_id: str, decision: DecisionIn, db: Db) -> Claim:
     return load_claim(db, claim_id)
 
 
-@router.post("/api/claims/{claim_id}/pay", operation_id="pay_claim")
+@router.post(
+    "/api/claims/{claim_id}/pay", operation_id="pay_claim", dependencies=[AGENT]
+)
 def pay_claim(claim_id: str, payment: PaymentIn, db: Db) -> Claim:
     """Pay an approved claim the approved amount. A repeat of it counts as done."""
     claim = load_claim(db, claim_id)

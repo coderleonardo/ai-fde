@@ -2,8 +2,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 from backend.main import app
+from backend.tests.signin import as_both
 
-client = TestClient(app)
+client = TestClient(app, headers=as_both())
 READS = "/api/claims/CLM-1001/reads"
 
 

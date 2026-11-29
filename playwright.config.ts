@@ -1,6 +1,7 @@
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { defineConfig } from "@playwright/test";
+import { API_KEY } from "./e2e/agent";
 
 // The tests run on their own ports and a fresh database, apart from `npm run dev`.
 const backend = "http://127.0.0.1:8001";
@@ -43,6 +44,7 @@ export default defineConfig({
         VITE_SUPABASE_URL: supabase,
         OPENROUTER_URL: judge,
         OPENROUTER_API_KEY: "e2e",
+        UNDERCOVER_API_KEY: API_KEY,
       },
       reuseExistingServer: false,
     },

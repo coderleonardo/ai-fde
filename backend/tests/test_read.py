@@ -5,8 +5,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 from backend.main import app
+from backend.tests.signin import as_both
 
-client = TestClient(app)
+client = TestClient(app, headers=as_both())
 DATA = Path(__file__).resolve().parents[2] / "data"
 
 

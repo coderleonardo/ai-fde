@@ -6,8 +6,9 @@ from backend.db import engine
 from backend.main import app
 from backend.records import INSTRUCTIONS
 from backend.tables import config_versions
+from backend.tests.signin import as_both
 
-client = TestClient(app)
+client = TestClient(app, headers=as_both())
 
 
 def add_version(version: int, instructions: str, model: str = "openai/gpt-oss-20b"):

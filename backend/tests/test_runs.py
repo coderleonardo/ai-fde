@@ -3,9 +3,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 from backend import agent_service, main
-from backend.tests.signin import as_handler
+from backend.tests.signin import as_both, as_handler
 
-client = TestClient(main.app)
+client = TestClient(main.app, headers=as_both())
 DISPATCH = {
     "concurrency": 3,
     "config_version": 1,

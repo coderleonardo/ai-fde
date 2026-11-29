@@ -4,9 +4,9 @@ from fastapi.testclient import TestClient
 from agent import harness
 from agent.tests.stubs import StoppingModel, decision, stub
 from backend.main import app
-from backend.tests.signin import as_handler
+from backend.tests.signin import as_both, as_handler
 
-client = TestClient(app)
+client = TestClient(app, headers=as_both())
 
 
 def get(claim_id: str) -> dict:

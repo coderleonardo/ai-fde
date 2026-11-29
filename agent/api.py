@@ -22,6 +22,11 @@ def base_url() -> str:
     return os.getenv("UNDERCOVER_API", DEFAULT_URL)
 
 
+def key_header() -> dict[str, str]:
+    """The agent's key, from UNDERCOVER_API_KEY, read as each request is sent."""
+    return {"X-API-Key": os.getenv("UNDERCOVER_API_KEY", "")}
+
+
 def client() -> httpx.Client:
     """Return a client for the backend.
 
@@ -35,7 +40,7 @@ def client() -> httpx.Client:
 def request(method: str, path: str, body: dict | None = None) -> Any:
     """Call the backend and return its JSON reply, or raise Refused."""
     with client() as http:
-        response = http.request(method, path, json=body)
+        response = http.request(method, path, json=body, headers=key_header())
     if response.is_error:
         raise Refused(response.status_code, str(response.json()["detail"]))
     return response.json()

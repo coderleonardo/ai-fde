@@ -12,7 +12,7 @@ from fastapi import APIRouter, HTTPException
 from sqlalchemy import Connection, func, insert, select, update
 
 from backend import agent_service
-from backend.auth import Senior
+from backend.auth import AGENT, SIGNED_IN, Senior
 from backend.configuration import (
     CURRENT_CONFIG,
     CURRENT_RECIPE,
@@ -195,14 +195,14 @@ def answer_proposal(
 # What the dashboard and the improver read.
 
 
-@router.get("/api/rounds", operation_id="list_rounds")
+@router.get("/api/rounds", operation_id="list_rounds", dependencies=[SIGNED_IN])
 def list_rounds(db: Db) -> list[Round]:
     """List the improver's rounds, newest first."""
     ids = db.scalars(select(rounds.c.round_id).order_by(rounds.c.position.desc()))
     return [load_round(db, round_id) for round_id in ids.all()]
 
 
-@router.get("/api/rounds/{round_id}", operation_id="get_round")
+@router.get("/api/rounds/{round_id}", operation_id="get_round", dependencies=[AGENT])
 def get_round(round_id: str, db: Db) -> Round:
     """Read a round: where it has got to, its proposals, its verdict and its cost."""
     return load_round(db, round_id)
@@ -211,6 +211,7 @@ def get_round(round_id: str, db: Db) -> Round:
 @router.get(
     "/api/rounds/{round_id}/proposals/{proposal_id}/diff",
     operation_id="get_proposal_diff",
+    dependencies=[SIGNED_IN],
 )
 def get_proposal_diff(round_id: str, proposal_id: int, db: Db) -> ProposalDiff:
     """Read what a proposal would change from the current version or recipe."""
@@ -239,7 +240,11 @@ def get_proposal_diff(round_id: str, proposal_id: int, db: Db) -> ProposalDiff:
     )
 
 
-@router.get("/api/rounds/{round_id}/results", operation_id="read_round_results")
+@router.get(
+    "/api/rounds/{round_id}/results",
+    operation_id="read_round_results",
+    dependencies=[AGENT],
+)
 def read_round_results(round_id: str, db: Db) -> dict:
     """Read what the improver works from: the results, the rules and the limits."""
     round_ = open_round(db, round_id)
@@ -248,7 +253,9 @@ def read_round_results(round_id: str, db: Db) -> dict:
 
 
 @router.get(
-    "/api/rounds/{round_id}/instructions", operation_id="get_improver_instructions"
+    "/api/rounds/{round_id}/instructions",
+    operation_id="get_improver_instructions",
+    dependencies=[AGENT],
 )
 def get_improver_instructions(round_id: str, db: Db) -> dict[str, str]:
     """Read the improver's instructions for a round, with the recipe it follows."""
@@ -263,6 +270,7 @@ def get_improver_instructions(round_id: str, db: Db) -> dict[str, str]:
 @router.get(
     "/api/rounds/{round_id}/first-evaluations",
     operation_id="list_first_evaluations",
+    dependencies=[AGENT],
 )
 def list_first_evaluations(round_id: str, db: Db) -> list[str]:
     """List the evaluations the current version needs before the improver starts."""
@@ -273,7 +281,7 @@ def list_first_evaluations(round_id: str, db: Db) -> list[str]:
 # What the agent's service records as the improver works.
 
 
-@router.post("/api/rounds", operation_id="create_round")
+@router.post("/api/rounds", operation_id="create_round", dependencies=[AGENT])
 def create_round(round_in: RoundIn, db: Db) -> Round:
     """Record a new round, working to the settings and recipe as they stand now."""
     if (open_id := the_open_round(db)) is not None:
@@ -299,7 +307,11 @@ def create_round(round_in: RoundIn, db: Db) -> Round:
     return load_round(db, round_id)
 
 
-@router.post("/api/rounds/{round_id}/stage", operation_id="record_round_stage")
+@router.post(
+    "/api/rounds/{round_id}/stage",
+    operation_id="record_round_stage",
+    dependencies=[AGENT],
+)
 def record_round_stage(round_id: str, stage: StageIn, db: Db) -> Round:
     """Record where an open round has got to."""
     open_round(db, round_id)
@@ -311,7 +323,9 @@ def record_round_stage(round_id: str, stage: StageIn, db: Db) -> Round:
     return load_round(db, round_id)
 
 
-@router.post("/api/rounds/stop-open", operation_id="stop_open_rounds")
+@router.post(
+    "/api/rounds/stop-open", operation_id="stop_open_rounds", dependencies=[AGENT]
+)
 def stop_open_rounds(db: Db) -> list[str]:
     """Mark the rounds a restart cut off as stopped; any waiting for a handler wait."""
     cut_off = rounds.c.stage.not_in((*ENDED_STAGES, *WAITING_STAGES))
@@ -335,7 +349,11 @@ def record_proposal(
     return load_round(db, round_id)
 
 
-@router.post("/api/rounds/{round_id}/changes", operation_id="record_change_proposal")
+@router.post(
+    "/api/rounds/{round_id}/changes",
+    operation_id="record_change_proposal",
+    dependencies=[AGENT],
+)
 def record_change_proposal(round_id: str, change: ChangeIn, db: Db) -> Round:
     """Record the improver's proposed version, to wait for a handler's approval."""
     open_round(db, round_id)
@@ -347,7 +365,11 @@ def record_change_proposal(round_id: str, change: ChangeIn, db: Db) -> Round:
     return record_proposal(db, round_id, "change", **change.model_dump())
 
 
-@router.post("/api/rounds/{round_id}/recipes", operation_id="record_recipe_proposal")
+@router.post(
+    "/api/rounds/{round_id}/recipes",
+    operation_id="record_recipe_proposal",
+    dependencies=[AGENT],
+)
 def record_recipe_proposal(round_id: str, recipe: RecipeIn, db: Db) -> Round:
     """Record the improver's proposed recipe, to wait for a handler's approval."""
     open_round(db, round_id)
@@ -357,6 +379,7 @@ def record_recipe_proposal(round_id: str, recipe: RecipeIn, db: Db) -> Round:
 @router.post(
     "/api/rounds/{round_id}/proposals/{proposal_id}/decision",
     operation_id="record_proposal_decision",
+    dependencies=[AGENT],
 )
 def record_proposal_decision(
     round_id: str, proposal_id: int, decision: ProposalDecisionIn, db: Db
@@ -379,7 +402,11 @@ def record_proposal_decision(
     return load_round(db, round_id)
 
 
-@router.post("/api/rounds/{round_id}/adopt/{kind}", operation_id="adopt_proposal")
+@router.post(
+    "/api/rounds/{round_id}/adopt/{kind}",
+    operation_id="adopt_proposal",
+    dependencies=[AGENT],
+)
 def adopt_proposal(round_id: str, kind: ProposalKind, db: Db) -> Round:
     """Save a round's approved proposal: a change as the version to evaluate, or a
     recipe as the one the improver follows from now on."""
@@ -431,7 +458,9 @@ def adopt_proposal(round_id: str, kind: ProposalKind, db: Db) -> Round:
 
 
 @router.post(
-    "/api/rounds/{round_id}/evaluations", operation_id="create_round_evaluation"
+    "/api/rounds/{round_id}/evaluations",
+    operation_id="create_round_evaluation",
+    dependencies=[AGENT],
 )
 def create_round_evaluation(
     round_id: str, evaluation: RoundEvaluationIn, db: Db
@@ -477,7 +506,9 @@ def held_out_after(db: Connection, round_: Round) -> VersionScores | None:
     return scores(db, round_.version_tried, "held_out")
 
 
-@router.post("/api/rounds/{round_id}/verdict", operation_id="give_verdict")
+@router.post(
+    "/api/rounds/{round_id}/verdict", operation_id="give_verdict", dependencies=[AGENT]
+)
 def give_verdict(round_id: str, db: Db) -> Round:
     """Keep the version the round tried, or roll it back, by our rule on the held-out
     set; a kept version becomes the current one."""
@@ -508,7 +539,11 @@ def give_verdict(round_id: str, db: Db) -> Round:
     return load_round(db, round_id)
 
 
-@router.post("/api/rounds/{round_id}/usage", operation_id="record_improver_usage")
+@router.post(
+    "/api/rounds/{round_id}/usage",
+    operation_id="record_improver_usage",
+    dependencies=[AGENT],
+)
 def record_improver_usage(round_id: str, call: ImproverUsageIn, db: Db) -> Round:
     """Record one of the improver's model calls with its round, priced."""
     open_round(db, round_id)

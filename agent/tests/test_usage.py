@@ -10,10 +10,10 @@ from backend.db import engine
 from backend.main import app
 from backend.settings import price
 from backend.tables import usage, work_times
-from backend.tests.signin import as_handler
+from backend.tests.signin import as_both, as_handler
 from backend.usage import claim_totals, run_totals
 
-client = TestClient(app)
+client = TestClient(app, headers=as_both())
 CLAIM = "CLM-1001"
 
 

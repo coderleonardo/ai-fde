@@ -9,7 +9,7 @@ from fastapi import APIRouter, HTTPException
 from sqlalchemy import Connection, insert, select
 
 from backend import agent_service
-from backend.auth import SIGNED_IN
+from backend.auth import AGENT, SIGNED_IN
 from backend.db import Db
 from backend.models import (
     EvalSet,
@@ -113,7 +113,9 @@ def new_evaluation(
     return run_id
 
 
-@router.post("/api/runs/evaluations", operation_id="create_evaluation")
+@router.post(
+    "/api/runs/evaluations", operation_id="create_evaluation", dependencies=[AGENT]
+)
 def create_evaluation(evaluation: EvaluationIn, db: Db) -> Run:
     """Record an evaluation that the agent's service is starting, with its copies."""
     run_id = new_evaluation(db, evaluation, None)
@@ -203,7 +205,9 @@ def load_evaluation(db: Connection, run_id: str) -> Evaluation:
     return score(db, run)
 
 
-@router.get("/api/evaluations", operation_id="list_evaluations")
+@router.get(
+    "/api/evaluations", operation_id="list_evaluations", dependencies=[SIGNED_IN]
+)
 def list_evaluations(db: Db) -> list[EvaluationSummary]:
     """List the evaluations, newest first, with their measures."""
     run_ids = db.scalars(
@@ -217,7 +221,9 @@ def list_evaluations(db: Db) -> list[EvaluationSummary]:
     ]
 
 
-@router.get("/api/evaluations/{run_id}", operation_id="get_evaluation")
+@router.get(
+    "/api/evaluations/{run_id}", operation_id="get_evaluation", dependencies=[SIGNED_IN]
+)
 def get_evaluation(run_id: str, db: Db) -> Evaluation:
     """Read one evaluation: each claim with the handler's answer beside the agent's."""
     return load_evaluation(db, run_id)

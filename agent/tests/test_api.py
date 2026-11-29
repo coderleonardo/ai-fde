@@ -1,3 +1,4 @@
+import httpx
 import pytest
 
 from agent import api
@@ -29,3 +30,19 @@ def test_the_claim_agents_client_cant_reach_scores_rounds_or_decisions():
     assert not [n for n in names if any(word in n for word in forbidden)]
     assert "list_evaluations" not in names
     assert "get_evaluation" not in names
+
+
+def test_every_request_carries_the_key_read_as_it_is_sent(monkeypatch):
+    sent: list[str | None] = []
+
+    def record(request: httpx.Request) -> httpx.Response:
+        sent.append(request.headers.get("X-API-Key"))
+        return httpx.Response(200, json={})
+
+    transport = httpx.MockTransport(record)
+    monkeypatch.setattr(
+        api, "client", lambda: httpx.Client(base_url="http://b", transport=transport)
+    )
+    monkeypatch.setenv("UNDERCOVER_API_KEY", "set-after-import")
+    api.get_claim("CLM-1001")
+    assert sent == ["set-after-import"]

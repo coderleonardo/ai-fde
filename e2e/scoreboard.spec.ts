@@ -1,5 +1,6 @@
-import { expect, test, type APIRequestContext } from "@playwright/test";
-import { signIn } from "./signin";
+import { type APIRequestContext } from "@playwright/test";
+import { expect, test } from "./agent";
+import { asHandler, signIn } from "./signin";
 
 const AGENT = "http://127.0.0.1:8003";
 
@@ -98,7 +99,9 @@ test("an evaluation played out through the API shows on the scoreboard and opens
   expect(queue.filter((claim) => copies.has(claim.claim_id))).toEqual([]);
 
   const scored = (await (
-    await request.get(`/api/evaluations/${run.run_id}`)
+    await request.get(`/api/evaluations/${run.run_id}`, {
+      headers: await asHandler(request),
+    })
   ).json()) as { rows: { right: boolean }[] };
   const misses = scored.rows.filter((row) => !row.right).length;
 

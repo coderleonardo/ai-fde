@@ -1,9 +1,11 @@
 import json
 
 import pytest
+from fastapi.testclient import TestClient
 
 from backend import agent_service
 from backend.db import engine
+from backend.main import app
 from backend.spending import estimate
 from backend.tests.rounds_helpers import (
     VERSION_1,
@@ -14,7 +16,7 @@ from backend.tests.rounds_helpers import (
     play,
     try_version,
 )
-from backend.tests.signin import MARCUS, as_handler
+from backend.tests.signin import MARCUS, as_agent, as_handler
 
 
 def version(number: int) -> dict:
@@ -275,7 +277,8 @@ def test_a_restart_stops_open_rounds_but_not_one_waiting_for_a_handler():
 )
 def test_only_a_senior_handler_starts_stops_or_answers(method, path, agent_calls):
     body = {"decision": "approve", "reason": ""}
-    assert getattr(client, method)(path, json=body).status_code == 401
+    key_only = TestClient(app, headers=as_agent())
+    assert getattr(key_only, method)(path, json=body).status_code == 401
     refused = getattr(client, method)(path, json=body, headers=as_handler(MARCUS))
     assert refused.status_code == 403
     assert (

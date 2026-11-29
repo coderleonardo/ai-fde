@@ -4,9 +4,9 @@ from fastapi.testclient import TestClient
 
 from backend.main import app
 from backend.seed import DATA
-from backend.tests.signin import MARCUS, as_handler
+from backend.tests.signin import MARCUS, as_agent, as_both, as_handler
 
-client = TestClient(app)
+client = TestClient(app, headers=as_both())
 CLAIM = "/api/claims/CLM-1001"
 
 
@@ -43,7 +43,9 @@ def test_a_change_records_who_made_it_and_when():
 
 
 def test_only_a_senior_handler_changes_a_setting():
-    assert change({}, approval_limit=500).status_code == 401
+    key_only = TestClient(app, headers=as_agent())
+    body = {**current(), "approval_limit": 500}
+    assert key_only.put("/api/settings", json=body).status_code == 401
     response = change(as_handler(MARCUS), approval_limit=500)
     assert response.status_code == 403
     assert (

@@ -2,9 +2,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 from backend.main import app
-from backend.tests.signin import as_handler
+from backend.tests.signin import as_both, as_handler
 
-client = TestClient(app)
+client = TestClient(app, headers=as_both())
 
 
 def line(  # noqa: PLR0913, PLR0917  a line has these fields

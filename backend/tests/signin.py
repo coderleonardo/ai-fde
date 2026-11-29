@@ -13,6 +13,8 @@ DANA = "dana.whitfield@undercover.example"
 MARCUS = "marcus.oyelaran@undercover.example"
 PRIYA = "priya.raman@undercover.example"
 
+API_KEY = "the-tests-own-agent-key-of-32-chars-or-more"
+
 PRIVATE_KEY = ec.generate_private_key(ec.SECP256R1())
 PUBLIC_KEY = PRIVATE_KEY.public_key()
 
@@ -32,3 +34,13 @@ def token(email: str = DANA, **claims: object) -> str:
 def as_handler(email: str = DANA) -> dict[str, str]:
     """The headers of a request from a signed-in handler."""
     return {"Authorization": f"Bearer {token(email)}"}
+
+
+def as_agent() -> dict[str, str]:
+    """The headers of a request from the agent's side."""
+    return {"X-API-Key": API_KEY}
+
+
+def as_both(email: str = DANA) -> dict[str, str]:
+    """The headers of a test that plays the agent and a signed-in handler at once."""
+    return {**as_agent(), **as_handler(email)}

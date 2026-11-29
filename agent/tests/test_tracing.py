@@ -8,8 +8,9 @@ from langfuse.langchain import CallbackHandler
 from agent import harness, tracing
 from agent.tests.stubs import decision, stub
 from backend.main import app
+from backend.tests.signin import as_both
 
-client = TestClient(app)
+client = TestClient(app, headers=as_both())
 
 SESSION = {"langfuse_session_id": "CLM-1001/t1"}
 

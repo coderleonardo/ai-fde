@@ -5,6 +5,7 @@ from datetime import datetime, timedelta
 from fastapi import APIRouter
 from sqlalchemy import ColumnElement, Connection, func, insert, select
 
+from backend.auth import AGENT
 from backend.claims import load_claim
 from backend.db import Db, now
 from backend.models import Totals, UsageIn, WorkIn
@@ -14,7 +15,9 @@ from backend.tables import usage, work_times
 router = APIRouter()
 
 
-@router.post("/api/claims/{claim_id}/usage", operation_id="record_usage")
+@router.post(
+    "/api/claims/{claim_id}/usage", operation_id="record_usage", dependencies=[AGENT]
+)
 def record_usage(claim_id: str, usage_in: UsageIn, db: Db) -> Totals:
     """Record one model call's tokens on a claim, priced, with its run or none."""
     load_claim(db, claim_id)
@@ -28,7 +31,9 @@ def record_usage(claim_id: str, usage_in: UsageIn, db: Db) -> Totals:
     return claim_totals(db, claim_id)
 
 
-@router.post("/api/claims/{claim_id}/work", operation_id="record_work")
+@router.post(
+    "/api/claims/{claim_id}/work", operation_id="record_work", dependencies=[AGENT]
+)
 def record_work(claim_id: str, work: WorkIn, db: Db) -> Totals:
     """Record a spell of the agent's work on a claim, with its run or none."""
     load_claim(db, claim_id)

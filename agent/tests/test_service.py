@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 from agent import __main__ as cli
 from agent import api, dispatcher, harness, service
 from backend.main import app as backend
+from backend.tests.signin import as_both
 
 SETTINGS = {
     "config_version": 1,
@@ -14,7 +15,7 @@ SETTINGS = {
 }
 
 client = TestClient(service.app)
-db = TestClient(backend)
+db = TestClient(backend, headers=as_both())
 
 
 @pytest.fixture
@@ -187,3 +188,12 @@ def test_starting_also_stops_rounds_a_restart_cut_off(monkeypatch):
     with TestClient(service.app):
         pass
     assert stopped == [1]
+
+
+def test_the_service_refuses_to_start_without_the_key(monkeypatch):
+    monkeypatch.delenv("UNDERCOVER_API_KEY")
+    with (
+        pytest.raises(RuntimeError, match="UNDERCOVER_API_KEY is missing"),
+        TestClient(service.app),
+    ):
+        pass

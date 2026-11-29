@@ -4,6 +4,7 @@ import json
 
 from fastapi import APIRouter
 
+from backend.auth import AGENT
 from backend.db import Db, record, setting
 from backend.models import Payout, PayoutIn
 from backend.payout_rules import work_out_payout
@@ -13,7 +14,11 @@ from backend.tables import policies
 router = APIRouter()
 
 
-@router.post("/api/policies/{policy_id}/payout", operation_id="calculate_payout")
+@router.post(
+    "/api/policies/{policy_id}/payout",
+    operation_id="calculate_payout",
+    dependencies=[AGENT],
+)
 def calculate_payout(policy_id: str, request: PayoutIn, db: Db) -> Payout:
     """Work out the payout on an approved claim with UnderCover's payout rules."""
     policy = record(db, policies, policy_id)

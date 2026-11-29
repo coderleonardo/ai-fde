@@ -8,9 +8,9 @@ from backend import main
 from backend.db import engine
 from backend.seed import DATA
 from backend.tables import handler_decisions, held_out_claims
-from backend.tests.signin import as_handler
+from backend.tests.signin import as_both, as_handler
 
-client = TestClient(main.app)
+client = TestClient(main.app, headers=as_both())
 
 
 def create(eval_set: str, tiny: bool) -> dict:

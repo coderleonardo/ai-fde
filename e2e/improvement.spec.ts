@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./agent";
 import { signIn } from "./signin";
 
 const AGENT = "http://127.0.0.1:8003";

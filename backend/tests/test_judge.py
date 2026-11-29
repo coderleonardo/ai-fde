@@ -7,8 +7,9 @@ from backend import judge
 from backend.judge import decide as real_decide
 from backend.main import app
 from backend.tests.judge_stub import response
+from backend.tests.signin import as_both
 
-client = TestClient(app)
+client = TestClient(app, headers=as_both())
 
 
 def evaluation(tiny: bool = True) -> dict:

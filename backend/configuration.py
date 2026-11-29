@@ -5,6 +5,7 @@ import difflib
 from fastapi import APIRouter, HTTPException
 from sqlalchemy import Connection, select, update
 
+from backend.auth import AGENT, SIGNED_IN
 from backend.db import Db, setting
 from backend.models import (
     ConfigDiff,
@@ -83,21 +84,31 @@ def agent_view(record: VersionRecord) -> ConfigVersion:
     return ConfigVersion(**record.model_dump(include=set(ConfigVersion.model_fields)))
 
 
-@router.get("/api/configuration/current", operation_id="get_current_configuration")
+@router.get(
+    "/api/configuration/current",
+    operation_id="get_current_configuration",
+    dependencies=[AGENT],
+)
 def get_current_configuration(db: Db) -> ConfigVersion:
     """Read the version of the configuration the claim agent works from now."""
     return agent_view(load_version(db, current_version(db)))
 
 
 @router.get(
-    "/api/configuration/versions/{version}", operation_id="get_configuration_version"
+    "/api/configuration/versions/{version}",
+    operation_id="get_configuration_version",
+    dependencies=[AGENT],
 )
 def get_configuration_version(version: int, db: Db) -> ConfigVersion:
     """Read one version of the claim agent's configuration, to work from."""
     return agent_view(load_version(db, version))
 
 
-@router.get("/api/configuration/versions", operation_id="list_configuration_versions")
+@router.get(
+    "/api/configuration/versions",
+    operation_id="list_configuration_versions",
+    dependencies=[SIGNED_IN],
+)
 def list_configuration_versions(db: Db) -> list[VersionWithScores]:
     """List every version of the configuration, newest first, with its scores."""
     versions = db.scalars(
@@ -116,6 +127,7 @@ def list_configuration_versions(db: Db) -> list[VersionWithScores]:
 @router.get(
     "/api/configuration/versions/{version}/diff",
     operation_id="get_configuration_diff",
+    dependencies=[SIGNED_IN],
 )
 def get_configuration_diff(version: int, db: Db) -> ConfigDiff:
     """Read what a version of the configuration changed from the one before it."""
@@ -129,7 +141,7 @@ def get_configuration_diff(version: int, db: Db) -> ConfigDiff:
     )
 
 
-@router.get("/api/recipes", operation_id="list_recipes")
+@router.get("/api/recipes", operation_id="list_recipes", dependencies=[SIGNED_IN])
 def list_recipes(db: Db) -> list[Recipe]:
     """List every version of the improver's recipe, newest first."""
     versions = db.scalars(
@@ -138,7 +150,11 @@ def list_recipes(db: Db) -> list[Recipe]:
     return [load_recipe(db, version) for version in versions]
 
 
-@router.get("/api/recipes/{version}/diff", operation_id="get_recipe_diff")
+@router.get(
+    "/api/recipes/{version}/diff",
+    operation_id="get_recipe_diff",
+    dependencies=[SIGNED_IN],
+)
 def get_recipe_diff(version: int, db: Db) -> RecipeDiff:
     """Read what a version of the recipe changed from the one before it."""
     after = load_recipe(db, version).recipe

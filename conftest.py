@@ -3,7 +3,7 @@ import pytest
 from backend import agent_service, auth, judge, seed
 from backend.db import engine
 from backend.tests.judge_stub import StubJudge
-from backend.tests.signin import PUBLIC_KEY
+from backend.tests.signin import API_KEY, PUBLIC_KEY
 
 
 @pytest.fixture(autouse=True)
@@ -35,3 +35,9 @@ def agent_calls(monkeypatch) -> list[str]:
     calls: list[str] = []
     monkeypatch.setattr(agent_service, "send", calls.append)
     return calls
+
+
+@pytest.fixture(autouse=True)
+def agent_api_key(monkeypatch):
+    """Give the backend and the agent the tests' own API key."""
+    monkeypatch.setenv("UNDERCOVER_API_KEY", API_KEY)

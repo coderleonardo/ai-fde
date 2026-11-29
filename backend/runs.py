@@ -8,7 +8,7 @@ from fastapi import APIRouter, HTTPException
 from sqlalchemy import Connection, func, insert, select, update
 
 from backend import agent_service, grading
-from backend.auth import SIGNED_IN
+from backend.auth import AGENT, SIGNED_IN
 from backend.claims import MAX_FAILURES, load_claim
 from backend.db import Db, now
 from backend.models import (
@@ -165,7 +165,9 @@ def start_dispatch(start: StartDispatchIn) -> StartDispatchIn:
     return start
 
 
-@router.post("/api/runs/dispatches", operation_id="create_dispatch")
+@router.post(
+    "/api/runs/dispatches", operation_id="create_dispatch", dependencies=[AGENT]
+)
 def create_dispatch(dispatch: DispatchIn, db: Db) -> Run:
     """Record a dispatch of the queue that the agent's service is starting."""
     run_id = new_run(db, "dispatch", dispatch, None)
@@ -173,13 +175,17 @@ def create_dispatch(dispatch: DispatchIn, db: Db) -> Run:
     return load_run(db, run_id)
 
 
-@router.get("/api/runs/{run_id}", operation_id="get_run")
+@router.get("/api/runs/{run_id}", operation_id="get_run", dependencies=[AGENT])
 def get_run(run_id: str, db: Db) -> Run:
     """Read a run with its claims, its summary and what it used."""
     return load_run(db, run_id)
 
 
-@router.get("/api/dispatches/latest", operation_id="get_latest_dispatch")
+@router.get(
+    "/api/dispatches/latest",
+    operation_id="get_latest_dispatch",
+    dependencies=[SIGNED_IN],
+)
 def get_latest_dispatch(db: Db) -> Run:
     """Read the latest dispatch of the queue."""
     run_id = db.scalar(
@@ -192,7 +198,11 @@ def get_latest_dispatch(db: Db) -> Run:
     return load_run(db, run_id)
 
 
-@router.post("/api/runs/{run_id}/claims/{claim_id}", operation_id="add_run_claim")
+@router.post(
+    "/api/runs/{run_id}/claims/{claim_id}",
+    operation_id="add_run_claim",
+    dependencies=[AGENT],
+)
 def add_run_claim(run_id: str, claim_id: str, db: Db) -> Run:
     """Record that a running run works a claim. A repeat counts as done.
 
@@ -207,7 +217,9 @@ def add_run_claim(run_id: str, claim_id: str, db: Db) -> Run:
     return load_run(db, run_id)
 
 
-@router.post("/api/runs/{run_id}/finish", operation_id="finish_run")
+@router.post(
+    "/api/runs/{run_id}/finish", operation_id="finish_run", dependencies=[AGENT]
+)
 def finish_run(run_id: str, db: Db) -> Run:
     """Mark a running run as finished, grading an evaluation's explanations first.
 
@@ -225,7 +237,7 @@ def finish_run(run_id: str, db: Db) -> Run:
     return load_run(db, run_id)
 
 
-@router.post("/api/runs/{run_id}/fail", operation_id="fail_run")
+@router.post("/api/runs/{run_id}/fail", operation_id="fail_run", dependencies=[AGENT])
 def fail_run(run_id: str, fail: FailIn, db: Db) -> Run:
     """Mark a run that broke as failed, with the error."""
     running_run(db, run_id)
@@ -234,7 +246,7 @@ def fail_run(run_id: str, fail: FailIn, db: Db) -> Run:
     return load_run(db, run_id)
 
 
-@router.post("/api/runs/stop", operation_id="stop_runs")
+@router.post("/api/runs/stop", operation_id="stop_runs", dependencies=[AGENT])
 def stop_runs(db: Db) -> list[str]:
     """Mark every run still running as stopped, when the agent's service starts."""
     running = runs.c.status == "running"

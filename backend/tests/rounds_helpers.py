@@ -8,9 +8,9 @@ from sqlalchemy import select
 from backend.db import engine
 from backend.main import app
 from backend.tables import handler_decisions
-from backend.tests.signin import as_handler
+from backend.tests.signin import as_both, as_handler
 
-client = TestClient(app)
+client = TestClient(app, headers=as_both())
 VERSION_1 = {
     "config_version": 1,
     "model": "qwen/qwen3.8-27b",

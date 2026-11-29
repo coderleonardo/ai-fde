@@ -6,8 +6,9 @@ from agent import api, dispatcher, improver, improver_api, service, tracing
 from agent.tests.stubs import stub
 from backend.main import app
 from backend.tests.rounds_helpers import labels, wrong
+from backend.tests.signin import as_both
 
-client = TestClient(app)
+client = TestClient(app, headers=as_both())
 CHANGE = {
     "instructions": "Decide each claim on the wording, then the manual.",
     "model": "openai/gpt-oss-20b",

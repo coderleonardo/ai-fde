@@ -2,8 +2,9 @@ from fastapi.testclient import TestClient
 
 from backend import db, seed
 from backend.main import app
+from backend.tests.signin import as_both
 
-client = TestClient(app)
+client = TestClient(app, headers=as_both())
 
 
 def test_sqlite_on_undercover_db_without_database_url(tmp_path, monkeypatch):

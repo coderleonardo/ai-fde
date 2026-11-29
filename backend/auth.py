@@ -6,12 +6,13 @@ keys, so the backend checks a token with no secret of its own.
 
 import json
 import os
+import secrets
 from functools import cache
 from typing import Annotated
 
 import jwt
 from fastapi import APIRouter, Depends, HTTPException
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from fastapi.security import APIKeyHeader, HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 
 from backend.db import Db
@@ -24,6 +25,7 @@ ALGORITHMS = ["ES256", "RS256"]
 
 router = APIRouter()
 bearer = HTTPBearer(auto_error=False)
+api_key = APIKeyHeader(name="X-API-Key", auto_error=False)
 
 
 def supabase_url() -> str:
@@ -72,6 +74,35 @@ def signed_in(
 SignedIn = Annotated[Handler, Depends(signed_in)]
 
 
+def agent_key() -> str | None:
+    """The agent's key, from UNDERCOVER_API_KEY. Without it, nothing is the agent."""
+    return os.getenv("UNDERCOVER_API_KEY") or None
+
+
+def from_agent(key: str | None) -> bool:
+    """Whether a request carries the agent's key."""
+    expected = agent_key()
+    if expected is None or key is None:
+        return False
+    return secrets.compare_digest(key.encode(), expected.encode())
+
+
+def the_agent(key: Annotated[str | None, Depends(api_key)]) -> None:
+    """Let the agent's side through, or raise a 401."""
+    if not from_agent(key):
+        raise HTTPException(401, "This needs the agent's API key")
+
+
+def agent_or_handler(
+    key: Annotated[str | None, Depends(api_key)],
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
+    db: Db,
+) -> None:
+    """Let the agent or a signed-in handler through, or raise a 401."""
+    if not from_agent(key):
+        signed_in(credentials, db)
+
+
 def senior(handler: SignedIn) -> Handler:
     """The signed-in handler, if they can sign off payouts over the limit."""
     if not handler.can_approve_over_limit:
@@ -85,6 +116,8 @@ def senior(handler: SignedIn) -> Handler:
 
 Senior = Annotated[Handler, Depends(senior)]
 SIGNED_IN = Depends(signed_in)
+AGENT = Depends(the_agent)
+AGENT_OR_HANDLER = Depends(agent_or_handler)
 
 
 @router.get("/api/me", operation_id="get_signed_in_handler")

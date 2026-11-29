@@ -3,8 +3,9 @@ from sqlalchemy import inspect
 
 from backend.db import engine
 from backend.main import app
+from backend.tests.signin import as_both
 
-client = TestClient(app)
+client = TestClient(app, headers=as_both())
 
 
 def test_health():

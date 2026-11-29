@@ -7,9 +7,9 @@ from agent import checkpoints, graph, harness
 from agent.tests.stubs import StoppingModel, decision, stub
 from agent.tools import ClaimContext
 from backend.main import app
-from backend.tests.signin import as_handler
+from backend.tests.signin import as_both, as_handler
 
-client = TestClient(app)
+client = TestClient(app, headers=as_both())
 CLAIM = "CLM-1001"
 THREAD = "thread-1"
 CONFIG = RunnableConfig(configurable={"thread_id": THREAD})

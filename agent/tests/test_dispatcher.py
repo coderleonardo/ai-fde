@@ -10,6 +10,7 @@ from langgraph.types import RetryPolicy
 from agent import api, checkpoints, claims, dispatcher, harness
 from agent.tests.stubs import LimitedModel, decision, stub
 from backend.main import app
+from backend.tests.signin import as_both
 
 SETTINGS = {
     "config_version": 1,
@@ -17,7 +18,7 @@ SETTINGS = {
     "reasoning_effort": "default",
 }
 
-client = TestClient(app)
+client = TestClient(app, headers=as_both())
 
 
 def get(claim_id: str) -> dict:
