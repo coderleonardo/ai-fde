@@ -1,0 +1,84 @@
+AI FDE: The Forward Deployed Engineer & Agentic AI Architect
+
+
+Week 2: Become an AI Architect                                                                                              SUMMARY SHEET
+
+
+          Three traps
+                                       Agent
+          Sub-agents                                                                                                        Durable execution
+                                    architecture
+         Logic in code                                                                            Durable state,            Checkpoints
+                                                                                                human in the loop
+  Three kinds of evals                                                                             and swarms               interrupt()
+                                     Evals and                      Week 2
+       LLM as a judge                                                                                                       Dispatcher
+                                    observability              AI Architect
+               Traces                                                                                                      Improver
+
+         Agentic RAG                                                                            Self-improvement           Held-out data
+                                 Agentic RAG, MCP                                                                          Recursive
+                 MCP
+                                   and memory
+              Memory
+
+
+  Agent architecture                                Agentic RAG, MCP and memory                      Durable state, human in the loop and
+                                                                                                     swarms
+    Three traps: the agent for X, human-like         RAG: chunk, embed, search by meaning
+    agents, and plausible-looking output             and add the results to the prompt                 Durable execution: a run that can stop
+    Start with a business problem you can            Agentic RAG: the agent writes its own             partway and carry on where it left off
+    measure, and a baseline without agents           queries and decides how often to search           LangGraph: state, nodes (Python
+    Start with one agent. Add more when              Retrieval evals: MRR, precision and               functions) and edges (fixed or
+    they measurably improve results                  recall, where recall often matters more.          conditional). create_agent builds a
+    Sub-agents for context isolation, an             Agentic RAG: were the facts found?                LangGraph graph
+    independent check, a cheaper model,              Fine-tuning learns general patterns, not          Reducers combine updates from nodes
+    parallel work or ring-fenced permissions         facts, and is less common now                     that run together in a super-step
+    Business logic belongs in code, often            MCP: host, client and server; stdio for           Checkpoints after every step, on a
+    as a tool, and so does a fixed workflow          local, Streamable HTTP for remote. Its            thread per conversation or work item, in
+    Priorities: data science, then system            value is tool descriptions an LLM can use         memory or in Postgres
+    design, then agent roles and protocols           Skip MCP for your own tools on your               After a crash the running node starts
+    Team: a few agents on one task. Swarm:           own agent. Vet servers for security               again. Don't act twice: idempotency
+    many copies in parallel. Fleet: every            Memory: short-term is the conversation            keys, check the system of record,
+    agent a company runs                             history. Long-term lasts between                  durability="sync" , kill it to test
+
+    A2A is for agents from different teams           conversations, through tools the agent            Rewinding to a checkpoint doesn't undo
+    and infrastructure. For your own agents,         searches                                          actions in the outside world
+    use a tool call                                  Long-term kinds: semantic, preference,             interrupt() pauses for a human, and
+                                                     summary, episodic. Start with one                 Command resumes. The node runs again,
+                                                     Learning from experience: the agent               so give side effects their own node
+  Evals and observability                            rewrites its own markdown and                     When to ask a human: above a risk
+                                                     memories; the weights stay the same               threshold, on a low score, or before
+    Three kinds of evals: direct
+                                                                                                       anything that can't be undone
+    measurement, LLM as a judge and
+    human review                                                                                       The human's step: what they see, what
+                                                    Self-improvement                                   they can do and what gets recorded.
+    A portfolio of metrics, from model
+                                                                                                       Watch for delay and decision fatigue
+    metrics to noisier business outcomes             The improver reads results and
+                                                     proposes a change to the prompt,                  A dispatcher can be LangGraph with no
+    Confusion matrix: true and false
+                                                     model or reasoning effort. A human                LLM: one Send per item, capped by
+    positives and negatives. Precision:
+                                                                                                        max_concurrency
+    positives that were right. Recall: real          approves and evals decide
+    positives found                                  Keep or roll back: keep a change when             At scale: rate limits (429 errors),
+                                                     one measure improves by more than the             database connection limits and safe
+    Cost of mistakes: agree it with the
+                                                     noise and nothing gets much worse                 retries with RetryPolicy
+    business, and track it beside LLM cost
+    and latency                                      Limits: floors on key measures, a                 More agents finish sooner, but the
+                                                     budget, permitted models and human                slowest item sets the clock and shared
+    Cohen's kappa: always giving the most
+                                                     approval                                          resources limit the gain
+    common answer scores 0
+    Observability: traces, datasets,                 Decide on held-out data, or you overfit
+    experiments and scores, in Langfuse or           to the data the improver sees
+    LangSmith                                        Recursive: the improver also improves
+    LLM as a judge also generates plausible          its own recipe
+    tokens. Ground it with a rubric, a               Decision models like Jev pick a grade
+    different LLM or a reference answer              instead of generating text, so they make
+    Noise: repeat each experiment. A                 fast, cheap judges
+    proper test needs 1,000 or more cases
+

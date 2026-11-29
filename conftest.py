@@ -1,0 +1,37 @@
+import pytest
+
+from backend import agent_service, auth, judge, seed
+from backend.db import engine
+from backend.tests.judge_stub import StubJudge
+from backend.tests.signin import PUBLIC_KEY
+
+
+@pytest.fixture(autouse=True)
+def fresh_db(tmp_path, monkeypatch):
+    """Give every test its own freshly seeded SQLite database, never Supabase."""
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.setenv("UNDERCOVER_DB", str(tmp_path / "undercover.db"))
+    seed.create(engine())
+
+
+@pytest.fixture(autouse=True)
+def test_signing_key(monkeypatch):
+    """Check sign-ins against the tests' own key, never Supabase's."""
+    monkeypatch.setattr(auth, "signing_key", lambda token: PUBLIC_KEY)
+
+
+@pytest.fixture(autouse=True)
+def stub_judge(monkeypatch) -> StubJudge:
+    """Grade with a stub judge, never OpenRouter's."""
+    monkeypatch.delenv("MODEL_NAME", raising=False)
+    stand_in = StubJudge()
+    monkeypatch.setattr(judge, "decide", stand_in.decide)
+    return stand_in
+
+
+@pytest.fixture(autouse=True)
+def agent_calls(monkeypatch) -> list[str]:
+    """Catch what the backend hands to the agent's service, which tests never reach."""
+    calls: list[str] = []
+    monkeypatch.setattr(agent_service, "send", calls.append)
+    return calls

@@ -1,0 +1,22 @@
+"""Working out the payout on an approved claim."""
+
+import json
+
+from fastapi import APIRouter
+
+from backend.db import Db, record, setting
+from backend.models import Payout, PayoutIn
+from backend.payout_rules import work_out_payout
+from backend.settings import approval_limit
+from backend.tables import policies
+
+router = APIRouter()
+
+
+@router.post("/api/policies/{policy_id}/payout", operation_id="calculate_payout")
+def calculate_payout(policy_id: str, request: PayoutIn, db: Db) -> Payout:
+    """Work out the payout on an approved claim with UnderCover's payout rules."""
+    policy = record(db, policies, policy_id)
+    plans = json.loads(setting(db, "plans"))
+    company = json.loads(setting(db, "company"))
+    return work_out_payout(policy, plans, company, approval_limit(db), request)

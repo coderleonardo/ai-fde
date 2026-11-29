@@ -1,0 +1,77 @@
+AI FDE: The Forward Deployed Engineer & Agentic AI Architect
+
+
+Week 1: Become an AI Engineer                                                                                                     SUMMARY SHEET
+
+
+                             Six tricks
+                                                                                                                                  Tool calling
+                               Tokens            LLMs
+                                                                                                        Agents and                Frameworks
+                     Context window
+                                                                                                        harnesses                 Harness engineering
+          Benchmarks
+                                                                        Week 1                                                    Build or buy
+                                  Model selection
+         Your own test
+                                    and cost                       AI Engineer                                               Be the boss
+         Token pricing
+                                                                                                     Coding agents           AGENTS.md
+                  MoE                                                                                and the ADLC            MCP
+                                 Open-weight and
+         Quantization
+                                   local models                                                                              Harness, Harden, Humans
+               Ollama
+
+
+  LLMs                                              Model selection and cost                              Coding agents and the ADLC
+
+    Three layers: the model (GPT, Claude),              Trade off intelligence, speed and cost.             Forms: IDE (Cursor), extension (GitHub
+    the platform that runs it (OpenRouter,              The Pareto front is the best quality at             Copilot), terminal (Claude Code, Codex,
+    Bedrock) and the product (ChatGPT,                  each price                                          OpenCode)
+    Claude Code)                                        Benchmarks such as Artificial Analysis              Harness and model: Claude Code is the
+    Six tricks from GPT to ChatGPT:                     make the shortlist. Test it on the                  harness, Claude Opus 5.5 the model.
+    autoregression, chat, reasoning, the                customer's task                                     Free: OpenCode with OpenCode Zen
+    illusion of memory, context, tools                  Score against labels and compare with               Be the boss: you're accountable. Ask
+    Stateless: each call starts fresh, so               a simple baseline, such as always giving            hard questions and demand evidence
+    memory is the history sent again                    the most common answer                              AGENTS.md: short, with links to detail
+    Tokens: chunks of a few letters. Context            Reasoning effort (none to high) costs               (progressive disclosure)
+    window: the limit on input plus output              time and tokens. Test whether it helps              Practices: /clear often, a plan in
+    Structured outputs: a Pydantic class,               Mistakes cost differently: weigh false              phases with success criteria, frequent
+    rationale first so the model reasons                positives and false negatives by their              commits. The repo is the memory
+    before it decides                                   cost to the business                                Permission modes: manual, accept
+    METR time horizon: how long a                       Accuracy first, then the cost of the                edits, plan, auto, bypass
+    software task, in human hours, models               whole business task                                 MCP: a standard way to use someone
+    can complete 50% of the time                        Token pricing: input, cached input,                 else's tools, like Playwright for a browser
+                                                        output. Reasoning is billed as output               ADLC: building code with agents, or
+                                                        OpenRouter: one model, many                         building agents
+  Agents and harnesses
+                                                        providers, which vary in precision and              Harness, Harden, Humans: the agent's
+    Agent: an LLM with tools in a loop to               price. Pin them with order                          platform; checks like linters, types, tests
+    achieve a goal. Agent = Model + Harness                                                                 and hooks; the people accountable
+    Tool calling: the model asks, and your                                                                  Review the code, even when tests pass
+                                                    Open-weight and local models
+    code runs the tool and returns the result
+    Frameworks run the loop and the tools:              Open-weight: downloadable weights.
+    LangChain create_agent with @tool                   Open-source: data and code too                    The FDE role
+    Fixed workflow? One LLM call can be                 Why: privacy, control and fine-tuning.              A customer-facing AI engineer, what we
+    faster and cheaper than an agent                    You still pay for compute and admin                 used to call an AI solutions architect
+    Context engineering (2025):                         Sending data to the labs: the same                  Three disciplines: AI Engineering, AI
+    instructions, memory, history, retrieved            security review as any other vendor                 Architecture and Forward Deployed
+    data, tools, prompt, output format                  Dense uses every parameter. MoE uses                Engineering. Two kinds of experience:
+    Harness engineering (2026): context,                a few experts per token: 35B-A3B has 3B             solving business problems and
+    workflow, state, sub-agents,                        active, so it's fast, but all 35B must fit          delivering to customers
+    permissions, observability,                         Quantization: lower-precision weights.
+    self-improvement                                    8-bit loses little, 4-bit more. QAT trains
+    Build or buy: direct calls, create_agent ,          the model for it
+    Deep Agents, Claude Agent SDK                       Memory in GB ≈ billions of parameters ×
+    Harness patterns: a goal, a to-do list,             bits ÷ 8, plus context
+    sub-agents with fresh context, retries,             Distillation: a smaller model trained to
+    handoff to a human                                  mimic a bigger one
+    Self-improvement: fix mistakes in the               Formats: safetensors, GGUF, MLX
+    harness. Recursive: improve how it                  Run it: Ollama or LM Studio on a laptop,
+    improves
+                                                        vLLM to serve, all OpenAI-compatible
+                                                        Hardware: memory (what fits) and
+                                                        bandwidth (speed). Try llmfit
+

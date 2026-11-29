@@ -1,0 +1,409 @@
+# FDE W1D2.pptx
+Total slides: 32
+
+
+===== SLIDE 1 =====
+AI Forward Deployed Engineer
+The AI Architect & FDE Course
+Week 1 Day 2
+
+===== SLIDE 2 =====
+3 weeks to Forward Deployed Engineer
+Theory
+Practical
+Projects
+Week 3: Become an AI FDE
+AI Solutions Architect
+Security,Guardrails,API Gateways
+Enterprise Context Layer & Integrations
+Production Deployment
+Capstone
+Week 2: Become an AI Architect
+Architecture,Evals,Observability
+Agentic RAG,MCP,Memory
+Durable State& Humanin the Loop
+Agent Teams,Swarms,Fleet
+Self-Improvement,RSI
+Week 1: Become an AI Engineer
+Path to FDE
+Frontier LLMs& Agents
+Coding Agents & ADLC
+Open-Source,Local,Token Cost
+Harness Engineering
+
+===== SLIDE 3 =====
+Taking stock
+You can already:
+Describe the role of the AI Forward Deployed Engineer
+Outline the skills and experience needed to be an AI Architect / FDE
+Build an agent from first principles with a model, a tool and a loop
+Call LLMs through OpenRouter in a lab in VS Code
+By the end of today, you'll be able to:
+Explain the techniques that turn LLMs into AI products
+Compare models on intelligence, speed and cost
+Define an AI agent and an agent harness
+Build an agent using a framework like LangChain
+Recap • LLMs • Frontier • Agents • UnderCover • Lab
+If you’re relatively new to LLMs and agents, today is a crash course.If not, speed me up to 2x!
+
+===== SLIDE 4 =====
+Recap • LLMs • Frontier • Agents • UnderCover • Lab
+Recap
+The roadmap to AI Architect & Forward Deployed Engineer
+AIEngineering
+AIArchitecture
+Forward DeployedEngineering
+Solved real-worldbusiness problems
+Deliveredto customers
+Instant gratification
+A model, a tool and a loopsolved the maze
+Ready to build
+The repo, the packagesand your key in .env
+
+===== SLIDE 5 =====
+Recap • LLMs • Frontier • Agents • UnderCover • Lab
+Setting the scene: What an LLM is
+PRODUCT
+An end-user application
+ChatGPT
+Claude Code
+Atlassian Rovo
+SOFTWARE
+Code that runs the LLM (“inference”)
+OpenAI Platform
+AWS Bedrock
+OpenRouter
+LARGE LANGUAGE MODEL
+A statistical pattern matcher
+GPT
+Claude
+Gemini
+…but understandingthese layers isimportant too
+Manyexplanationsfocus on this layer
+
+===== SLIDE 6 =====
+Recap • LLMs • Frontier • Agents • UnderCover • Lab
+6 tricks that turn GPT into ChatGPT
+1. Autoregression
+The LLM predicts the next token.
+That token is added to the input before the next prediction.
+This repeats to generate the answer.
+2. Chat
+Trained on conversations such as:
+User: aaaAssistant: bbbUser: cccAssistant: ddd
+Inputs use the same structure.
+3. Reasoning
+Training examples include reasoning:
+User: aaaAssistant's thinking: bbbAssistant: ccc
+The model still predicts tokens.
+4. Conversation history
+The conversation is includedwith each request.This is short-term memory.
+5. Context
+Background informationhelps the model give amore accurate answer.
+6. Tools
+Equip an LLM with capabilities beyond generating tokens
+
+===== SLIDE 7 =====
+Recap • LLMs • Frontier • Agents • UnderCover • Lab
+Tokens and the context window
+You’re most likely very familiar with this
+Token
+A chunk of text, about three quarters of a word on average
+Input tokens (the context)
+System prompt, tools, conversation history, user prompt, relevant context
+Output tokens
+Generated one token at a time by the model and then included in input
+Context window
+Max number of tokens a model can work with (input + output)
+API prices are typically quoted per million input and output tokens
+When the same inputs are sent repeatedly, you pay less (“prompt caching”)
+Sometimes people over-obsess over token costs. Focus on quality first..
+
+===== SLIDE 8 =====
+Recap • LLMs • Frontier • Agents • UnderCover • Lab
+The LLM frontier over time
+ChatGPT arrives4 years ago
+Pre-training
+Post-training & inference
+Now look at artificialanalysis.ai and see how this has changed!
+
+===== SLIDE 9 =====
+Recap • LLMs • Frontier • Agents • UnderCover • Lab
+The current intelligence frontier
+
+===== SLIDE 10 =====
+Recap • LLMs • Frontier • Agents • UnderCover • Lab
+Intelligence, speed and cost
+Your starting point for weighing up when selecting a model
+In today’s lab we trade off intelligence, speed and cost for a business task
+Benchmarks are useful for indicative guidance, but make real decisions based off experiments on your actual business task
+
+===== SLIDE 11 =====
+Recap • LLMs • Frontier • Agents • UnderCover • Lab
+Intelligence versus cost per task
+
+===== SLIDE 12 =====
+Recap • LLMs • Frontier • Agents • UnderCover • Lab
+How “hard” a task can an agent do?
+
+===== SLIDE 13 =====
+Recap • LLMs • Frontier • Agents • UnderCover • Lab
+Exponential growth?
+
+===== SLIDE 14 =====
+Three definitions of Agents
+Sam Altman
+“AI systems that can do work for you independently”
+Early 2025 consensus  (Anthropic, Hugging Face, ..)
+AI systems where an LLM controls the workflow
+Late 2025
+An LLM with Tools in a Loop to achieve a goal
+Recap • LLMs • Frontier • Agents • UnderCover • Lab
+
+===== SLIDE 15 =====
+An LLM with a tool seems magical
+User
+Software
+LLM
+Tools
+Search the web
+Query a database
+Run some code
+Recap • LLMs • Frontier • Agents • UnderCover • Lab
+
+===== SLIDE 16 =====
+The reality is more mundane
+User
+Software
+LLM
+Tools
+Search the web
+Query a database
+Run some code
+Recap • LLMs • Frontier • Agents • UnderCover • Lab
+
+===== SLIDE 17 =====
+The reality is more mundane
+User
+Software
+(harness)
+LLM
+Tools
+Search the web
+Query a database
+Run some code
+Recap • LLMs • Frontier • Agents • UnderCover • Lab
+
+===== SLIDE 18 =====
+Tool use is largely clever prompting
+You can run this prompt yourself
+Recap • LLMs • Frontier • Agents • UnderCover • Lab
+
+===== SLIDE 19 =====
+The Agent Loop: it feels like this
+Software
+(harness)
+LLM
+Tools
+Search the web
+Query a database
+Run some code
+Recap • LLMs • Frontier • Agents • UnderCover • Lab
+
+===== SLIDE 20 =====
+The Agent Loop: it’s actually this
+Software
+(harness)
+LLM
+Tools
+Search the web
+Query a database
+Run some code
+Recap • LLMs • Frontier • Agents • UnderCover • Lab
+
+===== SLIDE 21 =====
+An Agent and its Harness
+The definition we use throughout the course
+An Agent =
+LLM
+an LLM
++
+Tools
+with tools
++
+Loop
+in a loop
++
+Goal
+to achieve a goal
+Or: an Agent = an LLM + a Harness
+The harness is everything around the modelthat enables it to accomplish a more complex goal.
+Recap • LLMs • Frontier • Agents • UnderCover • Lab
+
+===== SLIDE 22 =====
+Recap • LLMs • Frontier • Agents • UnderCover • Lab
+Which agent framework?
+Not the most important decision for your project
+1
+Building agents with direct LLM calls involves a lot of boilerplate code
+2
+Agent frameworks are abstraction layers that take care of common tasks
+3
+There are many agent frameworks but they largely do the same things
+Tool calling
+Agent loop
+Structured outputs
+MCP
+4
+They sit on a spectrum from lightweight to opinionated & batteries-included
+Built-in tools
+Guardrails
+Observability
+Sandboxes
+Human in the loop
+
+===== SLIDE 23 =====
+Recap • LLMs • Frontier • Agents • UnderCover • Lab
+The spectrum of agent frameworks
+Lightweight
+Opinionated & batteries-included
+DirectLLM calls
+LangChaincore components
+LangGraph
+StrandsAgents
+CrewAI
+LangChainDeep Agents
+ClaudeAgent SDK
+Most general-purpose frameworks sit here
+OpenAI Agents SDK • LangChain create_agent • Google ADK
+Agno • Mastra • Pydantic AI
+LangChain and LangGraph were the most common in the job postings I examined
+
+===== SLIDE 24 =====
+Introducing UnderCover
+Our client for the next three weeks is a fictional travel insurer
+UnderCover Travel Insurance
+Recap • LLMs • Frontier • Agents • UnderCover • Lab
+
+===== SLIDE 25 =====
+Recap • LLMs • Frontier • Agents • UnderCover • Lab
+The pilot brief
+The brief from the UnderCover’s claims team
+A queue of claims decided by hand
+Handlers read each claim, check the policy, then approve, decline or refer
+The pilot: an agent that decides claims
+It works the queue like a handler and explains each decision
+Success: claims handled straight through
+As accurate as the handlers, with a human approving payouts over $1,000
+Today we put the first claims to LLMs in a notebook
+
+===== SLIDE 26 =====
+Recap • LLMs • Frontier • Agents • UnderCover • Lab
+The UnderCover roadmap
+The most ambitious, enterprise-strength project in any of my courses
+Week 1: Become an AI Engineer
+LLMs decide claims in a notebook, then Claude Code builds the backend,the dashboard and the agent; open-source models; harness engineering
+Week 2: Become an AI Architect
+Evals and observability, agentic RAG and memory, a human approval step,agent teams and an agent that improves itself
+Week 3: Become an AI FDE
+Security and guardrails, enterprise context and integrations,then deployment on AWS AgentCore and a handover to the client
+Build it as is, improve it or take it in your own direction
+
+===== SLIDE 27 =====
+Recap • LLMs • Frontier • Agents • UnderCover • Lab
+Today’s lab
+In the course repo: labs/week1day2.ipynb
+1
+Examine the data
+25 insurance claims along with the correct decisions
+2
+Run with some models
+Via OpenRouter with structured outputs
+3
+Optional: larger models and Jev
+GPT-6 Sol at high reasoning and TypeSafe’s Jev
+4
+An Agent via LangChain
+Looks up the policy and records its decision with tools
+
+===== SLIDE 28 =====
+Recap • LLMs • Frontier • Agents • UnderCover • Lab
+Common LLM API features we will use
+1
+Chat Completions API
+messages is a Python list of dicts, each with a role and content
+2
+Structured outputs
+Describe the JSON schema as a Pydantic class and pass it to parse()
+messages = [{"role": "system", "content": system_prompt},
+            {"role": "user", "content": user_prompt}]
+openai.chat.completions.create(model=..., messages=messages)
+class ClaimDecision(BaseModel):
+    rationale: str
+    decision: Literal["approve", "decline", "refer"]
+    payout: float
+openai.chat.completions.parse(..., response_format=ClaimDecision)
+
+===== SLIDE 29 =====
+Recap • LLMs • Frontier • Agents • UnderCover • Lab
+Preparing for the first main lab
+How the labs work
+1
+The notebooks are filled in already
+I step through them, explaining and changing the code as I run it
+2
+Make them your own
+Change things as you go, add print statements and try your own experiments
+3
+Some code isn’t about AI
+I may run the charts and other analysis cells without explaining every line
+4
+Before we start: add a little OpenRouter credit
+If you’d rather not spend anything, use openrouter/free
+Alternative lab week1day2free.ipynb with free models throughout
+
+===== SLIDE 30 =====
+Recap • LLMs • Frontier • Agents • UnderCover • Lab
+LangChain create_agent
+A lightweight agent framework within LangChain
+1
+Describe the LLM with a LangChain class like ChatOpenAI
+2
+Turn a function into a tool with @tool
+3
+create_agent builds the agent and invoke() runs its loop
+llm = ChatOpenAI(model="openai/gpt-6-luna", base_url=...)
+@tool
+def get_policy(policy_id: str):
+agent = create_agent(model=llm, tools=[get_policy, record_decision])
+agent.invoke({"messages": [{"role": "user", "content": prompt}]})
+Behind the scenes, a LangGraph graph is created; we’ll find out more in Week 2
+
+===== SLIDE 31 =====
+3 weeks to Forward Deployed Engineer
+Theory
+Practical
+Projects
+Week 3: Become an AI FDE
+AI Solutions Architect
+Security,Guardrails,API Gateways
+Enterprise Context Layer & Integrations
+Production Deployment
+Capstone
+Week 2: Become an AI Architect
+Architecture,Evals,Observability
+Agentic RAG,MCP,Memory
+Durable State& Humanin the Loop
+Agent Teams,Swarms,Fleet
+Self-Improvement,RSI
+Week 1: Become an AI Engineer
+Path to FDE
+Frontier LLMs& Agents
+Coding Agents & ADLC
+Open-Source,Local,Token Cost
+Harness Engineering
+
+===== SLIDE 32 =====
+AI Forward Deployed Engineer
+The AI Architect & FDE Course
+13% Complete

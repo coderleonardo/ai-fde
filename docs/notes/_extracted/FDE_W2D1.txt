@@ -1,0 +1,339 @@
+# FDE W2D1.pptx
+Total slides: 19
+
+
+===== SLIDE 1 =====
+AI Forward Deployed Engineer
+The AI Architect & FDE Course
+Week 2 Day 1
+
+===== SLIDE 2 =====
+3 weeks to Forward Deployed Engineer
+Theory
+Practical
+Projects
+Week 3: Become an AI FDE
+AI Solutions Architect
+Security,Guardrails,API Gateways
+Enterprise Context Layer & Integrations
+Production Deployment
+Capstone
+Week 2: Become an AI Architect
+Architecture,Evals,Observability
+Agentic RAG,MCP,Memory
+Durable State& Humanin the Loop
+Agent Teams,Swarms,Fleet
+Self-Improvement,RSI
+Week 1: Become an AI Engineer
+Path to FDE
+Frontier LLMs& Agents
+Coding Agents & ADLC
+Open-Source,Local,Token Cost
+Harness Engineering
+AI ENGINEER
+
+===== SLIDE 3 =====
+Taking stock
+You can already:
+Describe the role of the AI Forward Deployed Engineer
+Build agents with LangChain and choose the right model for a task
+Explain what’s involved in Harness Engineering
+Deliver an agent harness for a business goal
+By the end of today, you’ll be able to:
+Avoid the common traps with agent architecture
+Describe evaluations with common eval metrics
+Explain the role of observability
+Run experiments and observe results in LangFuse
+Recap • Traps • Architecture • Evals • Observability • Lab
+
+===== SLIDE 4 =====
+Recap
+What makes up an Agent Harness
+Context
+Prompts,tools, memory
+Workflow
+The loopthe agent runs
+State
+Carriedbetween steps
+Sub-agents
+Delegation& teams
+Permissions
+Sandboxesand approvals
+Observability
+Tracesand evaluations
+Self-improvement
+And recursiveself-improvement
+Today we go deeper into sub-agents and observability
+Recap • Traps • Architecture • Evals • Observability • Lab
+
+===== SLIDE 5 =====
+Trap 1: The Agent for X
+A conversation that keeps happening
+Start with a business problem you can measure.First try solving it without Agents and without LLMs; they’re not always needed.
+Recap • Traps • Architecture • Evals • Observability • Lab
+I need an Agent for my business
+OK, and what business problem is that solving
+I want a Strategy Agent to give me advice for my org
+OK, right, and.. what.. business problem is that solving
+
+===== SLIDE 6 =====
+Trap 2: human-like agents
+Recap • Traps • Architecture • Evals • Observability • Lab
+An agent architecture with human roles and responsibilities
+THE RED FLAG
+THE ALTERNATIVE
+Start with one agentone controlled workflow
+Measure performancethe number from trap 1
+Then add agentswhen they improve performance
+Coverage
+AGENT
+Fraud Check
+AGENT
+Payout
+AGENT
+Claims Manager
+AGENT
+
+===== SLIDE 7 =====
+Trap 3: plausible vs accurate
+LLMs generate plausible content.
+Not necessarily accurate content.
+Measure accuracy with evaluations.
+Identify theproblem
+How tomeasure it?
+Build
+Monitor andmeasure
+Repeat
+The UnderCover Agent may write a believable rationale
+Measure its decisions against real-world outcomes
+Recap • Traps • Architecture • Evals • Observability • Lab
+
+===== SLIDE 8 =====
+When to add another agent
+Sub-agents and agent architecture should be driven by outcomes
+Recap • Traps • Architecture • Evals • Observability • Lab
+Context isolation for more accuracy
+A focused prompt for accurate outcomes and reduced context pollution
+An independent check
+A focused prompt that evaluates against a rubric; potentially a different LLM
+Cost efficiency
+A cheap model for routine steps and a strong one for the hard reasoning
+Speed optimization
+Parallel lookups such as multiple research threads
+Increased security with focused permissions
+Tightly scoped permissions to reduce risks
+
+===== SLIDE 9 =====
+An agent isn’t always the answer
+Business logic often belongs in code rather than prompts
+The model makesthe judgment calls
+Covered or not
+Reads the claim against the wording
+Which benefit
+Such as baggage or trip delay
+Which lines count
+The covered items and expenses
+The payout toolapplies the rules
+The limits
+Plan limits and per-item limits
+The deductible
+Taken once per claim
+The result
+The payout and its calculation
+Recap • Traps • Architecture • Evals • Observability • Lab
+You wouldn’t typically leave an LLM to figure out the maths behind deductibles
+
+===== SLIDE 10 =====
+My recommendation
+Prioritize data science and system design over agent architecture
+Start simple and add agents for the reasons we covered
+Avoid building “Agent for X” just for the sake of agents
+It’s good to have common architecture for building agents, but stay grounded on the problem
+Coming in Week 3: the system design of agentic AI, like Gateways and Context Layer
+Recap • Traps • Architecture • Evals • Observability • Lab
+Prioritize
+Data Scienceconcerns
+Data quality
+Evals
+Observability
+Prioritize
+System Designconcerns
+Integrations
+Context layer
+API and MCP gateways
+Governance
+Start simple
+Agent Architectureconcerns
+Roles and responsibilities
+Design patterns
+Agent communication
+
+===== SLIDE 11 =====
+Three kinds of evals
+Ways to check an agent’s output
+Direct measurement
+Based on a curated test dataset or based on real-world outcomes
+LLM as a judge
+A second model grades the output against specific criteria
+Human review
+Experts grade a sample of the agent’s work by hand
+Good evals tie directly to a commercial outcome - such as, revenue!
+But these can be noisy; many factors outside your control go into revenue
+Often best to have a set of metrics, combining model metrics and outcome metrics
+Recap • Traps • Architecture • Evals • Observability • Lab
+
+===== SLIDE 12 =====
+The confusion matrix
+For a yes or no decision like paying a claim
+UnderCover tolerates false positives more than false negatives
+Recap • Traps • Architecture • Evals • Observability • Lab
+Predicted
+Actual
+Positive
+Positive
+Negative
+Negative
+Truepositive
+TP
+Falsenegative
+FN
+Falsepositive
+FP
+Truenegative
+TN
+Precision
+TP / (TP + FP)
+Of those predicted positive, the share actually positive
+Recall
+TP / (TP + FN)
+Of the actual positives, the share predicted positive
+
+===== SLIDE 13 =====
+UnderCover’s confusion matrix is 3x3
+A wrongful decline costs the most because it damages our reputation and customer loyalty
+Recap • Traps • Architecture • Evals • Observability • Lab
+The agent decided
+The handlerdecided
+Approve
+Decline
+Refer
+Approve
+$0
+$1,500
+$50
+Decline
+Paid
+$0
+$50
+Refer
+Paid
+$1,500
+$0
+Wrongful decline
+$1,500 for complaints and lost customers
+Wrongful payment
+The amount paid out
+Needless referral
+$50 of a handler’s time
+Right decision
+$0, or the difference on a wrong amount
+
+===== SLIDE 14 =====
+Scoring a run
+The numbers we compare for each version of the agent
+Approving every claim gets 56% of decisions right and a kappa of 0
+Recap • Traps • Architecture • Evals • Observability • Lab
+Accuracy and decision accuracy
+The right decision and payout. Decision accuracy checks only the decision
+Cohen’s kappa
+Agreement with the handlers after allowing for chance
+Cost of mistakes
+The cost matrix added up over every claim
+Straight-through rate
+The share of claims settled without a handler
+Precision and recall
+Approval is the positive class in the 2x2 matrix
+
+===== SLIDE 15 =====
+Observability with Langfuse
+An open-source platform for tracing and evaluating LLM apps
+Traces
+Every model call and tool call for a claim, with tokens, cost and time
+Datasets
+The harder claims stored with the handlers’ answers
+Experiments
+A version of the agent run over a dataset
+Scores
+Recorded for each claim and for each run
+It’s also powerful to surface observability directly in your business platform, for the appropriate user role (like admins) and tie it in-platform to business outcomes
+Recap • Traps • Architecture • Evals • Observability • Lab
+
+===== SLIDE 16 =====
+Running an experiment
+The four parameters to know in run_experiment
+result = langfuse.run_experiment(
+    name="Baseline",
+    data=items,
+    task=baseline_task,
+    evaluators=[score_claim],
+    run_evaluators=[score_run],
+    max_concurrency=1,
+)
+print(result.format())
+data
+The dataset items, each a claim with the handler’s answer
+task
+A function that gets one item and runs the agent on it
+evaluators
+Functions like score_claim that score each claim
+run_evaluators
+Functions like score_run that score the whole run
+Langfuse keeps each experiment as a run on the dataset
+Recap • Traps • Architecture • Evals • Observability • Lab
+
+===== SLIDE 17 =====
+Today’s lab
+In labs/week2day1.ipynb and its free twin
+Recap • Traps • Architecture • Evals • Observability • Lab
+1
+The harder claims
+25 claims with long calculations and tempting mistakes
+2
+Tracing the agent with Langfuse
+Set up Langfuse and trace one claim from start to finish
+3
+Scoring an agent
+Confusion and cost matrices, precision and recall, kappa and straight-through rate
+4
+Experiments in Langfuse
+The baseline on GPT-6 Luna, then the same agent with a payout tool
+
+===== SLIDE 18 =====
+3 weeks to Forward Deployed Engineer
+Theory
+Practical
+Projects
+Week 3: Become an AI FDE
+AI Solutions Architect
+Security,Guardrails,API Gateways
+Enterprise Context Layer & Integrations
+Production Deployment
+Capstone
+Week 2: Become an AI Architect
+Architecture,Evals,Observability
+Agentic RAG,MCP,Memory
+Durable State& Humanin the Loop
+Agent Teams,Swarms,Fleet
+Self-Improvement,RSI
+Week 1: Become an AI Engineer
+Path to FDE
+Frontier LLMs& Agents
+Coding Agents & ADLC
+Open-Source,Local,Token Cost
+Harness Engineering
+AI ENGINEER
+
+===== SLIDE 19 =====
+AI Forward Deployed Engineer
+The AI Architect & FDE Course
+40% Complete

@@ -1,0 +1,229 @@
+import { act, cleanup, fireEvent, screen } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+import type { Claim } from "./api";
+import { ClaimPage } from "./ClaimPage";
+import {
+  claim,
+  customer,
+  policy,
+  reads,
+  steps,
+  marcus,
+  platformSettings,
+  renderSignedIn,
+  stubFetch,
+  type Routes,
+} from "./fixtures.test-utils";
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+function routes(current: Claim, extra: Routes = {}): Routes {
+  return {
+    "GET /api/claims/CLM-1001": current,
+    "GET /api/claims/CLM-1001/steps": steps,
+    "GET /api/claims/CLM-1001/reads": reads,
+    "GET /api/policies/POL-2001": policy,
+    "GET /api/customers/CUS-3001": customer,
+    "GET /api/settings": platformSettings,
+    ...extra,
+  };
+}
+
+const approvedOverLimit: Claim = {
+  ...claim,
+  status: "awaiting_signoff",
+  decision: "approve",
+  payout: 1250,
+  reasons: "Covered by the wording.",
+  policy_section: "3. Trip Delay",
+};
+
+it("shows the claim in full", async () => {
+  stubFetch(routes(claim));
+  renderSignedIn(<ClaimPage claimId="CLM-1001" />);
+  expect(
+    await screen.findByText("My flight home from Rome was canceled."),
+  ).toBeDefined();
+  expect(screen.getByText("Airport hotel")).toBeDefined();
+  expect(screen.getByText("$245.00")).toBeDefined();
+  expect(screen.getByText("Cancellation notice")).toBeDefined();
+  expect(await screen.findByText("UnderCover Premium")).toBeDefined();
+  expect(await screen.findByText(/Checked bag arrived late/)).toBeDefined();
+  expect(screen.getByText("No decision yet.")).toBeDefined();
+  expect(screen.getByText("Calling get_claim")).toBeDefined();
+});
+
+it("starts the agent and polls the steps while it works", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const fetch = stubFetch(
+    routes(claim, {
+      "POST /api/claims/CLM-1001/run": { ...claim, status: "in_progress" },
+    }),
+  );
+  renderSignedIn(<ClaimPage claimId="CLM-1001" />);
+  fireEvent.click(await screen.findByRole("button", { name: "Run agent" }));
+  expect(fetch).toHaveBeenCalledWith(
+    "/api/claims/CLM-1001/run",
+    expect.anything(),
+  );
+  const before = fetch.mock.calls.filter(([path]) =>
+    path.endsWith("/steps"),
+  ).length;
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(2100);
+  });
+  const after = fetch.mock.calls.filter(([path]) =>
+    path.endsWith("/steps"),
+  ).length;
+  expect(after).toBeGreaterThan(before);
+});
+
+it("signs off a payout over the limit, then shows it paid", async () => {
+  const signedOff = {
+    ...approvedOverLimit,
+    status: "in_progress" as const,
+    signed_off_by: "HND-01",
+    signed_off_at: "2026-11-07T10:05:00+00:00",
+  };
+  const table = routes(approvedOverLimit, {
+    "POST /api/claims/CLM-1001/sign-off": signedOff,
+  });
+  const fetch = stubFetch(table);
+  renderSignedIn(<ClaimPage claimId="CLM-1001" />);
+  expect(await screen.findByText("Covered by the wording.")).toBeDefined();
+  expect(screen.getByText("Policy section: 3. Trip Delay")).toBeDefined();
+  expect(screen.getByText("Waiting for sign-off")).toBeDefined();
+  const button = screen.getByRole("button", { name: "Sign off and pay" });
+  expect(screen.getByText("as Dana Whitfield")).toBeDefined();
+  expect(screen.queryByRole("combobox")).toBeNull();
+  table["GET /api/claims/CLM-1001"] = signedOff;
+  fireEvent.click(button);
+  expect(
+    await screen.findByText(
+      "Signed off by HND-01 on 2026-11-07 at 10:05 UTC. The agent is paying it.",
+    ),
+  ).toBeDefined();
+  expect(screen.getByText("In progress")).toBeDefined();
+  const signOff = fetch.mock.calls.find(([path]) => path.endsWith("/sign-off"));
+  expect(signOff?.[1]?.method).toBe("POST");
+  expect(new Headers(signOff?.[1]?.headers).get("Authorization")).toBe(
+    "Bearer test-token",
+  );
+  expect(screen.queryByRole("button", { name: "Sign off and pay" })).toBeNull();
+});
+
+it("shows a paid claim with who signed off and when", async () => {
+  stubFetch(
+    routes({
+      ...approvedOverLimit,
+      status: "decided",
+      signed_off_by: "HND-01",
+      signed_off_at: "2026-11-07T10:05:00+00:00",
+      payment: {
+        amount: 1250,
+        paid_at: "2026-11-07T10:05:03+00:00",
+        signed_off_by: "HND-01",
+        signed_off_at: "2026-11-07T10:05:00+00:00",
+      },
+    }),
+  );
+  renderSignedIn(<ClaimPage claimId="CLM-1001" />);
+  expect(
+    await screen.findByText(
+      "Paid $1,250.00 on 2026-11-07, signed off by HND-01 on 2026-11-07 at 10:05 UTC",
+    ),
+  ).toBeDefined();
+});
+
+it("shows a customer with no earlier claims", async () => {
+  stubFetch(
+    routes(
+      { ...claim, status: "decided", decision: "refer", payout: 0 },
+      { "GET /api/customers/CUS-3001": { ...customer, previous_claims: [] } },
+    ),
+  );
+  renderSignedIn(<ClaimPage claimId="CLM-1001" />);
+  expect(await screen.findByText("No earlier claims.")).toBeDefined();
+  expect(screen.getByText("Refer")).toBeDefined();
+});
+
+it("shows what the agent read", async () => {
+  stubFetch(routes(claim));
+  renderSignedIn(<ClaimPage claimId="CLM-1001" />);
+  expect(await screen.findByText("9. Repeat claims")).toBeDefined();
+  expect(screen.getByText("3. Trip Delay")).toBeDefined();
+  expect(screen.getByText("Claims manual")).toBeDefined();
+  expect(screen.getByText("Policy wording")).toBeDefined();
+});
+
+it("says when the agent has read nothing yet", async () => {
+  stubFetch(routes(claim, { "GET /api/claims/CLM-1001/reads": [] }));
+  renderSignedIn(<ClaimPage claimId="CLM-1001" />);
+  expect(
+    await screen.findByText("The agent hasn't read any sections yet."),
+  ).toBeDefined();
+});
+
+it("shows the failures on a claim", async () => {
+  stubFetch(routes({ ...claim, failures: 1 }));
+  renderSignedIn(<ClaimPage claimId="CLM-1001" />);
+  expect(await screen.findByText(/failed on this claim once/)).toBeDefined();
+  cleanup();
+  stubFetch(
+    routes({
+      ...claim,
+      status: "decided",
+      decision: "refer",
+      payout: 0,
+      failures: 2,
+    }),
+  );
+  renderSignedIn(<ClaimPage claimId="CLM-1001" />);
+  expect(await screen.findByText(/left for a handler/)).toBeDefined();
+});
+
+it("never offers a sign-off on an evaluation's copy", async () => {
+  stubFetch(routes({ ...approvedOverLimit, evaluation_id: "RUN-9f8e7d6c" }));
+  renderSignedIn(<ClaimPage claimId="CLM-1001" />);
+  expect(await screen.findByText(/A copy worked in evaluation/)).toBeDefined();
+  expect(screen.getByText("RUN-9f8e7d6c")).toBeDefined();
+  expect(screen.queryByRole("button", { name: "Sign off" })).toBeNull();
+  expect(screen.queryByRole("combobox")).toBeNull();
+  expect(
+    screen
+      .getByRole("link", { name: "Back to the evaluation" })
+      .getAttribute("href"),
+  ).toBe("#/scoreboard/RUN-9f8e7d6c");
+});
+
+it("never runs the agent on a waiting copy from its page", async () => {
+  stubFetch(routes({ ...claim, evaluation_id: "RUN-9f8e7d6c" }));
+  renderSignedIn(<ClaimPage claimId="CLM-1001" />);
+  expect(await screen.findByText(/A copy worked in evaluation/)).toBeDefined();
+  expect(screen.queryByRole("button", { name: "Run agent" })).toBeNull();
+});
+
+it("tells a handler who can't sign off over the limit why not", async () => {
+  stubFetch(routes(approvedOverLimit));
+  renderSignedIn(<ClaimPage claimId="CLM-1001" />, marcus);
+  expect(
+    await screen.findByText(/You can't sign off this payout/),
+  ).toBeDefined();
+  expect(screen.queryByRole("button", { name: "Sign off and pay" })).toBeNull();
+});
+
+it("shows the approval limit from the settings on a held payout", async () => {
+  stubFetch(
+    routes(approvedOverLimit, {
+      "GET /api/settings": { ...platformSettings, approval_limit: 750 },
+    }),
+  );
+  renderSignedIn(<ClaimPage claimId="CLM-1001" />);
+  expect(
+    await screen.findByText(/over the approval limit of \$750\.00/),
+  ).toBeDefined();
+});

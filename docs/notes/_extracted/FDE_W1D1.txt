@@ -1,0 +1,382 @@
+# FDE W1D1.pptx
+Total slides: 23
+
+
+===== SLIDE 1 =====
+AI Forward Deployed Engineer
+The AI Architect & FDE Course
+Week 1 Day 1
+
+===== SLIDE 2 =====
+Welcome to the most importantcourse I’ve made
+An estimated
+30,000
+job openings globally
+Salaries up to
+$400,000
+Potential upside over $1mfor a senior top performer
+This course is the roadmap
+Opener • Intro • FDE • Skills • Setup • Lab
+
+===== SLIDE 3 =====
+Before we start
+First let’s cover objectives, introduction, curriculum, logistics
+I always start with instant gratification!
+Opener • Intro • FDE • Skills • Setup • Lab
+
+===== SLIDE 4 =====
+Instant gratification
+An agent harness from first principles
+Model + Tool + Loop
+Opener • Intro • FDE • Skills • Setup • Lab
+
+===== SLIDE 5 =====
+3 weeks to Forward Deployed Engineer
+Theory
+Practical
+Projects
+Week 3: Become an AI FDE
+AI Solutions Architect
+Security,Guardrails,API Gateways
+Enterprise Context Layer & Integrations
+Production Deployment
+Capstone
+Week 2: Become an AI Architect
+Architecture,Evals,Observability
+Agentic RAG,MCP,Memory
+Durable State& Humanin the Loop
+Agent Teams,Swarms,Fleet
+Self-Improvement,RSI
+Week 1: Become an AI Engineer
+Path to FDE
+Frontier LLMs& Agents
+Coding Agents & ADLC
+Open-Source,Local,Token Cost
+Harness Engineering
+Opener • Intro • FDE • Skills • Setup • Lab
+
+===== SLIDE 6 =====
+How this course fits in
+Technical & Non-technical
+Technical & Aspiring technical
+Technical
+1
+AI Builder
+Agents
+Voice Agents
+n8n
+ElevenLabs
+Deliver agents for yourself and your clients
+2
+AI Coder
+Claude Code
+Copilot
+Codex
+Antigravity
+Rapidly deliver Software with Coding Agents
+3
+AI Leader
+AI Delivery
+AI Transformation
+Start an AI business
+Deliver commercial impact with AI
+4
+AI Engineer
+Core Track
+LLMs
+Open-Source
+RAG
+LangChain
+Fine-tune
+Select, Apply and Optimize LLMs
+5
+AI Engineer
+Agentic Track
+Agent loops
+OpenAI Agents SDK
+CrewAI
+LangGraph
+MCP
+Build Autonomous Agents
+6
+AI Engineer
+Production Track
+Vercel
+AWS, Bedrock
+GCP
+Azure
+LangFuse
+Deploy LLMs and Agents at scale
+AI-Native Program
+AI-Native Professional
+AI Fluency,LLMs and Agents
+AI-Native Developer
+Coding Agents, Harnessesand the ADLC
+AI Forward DeployedEngineer
+The AI Architect & FDE Course
+Opener • Intro • FDE • Skills • Setup • Lab
+
+===== SLIDE 7 =====
+Who this course is for
+Where are you starting from?
+New toPython/LLMs
+AI Engineerin training
+ProficientAI Engineer
+AI Architect
+The sweet spot for this course
+New to Python/LLMs
+Also a good fit
+Week 1 might be intense
+AI Architect
+Also a good fit
+You might want Week 1 on 2X
+Opener • Intro • FDE • Skills • Setup • Lab
+
+===== SLIDE 8 =====
+Introducing me
+Opener • Intro • FDE • Skills • Setup • Lab
+
+===== SLIDE 9 =====
+The origin story
+The backstory to the FDE
+Broader industry usage
+The term is now being usedmore broadly forApplied AI Engineering
+Classical FDE
+Palantir engineers on site with a customer to make the platform work
+Shyam Sankar, Palantir CTO, credited with pioneering the term in 2007
+The OpenAI definition
+Applied AI engineers embedded with customers to build on OpenAI's models
+May 2026: OpenAI launches company to embed “FDEs into organizations working on complex problems in demanding environments”
+Opener • Intro • FDE • Skills • Setup • Lab
+
+===== SLIDE 10 =====
+In theory vs in practice
+How FDE Engineer is used
+In theory - NARROW (OpenAI)
+Senior Applied AI Engineer embedded with a client
+An FDE Engineer is an applied AI engineer embedded with a client and often working on site, responsible for getting AIsolutions into production
+In practice - BROADER
+Applied AI Engineer solving commercial problems
+An FDE Engineer is an applied AI engineer solving commercial problems by selecting, applying and deploying LLMs and Agents
+Opener • Intro • FDE • Skills • Setup • Lab
+
+===== SLIDE 11 =====
+What it takes to become an AI FDE
+Three disciplines
+Two areas of hands-on experience
+AI Engineering
+AI Architecture
+Forward DeployedEngineering
+Solved real-worldbusiness problems
+Deliveredto customers
+Opener • Intro • FDE • Skills • Setup • Lab
+
+===== SLIDE 12 =====
+The three disciplines
+Week 1
+AIEngineering
+Agent loops and tools
+Frontier LLMs and agents
+Model selection
+Agent frameworks
+Coding agents
+The ADLC
+Open-source & local models
+Token cost
+Context engineering
+Harness engineering
+Technologies
+OpenAI SDK
+OpenRouter
+LangChain
+Claude Code
+Claude Agent SDK
+Week 2
+AIArchitecture
+System design
+Agent architecture
+Evals and observability
+Cost and speed trade-offs
+Agentic RAG and memory
+MCP
+Durable state
+Human in the loop
+Agent swarms
+Self-improvement
+Technologies
+Langfuse
+Qdrant / vector db
+MCP
+LangGraph
+Supabase
+Week 3
+Forward DeployedEngineering
+Customer discovery
+Governance & compliance
+Security and guardrails
+API and MCP gateways
+Enterprise context layer
+Enterprise integrations
+Cloud infrastructure
+Production deployment
+Operational handover
+Adoption
+Technologies
+Serverless
+AWS AgentCore Gateway
+AWS AgentCore Policy
+AWS AgentCore Memory
+AWS AgentCore Runtime
+Opener • Intro • FDE • Skills • Setup • Lab
+
+===== SLIDE 13 =====
+Two areas of hands-on experience
+Adjacent to the FDE
+Solved real-worldbusiness problems
+What it means
+You solved a commercial problem using LLMs or agents
+Example
+An internal RAG project that your company uses
+On the course
+You automate travel claims for a fictional insurer
+Deliveredto customers
+What it means
+You worked directly with a customer on a technical project
+Example
+Technical consulting or a project for an internal customer
+On the course
+You take the insurer's project from pilot to handover
+The next step after the course is hands-on experience in a role
+Opener • Intro • FDE • Skills • Setup • Lab
+
+===== SLIDE 14 =====
+The five areas in job adverts
+Share of 316 job adverts that mention each area
+88%
+AIEngineering
+79%
+AIArchitecture
+95%
+Forward DeployedEngineering
+88%
+Solved real-worldbusiness problems
+78%
+Deliveredto customers
+How many of the five areas each advert mentions
+41%
+All five areas
+48%
+Four areas
+10%
+Two or three
+Nine in ten adverts mention at least four of the five areas
+Source: our review of 316 adverts from 184 employers for FDE, AI Architect and related roles
+Opener • Intro • FDE • Skills • Setup • Lab
+
+===== SLIDE 15 =====
+Installations
+Four tools to install before we start
+VS Code
+Microsoft's free code editor, where we write and run our code
+Git
+Version control so we can clone the repo and track changes
+Node
+JavaScript runtime, used to install coding agents and MCP servers
+uv
+Python package manager for the project (it installs Python too)
+Now let’s go do this for Windows PC and Mac
+Opener • Intro • FDE • Skills • Setup • Lab
+
+===== SLIDE 16 =====
+VS Code extensions
+Two extensions to add to VS Code
+Python
+Microsoft's extension for running and debugging Python
+Jupyter
+Microsoft's extension for running notebooks inside VS Code
+Both install from the Extensions view in VS Code
+Opener • Intro • FDE • Skills • Setup • Lab
+
+===== SLIDE 17 =====
+Setting up our repo
+Clone the course repo and open it in VS Code
+Open a Terminal in VS Code
+Terminal menu, then New Terminal
+1
+Clone the repo
+git clone https://github.com/ed-donner/undercover
+2
+Open the project
+File menu, Open Folder, then choose the undercover folder
+3
+Then we’ll set up the environment
+Opener • Intro • FDE • Skills • Setup • Lab
+
+===== SLIDE 18 =====
+Setting up the environment
+Install the packages, add your key and pick the kernel
+Install the packages
+Run uv sync in the terminal; it creates the project's Python environment
+1
+Add your OpenRouter key to a .env file
+OPENROUTER_API_KEY=sk-or-v1-...
+2
+Open the notebook and pick the kernel
+Select Kernel, then Python Environments, then the project's .venv
+3
+Then we’ll make our first LLM call
+Opener • Intro • FDE • Skills • Setup • Lab
+
+===== SLIDE 19 =====
+To the lab
+Our first LLM call from the course repo
+Time for some experiments
+Opener • Intro • FDE • Skills • Setup • Lab
+
+===== SLIDE 20 =====
+API costs
+What should you expect to spend?
+$10
+The typical experience
+Around $10 of API spend, all in
+$0
+The free route
+Free alternatives throughout;you may need more patience with free models
+$20+
+The full experience
+Production infrastructure and more test data,if you have the budget
+Opener • Intro • FDE • Skills • Setup • Lab
+
+===== SLIDE 21 =====
+I am here to help
+https://www.linkedin.com/in/eddonner/
+Opener • Intro • FDE • Skills • Setup • Lab
+
+===== SLIDE 22 =====
+3 weeks to Forward Deployed Engineer
+Theory
+Practical
+Projects
+Week 3: Become an AI FDE
+AI Solutions Architect
+Security,Guardrails,API Gateways
+Enterprise Context Layer & Integrations
+Production Deployment
+Capstone
+Week 2: Become an AI Architect
+Architecture,Evals,Observability
+Agentic RAG,MCP,Memory
+Durable State& Humanin the Loop
+Agent Teams,Swarms,Fleet
+Self-Improvement,RSI
+Week 1: Become an AI Engineer
+Path to FDE
+Frontier LLMs& Agents
+Coding Agents & ADLC
+Open-Source,Local,Token Cost
+Harness Engineering
+
+===== SLIDE 23 =====
+AI Forward Deployed Engineer
+The AI Architect & FDE Course
+7% Complete

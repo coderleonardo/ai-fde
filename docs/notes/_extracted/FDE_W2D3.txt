@@ -1,0 +1,316 @@
+# FDE W2D3.pptx
+Total slides: 19
+
+
+===== SLIDE 1 =====
+AI Forward Deployed Engineer
+The AI Architect & FDE Course
+Week 2 Day 3
+
+===== SLIDE 2 =====
+3 weeks to Forward Deployed Engineer
+Theory
+Practical
+Projects
+Week 3: Become an AI FDE
+AI Solutions Architect
+Security,Guardrails,API Gateways
+Enterprise Context Layer & Integrations
+Production Deployment
+Capstone
+Week 2: Become an AI Architect
+Architecture,Evals,Observability
+Agentic RAG,MCP,Memory
+Durable State& Humanin the Loop
+Agent Teams,Swarms,Fleet
+Self-Improvement,RSI
+Week 1: Become an AI Engineer
+Path to FDE
+Frontier LLMs& Agents
+Coding Agents & ADLC
+Open-Source,Local,Token Cost
+Harness Engineering
+AI ENGINEER
+
+===== SLIDE 3 =====
+Taking stock
+You can already:
+Describe the role of the AI Forward Deployed Engineer
+Build agents with LangChain and choose the right model for a task
+Use evaluations and observability in Langfuse to drive agent design decisions
+Give an agent long-term memory with Agentic RAG over MCP
+By the end of today, you’ll be able to:
+Create agent workflows that are durable and ready for production
+Build stateful agents with LangGraph and Supabase
+Put a human in the loop for high-stakes decisions
+Recover from crashes, keeping progress & preventing double payment
+Recap • Durable state • Human in the loop • Lab • Product
+
+===== SLIDE 4 =====
+Recap
+Agents can search for the knowledge they need
+Agentic RAG
+Semantic search driven by an agent’s tool
+Model Context Protocol
+A standard way to use someone else’s tool
+Long-term memory achieved through tools
+Including a semantic search tool; i.e. agentic RAG
+Retrieval should be evaluated
+Score the search as well as the final answer
+Recap • Durable state • Human in the loop • Lab • Product
+
+===== SLIDE 5 =====
+Durable execution
+A run that can stop part way and carry on from where it left off
+Recap • Durable state • Human in the loop • Lab • Product
+Agents run fora long time
+A queue of claims can take hours
+Things fail alongthe way
+Rate limits, timeouts and restarts
+People taketime to reply
+A handler might approve tomorrow
+Servers comeand go
+Cloud runtimes stop idle sessions
+
+===== SLIDE 6 =====
+Introducing LangGraph
+A low-level framework and runtime for long-running, stateful agents
+Recap • Durable state • Human in the loop • Lab • Product
+Already in use since Week 1
+LangChain’s create_agent builds this graph behind the scenes
+START
+model
+END
+tools
+What’s different
+Graphs you design yourself
+Durable execution
+Human in the loop
+Streaming and memory
+Traction
+43M downloads last month
+42k stars on GitHub
+Used by Klarna, Uberand J.P. Morgan
+Similar frameworks
+OpenAI Agents SDK
+Google ADK
+CrewAI
+Pydantic AI
+Today we use two of its core features: durable execution and human in the loop
+
+===== SLIDE 7 =====
+State, nodes and edges
+Every LangGraph graph is built from these three parts
+Recap • Durable state • Human in the loop • Lab • Product
+State
+What the graph keeps asit runs, saved every step
+Nodes
+Functions that take the stateand return what they change
+Edges
+Which node runs next, fixedor chosen by a function
+START
+node 1
+node 2
+node 3
+END
+Fixed edge
+Conditional edge
+
+===== SLIDE 8 =====
+Building the graph by hand
+This code builds the claim graph on the right
+Recap • Durable state • Human in the loop • Lab • Product
+builder = StateGraph(ClaimState)
+builder.add_node("agent", agent)
+builder.add_node("tools", ToolNode([calculate_payout]))
+builder.add_node("decide", decide)
+builder.add_node("approval", approval)
+builder.add_node("pay", pay)
+builder.add_edge(START, "agent")
+builder.add_conditional_edges("agent", after_agent)
+builder.add_edge("tools", "agent")
+builder.add_conditional_edges("decide", after_decide)
+builder.add_edge("approval", "pay")
+builder.add_edge("pay", END)
+Also: a reducer is a function that tells LangGraph how to combine a new state with the existing state.
+START
+agent
+tools
+decide
+approval
+pay
+END
+
+===== SLIDE 9 =====
+State management
+LangGraph combines updates from nodes that run at the same time
+Recap • Durable state • Human in the loop • Lab • Product
+State X
+node 1
+Update Y
+State X
+node 2
+Update Z
+Reducers combine Y and Z with State X
+New state
+Saved as a checkpoint
+LangGraph calls one round like this a super-step (often just “step” in its code)
+
+===== SLIDE 10 =====
+Checkpoints and threads
+LangGraph saves the graph’s state after every step
+agent
+tools
+agent
+approval
+Postgres checkpointer
+thread_id  CLM-1003
+checkpointer = PostgresSaver(connection)
+graph = builder.compile(checkpointer=checkpointer)
+config = {"configurable": {"thread_id": "CLM-1003"}}
+graph.invoke(claim, config, durability="sync")
+
+graph.invoke(None, config)    # carry on after a crash
+Recap • Durable state • Human in the loop • Lab • Product
+
+===== SLIDE 11 =====
+Never pay twice
+After a crash, the step that was running starts again
+An idempotency key on every action
+The claim ID makes a second payment for the same claim do nothing
+Check the system of record
+Ask the database whether the claim has already been paid
+Save the state before moving on
+With durability="sync" each checkpoint is written before the next step
+Test it by stopping the run
+Kill it part way, run it again and count the payments
+Recap • Durable state • Human in the loop • Lab • Product
+
+===== SLIDE 12 =====
+Pausing for a human
+interrupt() pauses the graph until someone answers
+def approval(state: ClaimState):
+    answer = interrupt({"payout": state["payout"]})
+    return {"approved_by": answer["handler"]}
+
+# Later, in any process, when a handler approves
+graph.invoke(Command(resume={"handler": "Dana Whitfield"}),
+             config)
+The wait can last days
+The state waits in the checkpointer for the answer
+The node runs again
+Code before interrupt() runs again on resume
+Pay in a node of its own
+The payment runs once, after the approval
+Recap • Durable state • Human in the loop • Lab • Product
+
+===== SLIDE 13 =====
+Designing the human’s step
+Decide when to ask, what to show and what to record
+Over-use of human-in-the-loop can lead to decision fatigue
+Recap • Durable state • Human in the loop • Lab • Product
+When to ask
+Above a limit, when the agent is unsure, before anything irreversible
+What the handler sees
+The decision, the amount and the reasons with the policy section
+What they can do
+Approve, reject or change the amount, with a note for the agent
+What gets recorded
+Who decided, when, and what they were shown
+
+===== SLIDE 14 =====
+Supabase
+Hosted Postgres for UnderCover’s records and the agent’s state
+A Postgres database in the cloud
+A free project needs no card and pauses after a week without use
+Connect through the session pooler
+Works with LangGraph over IPv4 and allows 15 connections at once
+Claude Code can look inside
+The Supabase MCP server, read-only and limited to one project
+More than a database
+Sign-in, file storage and realtime updates when you need them
+Recap • Durable state • Human in the loop • Lab • Product
+
+===== SLIDE 15 =====
+Today’s lab
+In labs/week2day3.ipynb and its free twin
+Recap • Durable state • Human in the loop • Lab • Product
+1
+Supabase
+Create a project and connect from the notebook
+2
+From create_agentto a graph
+Draw the agent we know, then build the same shape by hand
+3
+Pause forapproval
+A claim over $1,000 waits until you approve it
+4
+Crash andcarry on
+Restart the kernel and resume the claim from Supabase
+
+===== SLIDE 16 =====
+Upgrading the product
+When a handler signs off, the agent carries on with the claim
+Dashboard
+A handler signs off
+Backend
+Records it and calls the agent
+Agent
+Resumes the claim and pays
+sign-off
+resume
+pay
+Supabase
+Records and checkpoints
+Also in this build: the payout tool and tracing in Langfuse
+Recap • Durable state • Human in the loop • Lab • Product
+
+===== SLIDE 17 =====
+Building it with Claude Code
+The change is written up in labs/week2day3_product_DURABLE.md
+1
+Copy the brief into docs
+cp labs/week2day3_product_DURABLE.md docs/DURABLE.md
+2
+Let Claude Code look at the database
+Run the claude mcp add command the lab prints for you
+3
+Ask Claude Code for a plan
+Please plan durable state in docs/DURABLE.md
+4
+Let it build and commit each phase
+Please implement the plan for durable state
+5
+Or check out my version
+git checkout week2day3-start or git checkout week2day3-end
+Recap • Durable state • Human in the loop • Lab • Product
+
+===== SLIDE 18 =====
+3 weeks to Forward Deployed Engineer
+Theory
+Practical
+Projects
+Week 3: Become an AI FDE
+AI Solutions Architect
+Security,Guardrails,API Gateways
+Enterprise Context Layer & Integrations
+Production Deployment
+Capstone
+Week 2: Become an AI Architect
+Architecture,Evals,Observability
+Agentic RAG,MCP,Memory
+Durable State& Humanin the Loop
+Agent Teams,Swarms,Fleet
+Self-Improvement,RSI
+Week 1: Become an AI Engineer
+Path to FDE
+Frontier LLMs& Agents
+Coding Agents & ADLC
+Open-Source,Local,Token Cost
+Harness Engineering
+AI ENGINEER
+
+===== SLIDE 19 =====
+AI Forward Deployed Engineer
+The AI Architect & FDE Course
+53% Complete

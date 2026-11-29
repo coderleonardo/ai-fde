@@ -1,0 +1,47 @@
+# Code standards
+
+1. Keep it simple, do not overcomplicate. Simple means easy to read and change, not everything in one file.
+2. Comments only when necessary.
+3. Be concise: a short README and no emojis.
+4. IMPORTANT: avoid overly defensive code. Handle exceptions only when necessary.
+5. Use uv: ALWAYS `uv run`, NEVER `python3`.
+6. TypeScript: strict mode, never `any`.
+7. Code is done when a reviewer would pass the diff, not when the checks are green.
+
+## Structure
+
+- One module per concern, named for it. Split a file when it holds a second concern, not when it gets long.
+- A module uses another only through its public functions. No reaching into another module's internals, and no circular imports.
+- No values that only tests use in production code: no parameters, hooks or flags that exist only for tests. Tests patch the one function that reaches outside, such as the model or the HTTP client.
+
+## External services
+
+- Each external service, such as the backend or a model provider, is called from one module. Its base URL is in one place and comes from the environment, with a local default.
+- No path strings or HTTP calls anywhere else. Callers use named functions, such as `api.get_claim(claim_id)`.
+- Errors are exceptions, not strings to check. No `reply.startswith("Refused")`.
+- The same setting has the same name everywhere. For example, the backend's address is `UNDERCOVER_API` for both the dashboard and the agent.
+
+## The agent
+
+- The harness (building the claim agent, running it) is separate from the business rules, the tools and the dispatcher. `agent/harness.py` holds no claim rules, `agent/claims.py` holds UnderCover's rules, `agent/tools.py` holds every tool, `agent/api.py` holds every backend call the claim agent and the service make, `agent/dispatcher.py` chooses the claims and works them N at a time, with no model, reaching the claim agent only through `harness.work_in_run`, and `agent/improver.py` is the improver, whose backend calls are in `agent/improver_api.py`, so the claim agent's client never reaches the scores, the rounds or the handlers' decisions. A recipe is data the improver follows, so it may be a list of steps; the instructions around it follow the rules below.
+- Use the framework's own features before writing your own. For LangChain 1.x:
+  - pass per-run state with `create_agent(..., context_schema=...)` and tools that take `runtime: ToolRuntime[...]`, never closures over ids
+  - use the framework's own retries, call limits and error handling, not loops and `try` blocks around `invoke`: in a LangGraph graph, a node's `RetryPolicy` (with `retry_on`) and `error_handler`, `Send` and `Command` for routing, and `max_concurrency` for how many run at once; in a `create_agent`, middleware such as `ModelRetryMiddleware` and `ToolErrorMiddleware`
+- Never match on another service's message text. Read its state instead.
+
+## Agent instructions
+
+- An agent's instructions give it a goal, the rules that bind it and where to find what it needs. Leave the steps to the agent, as you would with a capable new colleague.
+- No numbered procedures, and no copies of documents the agent can look up. Point to the section instead.
+- Keep what the agent can't find elsewhere: what a good result looks like, what the system enforces, and what the output must contain.
+
+## The backend
+
+- Routes go in FastAPI routers, one module per resource. `backend/main.py` only builds the app.
+- A route never calls another route. Shared work is a plain function that both call.
+- No SQL built from strings, except for fixed table and column names.
+- Remove an operation, and its tests, once nothing calls it.
+
+## The dashboard
+
+- Every backend call goes through `dashboard/src/api.ts`, and Supabase Auth only through `dashboard/src/auth.ts`.

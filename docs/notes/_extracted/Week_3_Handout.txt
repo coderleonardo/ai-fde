@@ -1,0 +1,82 @@
+AI FDE: The Forward Deployed Engineer & Agentic AI Architect
+
+
+Week 3: Become an AI FDE                                                                                                        SUMMARY SHEET
+
+
+                                                                                                                               Lethal trifecta
+                Lifecycle                                                                            Security and
+                                                                                                                               Guardrails
+                                                                                                      gateways
+               Discovery             Delivering an AI                                                                          Gateways
+            Governance                   project
+                                                                                                                               Context layer
+ Handover and adoption                                                  Week 3                       Context and
+                                                                                                                               Systems of record
+       Risk per action                                                 AI FDE                        integrations
+                                                                                                                               Memory
+             Six pillars            Autonomy and
+                                    responsible AI                                                                             Where it runs
+               Privacy
+                                                                                                     Production
+                                                                                                                               Configuration
+       Accountability                                                                                deployment
+                                                                                                                               Durable execution
+
+
+  Delivering an AI project                           Security and gateways                              Context and integrations
+
+    Lifecycle: discovery, R&D, development,             Three risks: where it runs (sandboxes),           Context layer: what the data means,
+    implementation, maintenance                         its APIs (scope), prompt injection                how work is done, what an agent may
+    The FDE bridges the business and                    Lethal trifecta (Simon Willison): private         see and do, where data came from
+    technical teams in every phase                      data, untrusted content, external                 Mostly established practice: data
+    Discovery: use cases, a baseline and                communication                                     dictionaries, glossaries, manuals, access
+    success criteria. Rank with RICE                    A wide-scope API, such as one that                controls, lineage
+    The bar has risen: automation, then                 moves money, can stand in for private             Provenance: source system, owner,
+    acceleration, then differentiation                  data and external communication                   review date
+    R&D: have a plan B and a plan C ready               Guardrails: LLM validators, coded                 Data quality: the hard part. Budget for it
+                                                        checks for PII and keys, user flagging,           Four places: the gateway (security's
+    Governance: a leadership group, a
+                                                        tests on golden data                              rules), the context layer (business data),
+    project committee, a working group, and
+    a sponsor's tollgate after each phase               Keyword checks fall to rewording.                 memory (the agent's notes), the
+                                                        Model checks do better; count their               database (system of record)
+    Success criteria: agree them at the start
+                                                        false alarms                                      Ask: one authoritative source? Read or
+    and measure them at handover
+                                                        Layers: a model check, a gateway policy,          write? Data boundaries? Permissions?
+    Handover: the client runs it without you:
+                                                        app limits. None is bulletproof                   One MCP gateway for company APIs,
+    knowledge transfer, measurement,
+    ownership, escalation                               Authentication is who is calling.                 the context layer and tools like Jira
+    Adoption: training, sponsors, proof of              Authorization is what it may do                   Memory: short-term in the
+    accuracy, openness about usage                      Gateways: API (keys, logs, rate limits),          conversation, long-term in namespaces
+    Feedback to your employer: product                  MCP (tools and who may use them),                 such as one per customer
+                                                        model (routing, budgets, fallbacks)               Start with one kind of memory, and add
+    gaps and reusable work
+                                                        A gateway call: check identity, check             more when tests show it helps
+                                                        the policy, add the target's credentials          Keep it light: heavyweight layers may
+  Autonomy and responsible AI                           Policies: log-only first, then enforce            date in a year. Prompts stay in the apps
+                                                        Keep gateways light and easy to
+    Per action: automatic, approval above a
+                                                        migrate off
+    threshold, or prohibited                                                                            AWS Bedrock AgentCore
+    Weigh risk appetite, consequences,
+    verifiability, reversibility, security,                                                               Gateway: APIs, Lambda functions and
+                                                     Production deployment
+    privacy, IP                                                                                           MCP servers as one set of MCP tools
+    Build it in: review screens, audit trails,          Where it runs: your own infrastructure, a         Policy: Cedar rules on each tool call
+    planned delays                                      managed runtime, or the model lab                 Identity: the agent's keys and secrets
+    Many agents: an inventory like any other            For production: settings, a secrets vault,        Memory: semantic, preference,
+    software, not a staff list                          who may call it, limits, logs, cost               summary and episodic strategies
+    Six pillars: safety, fairness and bias,             Long-running work: reply at once, keep            Runtime: any framework, a microVM per
+    security, privacy, transparency,                    working, let the app poll                         session. Idle sessions end; background
+    accountability. Each needs an owner                 Durable execution: checkpoints outside            work runs up to 8 hours
+    Privacy: review an LLM provider like any            the process, so a new session can                 CLI: agentcore create , dev , deploy ,
+    vendor, and send only the personal data             resume by thread ID                               invoke , remove all
+    the task needs                                      At a client, ask their IT team for an IAM
+    Accountability: always a human. You                 user with the permissions you need
+    can't blame the LLM                                 Cloud hygiene: MFA on root, a narrow
+                                                        IAM user, budget alerts (AWS has no
+                                                        hard cap), teardowns
+

@@ -1,0 +1,263 @@
+"""UnderCover's tables, written once for SQLite and Postgres."""
+
+from sqlalchemy import Boolean, Column, Float, Integer, MetaData, String, Table, Text
+
+metadata = MetaData()
+
+claims = Table(
+    "claims",
+    metadata,
+    Column("claim_id", String, primary_key=True),
+    Column("policy_id", String, nullable=False),
+    Column("customer_id", String, nullable=False),
+    Column("claim_type", String, nullable=False),
+    Column("submitted_on", String, nullable=False),
+    Column("incident_date", String, nullable=False),
+    Column("incident_location", String, nullable=False),
+    Column("summary", Text, nullable=False),
+    Column("story", Text, nullable=False),
+    Column("items", Text, nullable=False),
+    Column("amount_claimed", Float, nullable=False),
+    Column("documents", Text, nullable=False),
+    Column("status", String, nullable=False),
+    Column("decision", String),
+    Column("payout", Float),
+    Column("reasons", Text),
+    Column("policy_section", String),
+    Column("failures", Integer, nullable=False, default=0),
+    Column("thread_id", String),
+    Column("signed_off_by", String),
+    Column("signed_off_at", String),
+    Column("evaluation_id", String, index=True),
+)
+
+payments = Table(
+    "payments",
+    metadata,
+    Column("claim_id", String, primary_key=True),
+    Column("amount", Float, nullable=False),
+    Column("paid_at", String, nullable=False),
+    Column("signed_off_by", String),
+    Column("signed_off_at", String),
+)
+
+steps = Table(
+    "steps",
+    metadata,
+    Column("step_id", Integer, primary_key=True, autoincrement=True),
+    Column("claim_id", String, nullable=False, index=True),
+    Column("at", String, nullable=False),
+    Column("text", Text, nullable=False),
+)
+
+reads = Table(
+    "reads",
+    metadata,
+    Column("read_id", Integer, primary_key=True, autoincrement=True),
+    Column("claim_id", String, nullable=False, index=True),
+    Column("at", String, nullable=False),
+    Column("document", String, nullable=False),
+    Column("number", Integer, nullable=False),
+    Column("title", String, nullable=False),
+)
+
+runs = Table(
+    "runs",
+    metadata,
+    Column("run_id", String, primary_key=True),
+    Column("position", Integer, nullable=False),
+    Column("kind", String, nullable=False),
+    Column("concurrency", Integer, nullable=False),
+    Column("config_version", Integer, nullable=False),
+    Column("round_id", String, index=True),
+    Column("status", String, nullable=False),
+    Column("model", String, nullable=False),
+    Column("reasoning_effort", String, nullable=False),
+    Column("eval_set", String),
+    Column("tiny", Boolean),
+    Column("error", Text),
+    Column("started_at", String, nullable=False),
+    Column("ended_at", String),
+)
+
+run_claims = Table(
+    "run_claims",
+    metadata,
+    Column("run_id", String, primary_key=True),
+    Column("claim_id", String, primary_key=True),
+    Column("position", Integer, nullable=False),
+    Column("source_claim_id", String, nullable=False),
+)
+
+usage = Table(
+    "usage",
+    metadata,
+    Column("usage_id", Integer, primary_key=True, autoincrement=True),
+    Column("claim_id", String, nullable=False, index=True),
+    Column("run_id", String, index=True),
+    Column("at", String, nullable=False),
+    Column("model", String, nullable=False),
+    Column("input_tokens", Integer, nullable=False),
+    Column("output_tokens", Integer, nullable=False),
+    Column("cost", Float, nullable=False),
+)
+
+work_times = Table(
+    "work_times",
+    metadata,
+    Column("work_id", Integer, primary_key=True, autoincrement=True),
+    Column("claim_id", String, nullable=False, index=True),
+    Column("run_id", String, index=True),
+    Column("started_at", String, nullable=False),
+    Column("seconds", Float, nullable=False),
+)
+
+held_out_claims = Table(
+    "held_out_claims",
+    metadata,
+    Column("claim_id", String, primary_key=True),
+    Column("data", Text, nullable=False),
+)
+
+handler_decisions = Table(
+    "handler_decisions",
+    metadata,
+    Column("eval_set", String, primary_key=True),
+    Column("claim_id", String, primary_key=True),
+    Column("decision", String, nullable=False),
+    Column("payout", Float, nullable=False),
+    Column("reason", Text, nullable=False),
+    Column("reference", String, nullable=False),
+    Column("tiny", Boolean, nullable=False),
+)
+
+grades = Table(
+    "grades",
+    metadata,
+    Column("claim_id", String, primary_key=True),
+    Column("run_id", String, nullable=False, index=True),
+    Column("score", Float, nullable=False),
+    Column("letter", String, nullable=False),
+    Column("same_grounds", Float, nullable=False),
+    Column("same_section", Float, nullable=False),
+    Column("cost", Float, nullable=False),
+)
+
+policies = Table(
+    "policies",
+    metadata,
+    Column("policy_id", String, primary_key=True),
+    Column("data", Text, nullable=False),
+)
+
+customers = Table(
+    "customers",
+    metadata,
+    Column("customer_id", String, primary_key=True),
+    Column("data", Text, nullable=False),
+)
+
+handlers = Table(
+    "handlers",
+    metadata,
+    Column("handler_id", String, primary_key=True),
+    Column("email", String, nullable=False, unique=True),
+    Column("data", Text, nullable=False),
+)
+
+setting_changes = Table(
+    "setting_changes",
+    metadata,
+    Column("change_id", Integer, primary_key=True, autoincrement=True),
+    Column("setting", String, nullable=False),
+    Column("value", Text, nullable=False),
+    Column("handler_id", String, nullable=False),
+    Column("handler_name", String, nullable=False),
+    Column("at", String, nullable=False),
+)
+
+config_versions = Table(
+    "config_versions",
+    metadata,
+    Column("version", Integer, primary_key=True),
+    Column("instructions", Text, nullable=False),
+    Column("model", String, nullable=False),
+    Column("reasoning_effort", String, nullable=False),
+    Column("reason", Text, nullable=False),
+    Column("proposed_by", String, nullable=False),
+    Column("approved_by", String),
+    Column("approved_at", String),
+    Column("created_at", String, nullable=False),
+)
+
+recipes = Table(
+    "recipes",
+    metadata,
+    Column("version", Integer, primary_key=True),
+    Column("recipe", Text, nullable=False),
+    Column("reason", Text, nullable=False),
+    Column("proposed_by", String, nullable=False),
+    Column("approved_by", String),
+    Column("approved_at", String),
+    Column("created_at", String, nullable=False),
+)
+
+rounds = Table(
+    "rounds",
+    metadata,
+    Column("round_id", String, primary_key=True),
+    Column("position", Integer, nullable=False),
+    Column("thread_id", String, nullable=False),
+    Column("stage", String, nullable=False),
+    Column("progress", Integer, nullable=False),
+    Column("recipe_version", Integer, nullable=False),
+    Column("settings", Text, nullable=False),
+    Column("version_before", Integer, nullable=False),
+    Column("version_tried", Integer),
+    Column("reason", Text),
+    Column("held_out_before", Text),
+    Column("held_out_after", Text),
+    Column("kept", Boolean),
+    Column("why", Text),
+    Column("started_by", String, nullable=False),
+    Column("started_at", String, nullable=False),
+    Column("ended_at", String),
+    Column("stopped_by", String),
+)
+
+proposals = Table(
+    "proposals",
+    metadata,
+    Column("proposal_id", Integer, primary_key=True, autoincrement=True),
+    Column("round_id", String, nullable=False, index=True),
+    Column("kind", String, nullable=False),
+    Column("status", String, nullable=False),
+    Column("reason", Text, nullable=False),
+    Column("instructions", Text),
+    Column("model", String),
+    Column("reasoning_effort", String),
+    Column("recipe", Text),
+    Column("decided_by", String),
+    Column("decided_at", String),
+    Column("rejection", Text),
+    Column("created_at", String, nullable=False),
+)
+
+improver_usage = Table(
+    "improver_usage",
+    metadata,
+    Column("usage_id", Integer, primary_key=True, autoincrement=True),
+    Column("round_id", String, nullable=False, index=True),
+    Column("at", String, nullable=False),
+    Column("model", String, nullable=False),
+    Column("input_tokens", Integer, nullable=False),
+    Column("output_tokens", Integer, nullable=False),
+    Column("cost", Float, nullable=False),
+)
+
+settings = Table(
+    "settings",
+    metadata,
+    Column("key", String, primary_key=True),
+    Column("value", Text, nullable=False),
+)

@@ -1,0 +1,143 @@
+"""Every call the agent makes to the UnderCover backend."""
+
+import os
+from typing import Any
+
+import httpx
+
+DEFAULT_URL = "http://127.0.0.1:8000"
+CONNECT_RETRIES = 7  # about 30 seconds of backoff
+
+
+class Refused(Exception):
+    """The backend refused a request, with its status and reason."""
+
+    def __init__(self, status: int, reason: str) -> None:
+        super().__init__(f"Refused ({status}): {reason}")
+        self.status = status
+
+
+def base_url() -> str:
+    """The backend's address, from UNDERCOVER_API, or the local default."""
+    return os.getenv("UNDERCOVER_API", DEFAULT_URL)
+
+
+def client() -> httpx.Client:
+    """Return a client for the backend.
+
+    It retries a refused connection with a backoff, so the agent's service can start
+    alongside the backend, and ride out the backend's reloads.
+    """
+    transport = httpx.HTTPTransport(retries=CONNECT_RETRIES)
+    return httpx.Client(base_url=base_url(), timeout=30, transport=transport)
+
+
+def request(method: str, path: str, body: dict | None = None) -> Any:
+    """Call the backend and return its JSON reply, or raise Refused."""
+    with client() as http:
+        response = http.request(method, path, json=body)
+    if response.is_error:
+        raise Refused(response.status_code, str(response.json()["detail"]))
+    return response.json()
+
+
+def get_current_configuration() -> dict:
+    return request("GET", "/api/configuration/current")
+
+
+def get_configuration_version(version: int) -> dict:
+    return request("GET", f"/api/configuration/versions/{version}")
+
+
+def list_claims() -> list[dict]:
+    return request("GET", "/api/claims")
+
+
+def get_claim(claim_id: str) -> dict:
+    return request("GET", f"/api/claims/{claim_id}")
+
+
+def get_policy(policy_id: str) -> dict:
+    return request("GET", f"/api/policies/{policy_id}")
+
+
+def get_customer(customer_id: str) -> dict:
+    return request("GET", f"/api/customers/{customer_id}")
+
+
+def calculate_payout(policy_id: str, body: dict) -> dict:
+    return request("POST", f"/api/policies/{policy_id}/payout", body)
+
+
+def list_sections(document: str) -> list[dict]:
+    return request("GET", f"/api/documents/{document}/sections")
+
+
+def read_section(claim_id: str, document: str, number: int) -> dict:
+    body = {"document": document, "number": number}
+    return request("POST", f"/api/claims/{claim_id}/reads", body)
+
+
+def start_claim(claim_id: str, thread_id: str) -> dict:
+    body = {"thread_id": thread_id}
+    return request("POST", f"/api/claims/{claim_id}/start", body)
+
+
+def record_step(claim_id: str, text: str) -> dict:
+    return request("POST", f"/api/claims/{claim_id}/steps", {"text": text})
+
+
+def record_decision(claim_id: str, decision: dict) -> dict:
+    return request("POST", f"/api/claims/{claim_id}/decision", decision)
+
+
+def pay_claim(claim_id: str, amount: float) -> dict:
+    return request("POST", f"/api/claims/{claim_id}/pay", {"amount": amount})
+
+
+def release_claim(claim_id: str, error: str) -> dict:
+    return request("POST", f"/api/claims/{claim_id}/release", {"error": error})
+
+
+def create_dispatch(concurrency: int, settings: dict) -> dict:
+    body = {"concurrency": concurrency, **settings}
+    return request("POST", "/api/runs/dispatches", body)
+
+
+def create_evaluation(
+    concurrency: int, settings: dict, eval_set: str, tiny: bool
+) -> dict:
+    body = {"concurrency": concurrency, **settings, "eval_set": eval_set, "tiny": tiny}
+    return request("POST", "/api/runs/evaluations", body)
+
+
+def get_run(run_id: str) -> dict:
+    return request("GET", f"/api/runs/{run_id}")
+
+
+def add_run_claim(run_id: str, claim_id: str) -> dict:
+    return request("POST", f"/api/runs/{run_id}/claims/{claim_id}")
+
+
+def finish_run(run_id: str) -> dict:
+    return request("POST", f"/api/runs/{run_id}/finish")
+
+
+def fail_run(run_id: str, error: str) -> dict:
+    return request("POST", f"/api/runs/{run_id}/fail", {"error": error})
+
+
+def stop_runs() -> list[str]:
+    return request("POST", "/api/runs/stop")
+
+
+def record_usage(claim_id: str, run_id: str | None, call: dict) -> dict:
+    body = {"run_id": run_id, **call}
+    return request("POST", f"/api/claims/{claim_id}/usage", body)
+
+
+def record_work(
+    claim_id: str, run_id: str | None, started_at: str, seconds: float
+) -> dict:
+    body = {"run_id": run_id, "started_at": started_at, "seconds": seconds}
+    return request("POST", f"/api/claims/{claim_id}/work", body)
