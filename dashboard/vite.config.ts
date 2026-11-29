@@ -4,8 +4,11 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   plugins: [react()],
-  // .env sits at the repo root. Variables already set, as the tests set them, win.
-  envDir: fileURLToPath(new URL("..", import.meta.url)),
+  // .env sits at the repo root, for the dev server and the build; variables already
+  // set win, so a build also works with no .env. Vitest reads no .env at all.
+  envDir: process.env.VITEST
+    ? false
+    : fileURLToPath(new URL("..", import.meta.url)),
   server: {
     proxy: { "/api": process.env.UNDERCOVER_API ?? "http://127.0.0.1:8000" },
   },

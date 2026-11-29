@@ -215,18 +215,18 @@ Success criteria:
 
 Success criteria:
 
-- [ ] Test: the handler answers a Function URL event (payload 2.0) for `/api/health` with 200 and `{"status": "ok"}`
-- [ ] Test: with a stand-in build in a temporary folder, the handler gets `index.html` for `/` and for `/claims/CLM-1001`, a file for its own path, and a JSON 404 for `/api/nothing`; without the folder, `/` is a 404 as today
-- [ ] Test: with `AWS_LAMBDA_FUNCTION_NAME` set, the engine uses `NullPool` (a connection per request, none kept) and passes `prepare_threshold=None`; without it, the pool is as today
-- [ ] Test: no module under `backend/` imports `agent`, and the app runs with only the three variables set
-- [ ] `npm run check:server` passes and `.venv` is unchanged (`uv pip list` before and after)
-- [ ] `npm run build` prints no warnings, and works with `.env` moved aside and the two `VITE_` variables in the environment
-- [ ] `npm run check` passes with `.env` moved aside, and `grep -n envDir dashboard/vite.config.ts` shows Vitest gets no env folder
-- [ ] On the laptop: `AWS_LAMBDA_FUNCTION_NAME=local` with `DATABASE_URL` on port 6543 (`uv run --env-file .env` with the variable overridden), `uv run -m uvicorn backend.main:app` serves `/api/claims` to a signed-in handler. This depends on the Supabase transaction pooler and on the schema being written into each statement
-- [ ] After `npm run build`, the backend started on its own with uvicorn serves the dashboard at `http://127.0.0.1:8000`, where Dana Whitfield signs in and sees the claims (Playwright MCP)
-- [ ] The package, built in a temporary folder as Lab 2 builds it (`uv export --only-group server`, `uv pip install --target … --python-platform x86_64-manylinux2014 --python-version 3.12 --only-binary :all:`, then `backend/`, `data/` and `dashboard/dist/`), zips under 50 MB. Report the size
-- [ ] `docs/TECH_STACK.md` has the Deployment section
-- [ ] Commit
+- [x] Test: the handler answers a Function URL event (payload 2.0) for `/api/health` with 200 and `{"status": "ok"}`
+- [x] Test: with a stand-in build in a temporary folder, the handler gets `index.html` for `/` and for `/claims/CLM-1001`, a file for its own path, and a JSON 404 for `/api/nothing`; without the folder, `/` is a 404 as today
+- [x] Test: with `AWS_LAMBDA_FUNCTION_NAME` set, the engine uses `NullPool` (a connection per request, none kept) and passes `prepare_threshold=None`; without it, the pool is as today
+- [x] Test: no module under `backend/` imports `agent`, and the app runs with only the three variables set
+- [x] `npm run check:server` passes and `.venv` is unchanged (`uv pip list` before and after)
+- [x] `npm run build` prints no warnings, and works with `.env` moved aside and the two `VITE_` variables in the environment
+- [x] `npm run check` passes with `.env` moved aside (280 Python tests at 98%, `check:server`, 56 Vitest, 16 Playwright), and `grep -n envDir dashboard/vite.config.ts` shows Vitest gets no env folder
+- [x] On the laptop: `AWS_LAMBDA_FUNCTION_NAME=local` with `DATABASE_URL` on port 6543, the backend on uvicorn serves `/api/claims`: 200, 25 claims, in 1.35 seconds. It was read with the agent's key, a shared read, since `HANDLER_PASSWORD` isn't set; the handler's path is the same database path. The first try found a bug: the startup hook's "are the tables there?" check looked in `public`, because these connections set no `search_path`, and tried to seed. The insert hit a duplicate key and the transaction rolled back, so nothing changed (still 25 claims, no payments). `seed.create` now names the schema on Postgres
+- [ ] After `npm run build`, the backend started on its own with uvicorn serves the dashboard at `http://127.0.0.1:8000`, where Dana Whitfield signs in and sees the claims. Partly done: `/` and `/claims/CLM-1001` answer `index.html`, `/api/nothing` a JSON 404, and a headless browser shows the sign-in page with no page errors. Signing in as Dana waits on `HANDLER_PASSWORD`, which `.env` doesn't have yet; it is done with the live checks in Phase 5
+- [x] The package, built in a temporary folder as Lab 2 builds it, zips to 20.2 MB (72.3 MB unzipped), under Lambda's 50 MB, with `data/security/`, `data/check_model.json` and `dashboard/dist/`, and no `agent/`. Lab 2's copy step skips only `tests` and `__pycache__`, so it would also pack a local `backend/undercover.db`; the Deployment section says to leave it out
+- [x] `docs/TECH_STACK.md` has the Deployment section
+- [x] Commit
 
 ### Phase 5: The live checks, after one reseed
 

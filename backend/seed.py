@@ -156,10 +156,14 @@ def create_schema(conn: Connection) -> None:
 
 
 def create(db: Engine) -> None:
-    """Create and seed the tables if they don't exist yet."""
+    """Create and seed the tables if they don't exist yet.
+
+    On Postgres it looks in our schema by name, as Lambda's connections set no
+    search_path."""
     with db.begin() as conn:
         create_schema(conn)
-        if not inspect(conn).has_table("claims"):
+        schema = SCHEMA if conn.dialect.name == "postgresql" else None
+        if not inspect(conn).has_table("claims", schema=schema):
             metadata.create_all(conn)
             load_records(conn)
 

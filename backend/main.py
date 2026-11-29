@@ -4,12 +4,14 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from mangum import Mangum
 
 from backend import (
     agent_api,
     auth,
     claims,
     configuration,
+    dashboard,
     evaluations,
     payouts,
     records,
@@ -24,7 +26,10 @@ from backend.db import engine
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-    """Create and seed the database at startup, before requests can race to."""
+    """Create and seed the database at startup, before requests can race to.
+
+    Lambda runs the app with this hook off, so nothing seeds the database there.
+    """
     seed.create(engine())
     yield
 
@@ -47,3 +52,8 @@ app.include_router(agent_api.router)
 def health() -> dict[str, str]:
     """Check that the backend is running."""
     return {"status": "ok"}
+
+
+dashboard.mount(app)
+# The app on AWS Lambda, behind a Function URL.
+handler = Mangum(app, lifespan="off")

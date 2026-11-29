@@ -28,11 +28,29 @@ def database_url() -> str:
     return f"sqlite:///{os.getenv('UNDERCOVER_DB', str(DEFAULT_DB))}"
 
 
+def on_lambda() -> bool:
+    """Whether the backend runs on AWS Lambda, which sets AWS_LAMBDA_FUNCTION_NAME."""
+    return "AWS_LAMBDA_FUNCTION_NAME" in os.environ
+
+
 @cache
-def engine_for(url: str) -> Engine:
-    """One engine per database: at most 4 connections to Postgres, in our schema."""
+def engine_for(url: str, per_request: bool) -> Engine:
+    """One engine per database: at most 4 connections to Postgres, in our schema.
+
+    On Lambda, each copy of the function opens a connection for each request and
+    keeps none, through Supabase's transaction pooler, which takes no prepared
+    statements and may move each transaction to another server connection: so the
+    schema goes into each statement, not into the connection's search_path.
+    """
     if url.startswith("sqlite"):
         return create_engine(url, poolclass=NullPool)
+    if per_request:
+        return create_engine(
+            url,
+            poolclass=NullPool,
+            connect_args={"prepare_threshold": None},
+            execution_options={"schema_translate_map": {None: SCHEMA}},
+        )
     return create_engine(
         url,
         pool_size=POOL_SIZE,
@@ -45,7 +63,7 @@ def engine_for(url: str) -> Engine:
 
 def engine() -> Engine:
     """The engine for the database in the environment."""
-    return engine_for(database_url())
+    return engine_for(database_url(), on_lambda())
 
 
 def get_db() -> Iterator[Connection]:

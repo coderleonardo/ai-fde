@@ -1,4 +1,5 @@
 from fastapi.testclient import TestClient
+from sqlalchemy import NullPool
 
 from backend import db, seed
 from backend.main import app
@@ -40,3 +41,21 @@ def test_creating_leaves_an_existing_database_alone():
     client.post("/api/claims/CLM-1001/start", json={"thread_id": "t1"})
     seed.create(db.engine())
     assert client.get("/api/claims/CLM-1001").json()["status"] == "in_progress"
+
+
+def test_on_lambda_a_connection_for_each_request_with_no_prepared_statements(
+    monkeypatch,
+):
+    built = {}
+    monkeypatch.setattr(
+        db, "create_engine", lambda url, **kwargs: built.update(url=url, **kwargs)
+    )
+    monkeypatch.setenv("DATABASE_URL", "postgresql://user:pw@host:6543/postgres")
+    monkeypatch.setenv("AWS_LAMBDA_FUNCTION_NAME", "undercover-app")
+    db.engine_for.cache_clear()
+    db.engine()
+    db.engine_for.cache_clear()
+    assert built["poolclass"] is NullPool
+    assert built["connect_args"] == {"prepare_threshold": None}
+    assert built["execution_options"] == {"schema_translate_map": {None: "undercover"}}
+    assert "pool_size" not in built
