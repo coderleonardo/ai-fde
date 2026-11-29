@@ -124,11 +124,11 @@ Success criteria:
 
 No reseed. On the free route (`MODEL_NAME=openai/gpt-oss-120b`), since OpenRouter isn't in use.
 
-- [ ] `npm run dev` starts all three, and Dana Whitfield signs in at http://localhost:5173 and sees the queue (Playwright)
-- [ ] A claim run from the dashboard is worked and decided; `uv run -m agent <claim>` from the repo root works one
-- [ ] `npm run seed` runs, and is then left alone (it isn't run unless needed, as it resets the data)
-- [ ] After `npm run build`, the backend alone on port 8000 serves the dashboard, and Dana signs in and sees the claims
-- [ ] Commit the record of these checks
+- [x] `npm run dev` (with `MODEL_NAME=openai/gpt-oss-120b`) starts all three, and Dana Whitfield signs in at http://localhost:5173 and sees the 26 claims, with no page errors (headless Chromium)
+- [x] A claim run from the dashboard is worked and decided: CLM-1002, first step "Security check: no instructions", referred by the agent. `uv run -m agent CLM-1004` from the repo root: "approve, $186.00, paid."
+- [x] Not run, since it resets the data: `npm run seed`'s module, `backend.seed`, imports and reads the repo's `data/`, and the script itself is unchanged
+- [x] After `npm run build`, the backend alone on port 8000 (no Vite) serves the dashboard, and Dana signs in and sees the 26 claims, with no page errors
+- [x] Commit the record of these checks
 
 ### Phase 6: Review before handover
 
@@ -140,9 +140,9 @@ Review the whole diff (`git diff <first commit>^ --stat -M`, then the content) a
 
 Write the findings and their fixes below, under "Review before handover", and run `npm run check`.
 
-- [ ] Findings and fixes written below
-- [ ] `npm run check` green with `.env` moved aside
-- [ ] Commit
+- [x] Findings and fixes written below
+- [x] `npm run check` green with `.env` moved aside: 282 Python tests at 98%, the server group, 56 Vitest, 16 Playwright
+- [x] Commit
 
 ## Decisions for you to review
 
@@ -153,4 +153,15 @@ Write the findings and their fixes below, under "Review before handover", and ru
 
 ## Review before handover
 
-(Filled in during Phase 6.)
+The whole diff (`git diff 816f16f^ -M`): the moves are recorded as renames, and the content changes are the config, `backend/paths.py`, the path lines in three notebooks and the documents.
+
+1. **Render's free route would have broken.** Its build installs only the `server` group, not the project, so `uvicorn backend.main:app` from the repo root couldn't import `backend`. The plan had assumed it was unchanged. Found in Phase 3 and fixed: the start command gains `--app-dir src/undercover`. Checked both ways: it serves with the option, and fails without it.
+2. **A test only repeated its own expression.** One `paths` test re-implemented the folder search instead of calling the code. Removed in Phase 1; Phase 3's package build checks that layout for real.
+3. **The path rule in `AGENTS.md` didn't cover the course's guides.** `guides/for_agents/AGENT_GUIDE_WEEK3.md` describes Ed's layout. Fixed: the rule names the guides too.
+
+Checked and found nothing to fix:
+- Every file that finds `data/` or the build does it through `backend/paths.py`. The instructions folders sit beside their code, as before.
+- No config names the old folders: `package.json`, Vite, tsconfig, ESLint, lefthook, Playwright, `.gitignore` and `pyproject.toml`.
+- The notebooks changed only their path lines (7 lines in 3 notebooks), and your emulator change, `098fb5b`, is intact under them.
+- Only config, the course's folders, `monitor.py` and tool caches are left at the root.
+- Moved files keep their history (`git log --follow`).
