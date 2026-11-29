@@ -6,7 +6,6 @@ work, whose own evaluations run inside it. While a round waits for a handler,
 dispatches and evaluations can run.
 """
 
-import os
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from functools import partial
@@ -28,7 +27,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     end. A round waiting for a handler waits on, with its progress saved.
 
     Without the agent's key the backend refuses everything, so it doesn't start."""
-    if not os.getenv("UNDERCOVER_API_KEY"):
+    if not api.api_key():
         raise RuntimeError("UNDERCOVER_API_KEY is missing from the environment")
     api.stop_runs()
     improver_api.stop_open_rounds()

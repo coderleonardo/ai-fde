@@ -1,17 +1,19 @@
 # Status
 
-The claims pilot is built, from `docs/PLAN.md`, and so is the agent's harness, from `docs/PLAN_HARNESS.md`, with the fixes from its review (`docs/PLAN_HUMAN_REVIEW_HARNESS.md`). Durable state is built, from `docs/PLAN_DURABLE.md` (three of its live checks are still open). The swarm and the scoreboard are built, from `docs/PLAN_SWARM.md` (its live runs wait on Groq's free tier). The improver and sign-in are built, from `docs/PLAN_IMPROVE.md` (Phases 1 to 7, the documents and the review before handover; its live runs wait on the setup listed there). The security changes before AWS are under way, from `docs/PLAN_SECURE.md`: Phase 1, the agent's API key, and Phase 2, the check for hidden instructions (with CLM-1901 seeded into the queue), are built, Phase 3, the agent's API document and a sign-off that pays, and Phase 4, the app ready for Lambda. Reseed after this build: the schema changed.
+The claims pilot is built, from `docs/PLAN.md`, and so is the agent's harness, from `docs/PLAN_HARNESS.md`, with the fixes from its review (`docs/PLAN_HUMAN_REVIEW_HARNESS.md`). Durable state is built, from `docs/PLAN_DURABLE.md` (three of its live checks are still open). The swarm and the scoreboard are built, from `docs/PLAN_SWARM.md` (its live runs wait on Groq's free tier). The improver and sign-in are built, from `docs/PLAN_IMPROVE.md` (Phases 1 to 7, the documents and the review before handover; its live runs wait on the setup listed there). The security changes before AWS are built, from `docs/PLAN_SECURE.md`: the agent's API key, the check for instructions hidden in a claim (with CLM-1901 in the queue), the agent's own API with a sign-off that pays, and the app ready for AWS Lambda (its live checks are partly open, listed there under "Live checks"). Reseed after this build: the schema changed.
 
 - `backend/`: FastAPI on SQLAlchemy Core, in routers:
-  - `main.py` builds the app and creates and seeds the tables at startup if they don't exist
-  - `db.py` the engine: Supabase when `DATABASE_URL` is set (tables in the `undercover` schema, at most 4 connections, which requests wait for), otherwise the SQLite file at `UNDERCOVER_DB` (default `backend/undercover.db`)
-  - `tables.py` the tables; `seed.py` loads them from `data/`: the records, the settings and the models allowed, version 1 of the configuration and of the recipe, and from `data/evals/` the held-out claims and both sets' handler decisions with their reasons, in tables of their own (`npm run seed` reseeds)
-  - `auth.py` the sign-in check (Supabase Auth's tokens against the project's public keys) and `GET /api/me`; `SignedIn` and `Senior` guard the handlers' actions
+  - `main.py` builds the app and creates and seeds the tables at startup if they don't exist; `handler` is the app on Lambda (Mangum, the startup hook off)
+  - `dashboard.py` serves the dashboard's build from `dashboard/dist` at `/`, when there is one
+  - `agent_api.py` `GET /api/agent/openapi.json`, the claim agent's eight operations for the AgentCore Gateway
+  - `db.py` the engine: Supabase when `DATABASE_URL` is set (tables in the `undercover` schema, at most 4 connections, which requests wait for), otherwise the SQLite file at `UNDERCOVER_DB` (default `backend/undercover.db`). On Lambda (`AWS_LAMBDA_FUNCTION_NAME` set), a connection for each request, no prepared statements and the schema in each statement
+  - `tables.py` the tables; `seed.py` loads them from `data/`: the records, the settings and the models allowed, version 1 of the configuration and of the recipe, and from `data/security/` CLM-1901 with its policy and customer (not its decision), and from `data/evals/` the held-out claims and both sets' handler decisions with their reasons, in tables of their own (`npm run seed` reseeds)
+  - `auth.py` the sign-in check (Supabase Auth's tokens against the project's public keys) and `GET /api/me`; the agent's key (`X-API-Key`, `UNDERCOVER_API_KEY`). Every route but `/api/health` has a guard: `AGENT`, `AGENT_OR_HANDLER`, or `SignedIn`/`Senior`/`SIGNED_IN`
   - `settings.py` the platform's settings and the models allowed, with who changed what; `approval_limit` and `price` read from them
   - `configuration.py` the claim agent's configuration and the improver's recipe in versions, with their diffs; the claim agent's view of a version holds no scores
   - `records.py` serves policies, customers and the documents' sections
   - `payout_rules.py` and `payouts.py`: UnderCover's payout rules behind `calculate_payout`, with the approval limit from the settings
-  - `claims.py` a claim's lifecycle; the queue leaves out evaluation copies, and a copy can't be signed off or run on its own. A sign-off records the signed-in handler
+  - `claims.py` a claim's lifecycle; the queue leaves out evaluation copies, and a copy can't be signed off or run on its own. A sign-off records the signed-in handler and pays the claim; a payment over the approval limit is refused with a 403
   - `runs.py` dispatches and evaluations as runs, each recording its version and any round; a claim isn't started for a round that's stopped or has spent its limit, and an evaluation that leaves copies unworked finishes as stopped
   - `evaluations.py` an evaluation's copies and the scoreboard; `scoring.py` the labs' measures; `grading.py` and `judge.py` the judge, Jev on OpenRouter's Decisions endpoint, grading each evaluation as it finishes
   - `rounds.py` the improver's rounds, with `rule.py` (keep or roll back), `version_scores.py`, `spending.py` and `improver_view.py`
@@ -23,7 +25,8 @@ The claims pilot is built, from `docs/PLAN.md`, and so is the agent's harness, f
   - `api.py`: every call the claim agent and the service make to the backend, at `UNDERCOVER_API` (default `http://127.0.0.1:8000`), with no way to the scores, rounds or handlers' decisions. A refusal raises `Refused`; a refused connection is retried for about 30 seconds.
   - `improver.py`: the improver, a `create_agent` on Groq's `openai/gpt-oss-120b` at medium effort with the lab's four tools, `HumanInTheLoopMiddleware` on its proposals, a cap on its calls and a `PostgresSaver` of its own; `improver_api.py` its own backend client.
   - `dispatcher.py`: the dispatcher, a LangGraph graph with no model, which works a dispatch's or evaluation's claims N at a time.
-  - `harness.py`: the model for a version, `work_in_run` (the dispatcher's one way into the claim agent), `run_claim`, `resume_claim` and `recover`.
+  - `screening.py`: the check for instructions hidden in a claim, from the security lab, the graph's first node; a flagged claim is referred before the model sees it.
+  - `harness.py`: the model for a version, the check's model (GPT-6 Luna on OpenRouter, or `MODEL_NAME`), `work_in_run` (the dispatcher's one way into the claim agent), `run_claim`, `resume_claim` and `recover`.
   - `tools.py`, `graph.py`, `checkpoints.py`, `claims.py`: the claim agent's tools, its graph (which records each call's tokens), its saved progress and UnderCover's rules around a claim.
   - `tracing.py`: Langfuse, one session per claim and thread, tagged with its run and round, and one session for each round's improver work.
   - `service.py`: the agent's service on port 8002: dispatches, evaluations, rounds and answers to the improver, one at a time with a refusal that says what's running, and running or resuming one claim. At startup it marks cut-off runs and rounds as stopped. `__main__.py`: `uv run -m agent CLM-1001` works one claim.
@@ -35,7 +38,7 @@ Not built, as the spec says: sign-up, real payments, messages to customers, and 
 
 ## Running it
 
-- Put `DATABASE_URL` (Supabase's session pooler connection string), `GROQ_API_KEY`, `OPENROUTER_API_KEY` and the Langfuse keys in `.env`. For sign-in, follow the lab's "Setting up for the product" (`labs/week2day5.ipynb`): add the handlers as users in Supabase Auth, turn sign-ups off, and add `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` and `HANDLER_PASSWORD`. Without `DATABASE_URL` everything runs on SQLite.
+- Put `DATABASE_URL` (Supabase's session pooler connection string), `GROQ_API_KEY`, `OPENROUTER_API_KEY` (the judge and the check), `UNDERCOVER_API_KEY` (from `secrets.token_urlsafe(32)`) and the Langfuse keys in `.env`. For sign-in, follow the lab's "Setting up for the product" (`labs/week2day5.ipynb`): add the handlers as users in Supabase Auth, turn sign-ups off, and add `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` and `HANDLER_PASSWORD`. Without `DATABASE_URL` everything runs on SQLite.
 - `npm run seed` reseeds the database. Do it once after this build, because the schema changed. It takes the configuration and the recipe back to version 1 and empties the scoreboard and the rounds.
 - `npm run dev` starts the backend on port 8000, the agent's service on port 8002 and the dashboard on http://localhost:5173. Run npm on Node 22.22.2 or later (`nvm use 22.23.4` here).
 - Sign in as a handler. Dana Whitfield can sign off over the limit, start rounds and change settings; Marcus Oyelaran and Priya Raman can't.
@@ -43,7 +46,8 @@ Not built, as the spec says: sign-up, real payments, messages to customers, and 
 - To evaluate the agent: on the Scoreboard page, choose a set and N, and press Start.
 - To improve the agent: on the Improvement page, start a round, and approve or reject each proposal. Raise the spending limit for each round on the Settings page first: the lab's $0.50 is sized for GPT-6 Luna, and a round on Qwen costs more.
 - To run one claim: open it and press Run agent, or `uv run -m agent CLM-1001`.
-- `npm run check` runs every check. It needs no `.env`.
+- `npm run check` runs every check, the server group's import among them. It needs no `.env`.
+- `npm run build` builds the dashboard into `dashboard/dist`; then `uv run --env-file .env -m uvicorn backend.main:app` serves the app and the dashboard on port 8000. Deployment is in `docs/TECH_STACK.md`.
 
 ## The live trial
 

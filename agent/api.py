@@ -22,9 +22,13 @@ def base_url() -> str:
     return os.getenv("UNDERCOVER_API", DEFAULT_URL)
 
 
-def key_header() -> dict[str, str]:
+def api_key() -> str:
     """The agent's key, from UNDERCOVER_API_KEY, read as each request is sent."""
-    return {"X-API-Key": os.getenv("UNDERCOVER_API_KEY", "")}
+    return os.getenv("UNDERCOVER_API_KEY", "")
+
+
+def key_header() -> dict[str, str]:
+    return {"X-API-Key": api_key()}
 
 
 def client() -> httpx.Client:

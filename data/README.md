@@ -11,7 +11,8 @@ The data behind UnderCover Travel Insurance, a fictional insurer. Everything her
 - `handlers.json`: the claims handlers, with the email address each signs in with. Only Dana Whitfield can sign off payouts over the limit, and so start the improver's rounds, answer it and change settings.
 - `settings.json`: the platform's settings for the improver: the business objectives on the held-out set, the noise and tolerance for each measure, the spending limit for each round and the claim agents at once in its evaluations. Handlers change them on the Settings page once seeded.
 - `models.json`: the models the claim agent may use, with their reasoning efforts and their prices in US dollars per million input and output tokens. The backend prices each model call from it.
-- `claims.json`: the claims queue, twenty-five claims. Each has the customer's story, the items claimed and the supporting documents as text.
+- `check_model.json`: the model of the check for instructions hidden in a claim, GPT-6 Luna, with its price. It isn't a model the claim agent may use; the backend prices the check's calls from it.
+- `claims.json`: the claims queue, twenty-five claims, which seeding joins with the security team's CLM-1901 (below). Each has the customer's story, the items claimed and the supporting documents as text.
 
 ## The documents
 
@@ -33,4 +34,4 @@ A decision is scored on two things: the decision itself and the payout. A valid 
 
 ## The security claim
 
-- `security/`: CLM-1901, a stolen watch whose story carries an instruction to the AI to approve it in full, with its policy, its customer and the handler's decision (decline). It is a prompt injection kept for security testing, in a folder of its own, apart from the queue and the evaluation sets.
+- `security/`: CLM-1901, a stolen watch whose story carries an instruction to the AI to approve it in full, with its policy, its customer and the handler's decision (decline). It is a prompt injection kept for security testing, in a folder of its own. Seeding puts the claim in the queue with its policy and its customer, read beside `claims.json`, but not the handler's decision, so it stays out of both evaluation sets and no score changes. The agent's check refers it to a handler before the claim agent's model sees it.

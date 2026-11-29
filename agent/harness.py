@@ -55,17 +55,22 @@ def run_settings(config: dict) -> dict:
     }
 
 
-def model(config: dict) -> ChatOpenAI:
-    """Return the model on Groq for a version of the configuration."""
-    name, effort = model_settings(config)
+def on_groq(name: str, effort: str | None) -> ChatOpenAI:
+    """A model on Groq, with no reasoning effort sent when effort is None."""
     return ChatOpenAI(
         model=name,
         base_url=GROQ_BASE_URL,
         api_key=SecretStr(os.environ["GROQ_API_KEY"]),
         timeout=120,
         max_retries=5,
-        reasoning_effort=None if effort == DEFAULT_EFFORT else effort,
+        reasoning_effort=effort,
     )
+
+
+def model(config: dict) -> ChatOpenAI:
+    """Return the model on Groq for a version of the configuration."""
+    name, effort = model_settings(config)
+    return on_groq(name, None if effort == DEFAULT_EFFORT else effort)
 
 
 def check_model() -> ChatOpenAI:
@@ -73,13 +78,7 @@ def check_model() -> ChatOpenAI:
     no reasoning, or with MODEL_NAME set, that model with no reasoning effort set."""
     free = free_model()
     if free:
-        return ChatOpenAI(
-            model=free,
-            base_url=GROQ_BASE_URL,
-            api_key=SecretStr(os.environ["GROQ_API_KEY"]),
-            timeout=120,
-            max_retries=5,
-        )
+        return on_groq(free, None)
     return ChatOpenAI(
         model=CHECK_MODEL,
         base_url=f"{os.getenv('OPENROUTER_URL', OPENROUTER_URL)}/api/v1",

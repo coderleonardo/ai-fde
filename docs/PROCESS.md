@@ -2,9 +2,12 @@
 
 `uv sync` and `npm install` at the repo root install everything, including a git pre-commit hook. `npm run dev` starts the backend (port 8000), the agent's service (port 8002) and the dashboard (port 5173), with `.env`. `npm run seed` reseeds the database: Supabase when `DATABASE_URL` is in `.env`, otherwise the SQLite file.
 
+`npm run build` builds the dashboard into `dashboard/dist`, which the backend then serves at `/` (see Deployment in `docs/TECH_STACK.md`).
+
 `npm run check` runs every check:
 
 - Python: ruff (lint and format), pyright, and pytest with 80% coverage
+- The server group: `backend.main` imports with only the `server` dependency group, in a temporary environment that leaves `.venv` alone
 - TypeScript: ESLint, Prettier, tsc, and vitest with 80% coverage
 - Playwright end-to-end tests
 
