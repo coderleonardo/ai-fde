@@ -14,20 +14,81 @@ By the end of the day you can:
 
 ## Key concepts
 
-### From context engineering to the context layer
+### What a context layer is
 
-Context engineering (Philipp Schmid, 2025) is "the right information and tools, in the right
-format, at the right time." The enterprise context layer (Atlan, 2026) is "the system
-that turns knowledge, expertise and norms into machine-usable context for AI." Most of its
-pieces are long-standing data governance: data dictionaries, procedure manuals, access
-controls, lineage.
+An agent with access to every record still doesn't know what the records mean or how the
+business works. UnderCover's policy wording says the deductible applies once per claim, and
+only to Baggage and Personal Effects and to Emergency Medical. An agent that can read every
+claim and every policy can still take the deductible off a Trip Delay payout, because nothing
+in the records says it shouldn't.
 
-### Four kinds of context (usually over MCP)
+The enterprise context layer is the system that gives the agent that missing knowledge. It
+collects what a business knows about its own data and work (definitions, rules, procedures,
+who may do what, and where each piece came from), keeps it governed and up to date, and serves
+it to the agent at run time, usually as MCP tools. The agent looks things up when it needs
+them instead of guessing or having everything pasted into the prompt.
 
-- What the data means: data dictionary, glossary, reference data.
-- How the work is done: procedures and business rules.
-- What the agent may see and do: permissions and approvals.
-- Where it came from: source, owner, lineage, review date (provenance).
+The idea grew out of context engineering. Philipp Schmid (June 2025) described context
+engineering as giving the model "the right information and tools, in the right format, at the
+right time", and listed its pieces: instructions, the user prompt, available tools, short- and
+long-term memory, retrieved information and structured output. Atlan (June 2026) defined the
+enterprise context layer as "the system that turns knowledge, expertise, and norms into
+machine-usable context for AI". Context engineering is what we do for one agent's call; the
+context layer is the business-wide source that many agents draw from.
+
+Most of it isn't new. Data dictionaries, procedure manuals, access controls and lineage are
+long-standing data governance. What changes is that an agent, not only a person, now reads
+them, so they have to be precise, current and reachable as tools.
+
+### Four kinds of context
+
+A context layer answers four questions for the agent:
+
+| Kind of context | The question it answers | Typical sources | In UnderCover |
+|---|---|---|---|
+| What the data means | What does this field or term mean? | data dictionary, glossary, reference data | the data dictionary, glossary, plans and reference data |
+| How the work is done | What are the rules and the procedure? | procedures and business rules | the claims manual and the claim rules |
+| What the agent may see and do | Is this allowed? | permissions and approvals | the Gateway's Policy, the agent's IAM role and the approval limit (W3D2) |
+| Where it came from | Can I trust this, and who owns it? | source, owner, lineage, review date (provenance) | each file's source system, owner and review date |
+
+Gartner (June 2026) describes it in three parts instead: semantics (what the data means),
+provenance (where it came from) and operational state, meaning a single trusted "golden
+record" per customer and per product, which is the job of master data management. The two
+views agree; Gartner adds that the agent also needs one agreed version of each key record.
+
+In UnderCover, three of the four kinds live in the context layer, and the fourth, what the
+agent may see and do, lives in the Gateway from W3D2.
+
+### How the agent reaches it
+
+In the course the context layer is its own service: an MCP server that serves the seven files
+in `context/` (Example 1). Every tool is read-only, and each answer names the file it came from
+with that file's source system, owner and review date:
+
+- `lookup_term(term)`: a term's definition and the sections of the wording it comes from
+- `describe_fields(record)`: what each field of a claim, a policy or a previous claim means
+- `get_plan(plan)`: a plan's limits, waiting periods and deductible, and which benefits the
+  deductible applies to
+- `get_claim_rules()`: the filing window, the look-back and the repeat-claim rules
+- `search_reference_data(query)`: facts about outside events, places and products
+- `search_documents(query)` and `read_section(document, number)`: the policy wording and the
+  claims manual, split into numbered sections so the agent reads only the one it needs
+
+It runs on Lambda behind the Gateway as the `undercover-context` target. Its Function URL uses
+IAM auth, so only callers allowed to invoke it, the Gateway among them, can reach it.
+
+### How it differs from RAG, memory and the database
+
+The context layer is easy to confuse with the other places an agent gets data from:
+
+- RAG is a way of retrieving text by meaning. The context layer may use search inside, but
+  what defines it is governed content with an owner and a source, served as specific tools.
+- Memory is the agent's own notes, written by the agent from its conversations. The context
+  layer is written by the business and the agent only reads it.
+- The database is the system of record for the work itself (claims, payments). The context
+  layer says what that data means and what the rules are; it holds no claims.
+
+The table below shows each source with its owner.
 
 ### Four places data lives, four owners
 
@@ -37,6 +98,13 @@ controls, lineage.
 | Context layer (business data) | business teams | agent reads it as tools through the gateway |
 | Memory (the agent's notes) | the agent | reads/writes with memory tools; separate per customer |
 | Database (system of record) | the app & agent | reads/writes through the app's API |
+
+At a client, the context layer usually already exists in part, in a data catalog. The main
+products, such as Atlan, Collibra, Alation and DataHub (which work across many platforms) and
+Snowflake Horizon Catalog, Databricks Unity Catalog, Google Cloud Knowledge Catalog, Microsoft
+Fabric IQ and the Palantir Ontology (each tied to its own platform), mostly cover all four kinds
+of context, and several serve them over MCP, some still in preview. We check what the client
+has before building one.
 
 ### Long-term memory
 
@@ -125,10 +193,10 @@ Note the provenance built into [`context/claim_rules.yaml`](../../../../context/
 it records `source.system`, `owner` and `reviewed` date, plus the wording/manual sections
 each rule comes from, which is "where it came from" as data, not folklore.
 
-Why: shipping definitions and rules as governed, versioned files (served as tools) stops
-the agent guessing. For example, the wording says the deductible applies once per claim to
-specific benefits only, so an agent with raw record access could wrongly deduct it from a
-Trip Delay payout.
+Why: shipping definitions and rules as governed, versioned files, served as tools, stops the
+agent guessing. This is what prevents the deductible mistake from the start of the note: the
+agent calls `get_plan` and sees which benefits the deductible applies to, instead of
+inferring it from the records.
 
 ### Example 2: Design long-term memory with namespaces and a search tool
 
