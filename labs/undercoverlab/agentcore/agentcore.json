@@ -23,7 +23,7 @@
   "credentials": [
     {
       "authorizerType": "ApiKeyCredentialProvider",
-      "name": "OpenRouter"
+      "name": "Groq"
     },
     {
       "authorizerType": "ApiKeyCredentialProvider",
