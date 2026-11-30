@@ -34,7 +34,7 @@ exactly that.
 |---|---|---|
 | `week3day2_lab1.ipynb` / `free` | Guardrail against hidden instructions, run locally | Teaches the check. It deploys nothing |
 | `week3day2_lab2.ipynb` | App on Lambda, Gateway, Policy (built step by step) | `aws.deploy_app()` and `aws.create_gateway()` do the same in Day 4 and 5 |
-| `week3day3.ipynb` | Day 2 again, plus the context layer and the Memory | `aws.deploy_context()` and `aws.create_memory()` do the same |
+| `week3day3.ipynb` | Day 2 again, plus the context layer and the Memory | `aws.deploy_context()` and `aws.create_memory()` do the same. It's still useful to check the CONTEXT build (below) |
 | `week3day4_lab1.ipynb` | A small hello-world agent on Runtime, sessions, pause and resume | Teaches Runtime. The UnderCover agent is deployed by 3a or 3b |
 | `*free.ipynb` | The Render route | Only if you aren't using AWS |
 
@@ -56,6 +56,46 @@ Both 3a and 3b follow the same steps:
 
 Every helper creates what's missing and updates what's there. If a cell fails, fix the cause
 and run it again.
+
+## What gets packaged
+
+You never make a zip by hand. The helpers and `agentcore deploy` build each package, but it
+helps to know what goes in each one when a deploy fails.
+
+| Piece | Built by | What's in it | Runs as |
+|---|---|---|---|
+| The app | `aws.deploy_app()` → `build/lambda.zip` | The `server` group's packages for Linux x86_64 and Python 3.12, with `backend/` (from `src/undercover/backend`), `data/` and `dashboard/dist/` (from `src/undercover/dashboard/dist`) side by side at the top, tests left out | Lambda, handler `backend.main.handler`, public Function URL, `DATABASE_URL` (port 6543), `VITE_SUPABASE_URL` and `UNDERCOVER_API_KEY` |
+| The context layer | `aws.deploy_context()` → `build/context.zip` | The `context` group's packages for Linux x86_64 and Python 3.12, with `context/` (the seven files and the server's code), tests left out | Lambda, handler `context.server.handler`, `AWS_IAM` Function URL, no environment variables |
+| The agent | `agentcore deploy` (the CDK stack in `agentcore/cdk`) | The stack stages `runtime/main.py`, `src/undercover/agent/` (tests left out) and a `pyproject.toml` it writes from the `runtime` group's locked versions into `agentcore/.cache/source`. The CLI then builds the CodeZip and installs the packages | AgentCore Runtime, entry point `main.py`, with the credentials from AgentCore Identity and the settings from `agentcore/.env.local` |
+
+Each package helper does the same four things: `uv export --only-group <group>`, then
+`uv pip install --target build/<name> --python-platform x86_64-manylinux2014 --python-version 3.12 --only-binary :all:`,
+then it copies the folders in and zips them. The app's zip is about 20 MB; Lambda takes up to
+50 MB uploaded directly. `build/` and `agentcore/.cache/` are ignored by git.
+
+Two things the packages rely on:
+
+- **The groups must exist in `pyproject.toml`.** `server` is there now. `context` comes with
+  the CONTEXT build and `runtime` with the RUNTIME build, and the helpers fail at `uv export`
+  without them.
+- **The runtime's permissions are tied to names.** `runtime/policy.json` lets the agent call
+  only a Gateway named `undercover-gateway-*` and use only a Memory named `undercover_memory-*`.
+  If you rename either in `week3day4_aws.py`, the agent on Runtime is refused.
+
+## What you need installed
+
+- `uv`, which the package helpers run to export and install the Linux packages
+- Node and npm (a version `package.json`'s `engines` allows), for `npm run build`, the CDK
+  project and the AgentCore CLI
+- The AWS CLI, configured in us-east-1 by `week3day1.ipynb`
+
+## Trying a build before the agent is on Runtime
+
+3a and 3b need the RUNTIME build. Once CONTEXT is built but not RUNTIME, you can still try it
+on AWS with `labs/week3day3.ipynb`. It deploys the app and the context layer, creates the
+Gateway and the Memory, and runs the agent on your laptop against them, signed with your IAM
+user. Its Part 6 deletes the AgentCore pieces and keeps the two functions, which 3a updates in
+place later. Use it as a check of the CONTEXT build, not as a step on the short path.
 
 ## Before you run it in this repo
 
