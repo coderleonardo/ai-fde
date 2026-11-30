@@ -170,22 +170,9 @@ class StartIn(BaseModel):
     thread_id: str
 
 
-class Section(BaseModel):
+class Read(BaseModel):
     number: int
     title: str
-
-
-class SectionText(Section):
-    document: str
-    text: str
-
-
-class ReadIn(BaseModel):
-    document: str
-    number: int
-
-
-class Read(Section):
     document: str
     at: str
 

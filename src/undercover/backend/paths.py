@@ -10,4 +10,5 @@ from pathlib import Path
 BACKEND = Path(__file__).resolve().parent
 ROOT = next(folder for folder in BACKEND.parents if (folder / "data").is_dir())
 DATA = ROOT / "data"
+CONTEXT = ROOT / "context"  # read only while seeding, so the package needs none
 BUILD = BACKEND.parent / "dashboard" / "dist"

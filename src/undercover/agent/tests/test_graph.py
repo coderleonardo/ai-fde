@@ -108,7 +108,7 @@ def test_a_claim_that_fails_with_an_error_starts_afresh(models):
     assert get()["decision"] == "decline"
 
 
-def test_a_backend_refusal_reaches_the_model_and_the_run_goes_on(models):
+def test_a_refusal_reaches_the_model_and_the_run_goes_on(models):
     llm = stub(
         ("read_section", {"document": "manual", "number": 99}),
         decision("decline", 0),
@@ -117,7 +117,8 @@ def test_a_backend_refusal_reaches_the_model_and_the_run_goes_on(models):
     harness.run_claim(CLAIM, THREAD)
     refusal = llm.seen[1][-1]
     assert isinstance(refusal, ToolMessage)
-    assert refusal.text == "Refused (404): No section 99 in the manual"
+    assert refusal.status == "error"
+    assert refusal.text.startswith("No section 99 in the manual")
     assert get()["decision"] == "decline"
 
 

@@ -11,10 +11,12 @@ from typing import Literal
 from langchain.tools import ToolRuntime, tool
 from pydantic import BaseModel, Field
 
-from agent import api, claims
+from agent import claims
 from agent.routes import Route
 
 Document = Literal["wording", "manual"]
+Record = Literal["claim", "policy", "previous_claim"]
+Plan = Literal["economy", "premium", "first"]
 Benefit = Literal[
     "trip_cancellation",
     "trip_interruption",
@@ -61,17 +63,48 @@ def get_customer(runtime: ToolRuntime[ClaimContext]) -> dict:
 
 
 @tool
-def list_sections(document: Document) -> str:
-    """List the numbered sections of the policy wording or the claims manual."""
-    return "\n".join(section["title"] for section in api.list_sections(document))
+def lookup_term(term: str, runtime: ToolRuntime[ClaimContext]) -> dict:
+    """Look up a term the policy wording defines, with the sections it comes from."""
+    return runtime.context.route.look_up("lookup_term", {"term": term})
+
+
+@tool
+def describe_fields(record: Record, runtime: ToolRuntime[ClaimContext]) -> dict:
+    """Describe the fields of a claim, a policy or a previous claim."""
+    return runtime.context.route.look_up("describe_fields", {"record": record})
+
+
+@tool
+def get_plan(plan: Plan, runtime: ToolRuntime[ClaimContext]) -> dict:
+    """Read a plan's limits, waiting periods and deductible, and the add-ons."""
+    return runtime.context.route.look_up("get_plan", {"plan": plan})
+
+
+@tool
+def get_claim_rules(runtime: ToolRuntime[ClaimContext]) -> dict:
+    """Read the rules claims operations applies to every claim."""
+    return runtime.context.route.look_up("get_claim_rules", {})
+
+
+@tool
+def search_reference_data(query: str, runtime: ToolRuntime[ClaimContext]) -> dict:
+    """Find the outside facts, such as storms, strikes and prices, with every word."""
+    return runtime.context.route.look_up("search_reference_data", {"query": query})
+
+
+@tool
+def search_documents(query: str, runtime: ToolRuntime[ClaimContext]) -> dict:
+    """Find the sections of the wording and the manual that hold every word."""
+    return runtime.context.route.look_up("search_documents", {"query": query})
 
 
 @tool
 def read_section(
     document: Document, number: int, runtime: ToolRuntime[ClaimContext]
-) -> str:
+) -> dict:
     """Read one numbered section of the policy wording or the claims manual."""
-    return api.read_section(runtime.context.claim_id, document, number)["text"]
+    arguments = {"document": document, "number": number}
+    return runtime.context.route.look_up("read_section", arguments)
 
 
 class Line(BaseModel):
@@ -161,7 +194,12 @@ CLAIM_TOOLS = [
     get_claim,
     get_policy,
     get_customer,
-    list_sections,
+    lookup_term,
+    describe_fields,
+    get_plan,
+    get_claim_rules,
+    search_reference_data,
+    search_documents,
     read_section,
     calculate_payout,
     record_decision,

@@ -27,6 +27,5 @@ SYSTEMS: dict[str, System] = {
         ),
         "context",
     ),
-    "list_sections": "context",
     "search_memory": "memory",
 }

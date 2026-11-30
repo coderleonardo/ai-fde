@@ -80,15 +80,6 @@ def calculate_payout(claim_id: str, body: dict) -> dict:
     return request("POST", f"/api/claims/{claim_id}/payout", body)
 
 
-def list_sections(document: str) -> list[dict]:
-    return request("GET", f"/api/documents/{document}/sections")
-
-
-def read_section(claim_id: str, document: str, number: int) -> dict:
-    body = {"document": document, "number": number}
-    return request("POST", f"/api/claims/{claim_id}/reads", body)
-
-
 def start_claim(claim_id: str, thread_id: str) -> dict:
     body = {"thread_id": thread_id}
     return request("POST", f"/api/claims/{claim_id}/start", body)

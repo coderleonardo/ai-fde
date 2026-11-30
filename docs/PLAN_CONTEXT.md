@@ -184,6 +184,8 @@ Success criteria:
   - coverage's `source`
 - Add `context` to hatch's packages, so `uv run -m context` works from anywhere.
 
+Built: hatch's packages are unchanged. The editable install puts only `src/undercover/` on the path, and `context/` sits at the root, so `uv run -m context` runs from the repo root, as `npm run dev` runs it. The app's `reads` table and its panel stay until Phase 5, and the end-to-end test that posted reads went with the route. `describe_fields`, `get_plan` and `read_section` take `Literal` inputs, so the server refuses an unknown record, plan or document before the tool runs.
+
 **The app.**
 
 - `backend/paths.py` gets `CONTEXT`, the repo's `context/`.
@@ -200,15 +202,15 @@ Success criteria:
 
 Success criteria:
 
-- [ ] `context/tests` call each tool against the real files in `context/`, including an unknown term, a record that doesn't exist, a plan that doesn't exist and a section that doesn't exist. Each answer names its file and source.
-- [ ] A test calls `context.server.handler` twice in one process, with Function URL events and a Function URL's host: `tools/list`, then `tools/call` on `lookup_term`. Both answer 200 with JSON.
-- [ ] A test shows that `files` reads the files once. A second call doesn't touch the disk: `Path.read_text` is patched to fail after import.
-- [ ] `npm run check:context` passes, and so does `npm run check:server`, with `pyyaml` in the server group.
-- [ ] The backend's tests for the agent's API document expect exactly `get_claim`, `get_policy`, `get_customer`, `calculate_payout`, `record_decision` and `pay_claim`.
-- [ ] A seeding test reads the plans from `context/plans.yaml` and the manual's version (`2026.2`).
-- [ ] `grep -rn "plans.json\|policy_wording.md\|claims_manual.md" src/undercover --include=*.py` finds nothing outside the tests' history.
-- [ ] With `npm run dev` running, a direct `mcp_calls.call("http://127.0.0.1:8006/mcp", "lookup_term", {"term": "unattended"})` answers from the glossary with its source, and so do `get_plan` and `read_section`. No model is involved.
-- [ ] `npm run check` is green.
+- [x] `context/tests` call each tool against the real files in `context/`, including an unknown term, a record that doesn't exist, a plan that doesn't exist and a section that doesn't exist. Each answer names its file and source.
+- [x] A test calls `context.server.handler` twice in one process, with Function URL events and a Function URL's host: `tools/list`, then `tools/call` on `lookup_term`. Both answer 200 with JSON.
+- [x] A test shows that `files` reads the files once. A second call doesn't touch the disk: `Path.read_text` is patched to fail after import.
+- [x] `npm run check:context` passes, and so does `npm run check:server`, with `pyyaml` in the server group.
+- [x] The backend's tests for the agent's API document expect exactly `get_claim`, `get_policy`, `get_customer`, `calculate_payout`, `record_decision` and `pay_claim`.
+- [x] A seeding test reads the plans from `context/plans.yaml` and the manual's version (`2026.2`).
+- [x] `grep -rn "plans.json\|policy_wording.md\|claims_manual.md" src/undercover --include=*.py` finds nothing outside the tests' history.
+- [x] With `npm run dev` running, a direct `mcp_calls.call("http://127.0.0.1:8006/mcp", "lookup_term", {"term": "unattended"})` answers from the glossary with its source, and so do `get_plan` and `read_section`. No model is involved.
+- [x] `npm run check` is green.
 
 ### Phase 3: A complete decision record
 

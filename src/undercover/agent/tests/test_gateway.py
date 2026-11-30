@@ -134,3 +134,12 @@ def test_a_payment_the_gateway_refuses_waits_for_a_sign_off(gateway, models):
     models(stub())
     assert harness.resume_claim(CLAIM) == "CLM-1001: approve, $420.00, paid."
     assert get()["payment"]["amount"] == 420
+
+
+def test_a_lookup_goes_to_the_context_target(gateway, models):
+    llm = stub(("lookup_term", {"term": "carrier"}), decision("decline", 0))
+    models(llm)
+    harness.run_claim(CLAIM, "thread-1")
+    assert "undercover-context___lookup_term" in gateway.called
+    assert 'Calling undercover-context___lookup_term({"term": "carrier"})' in steps()
+    assert '"file": "glossary.yaml"' in llm.seen[1][-1].text

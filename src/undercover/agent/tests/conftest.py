@@ -1,5 +1,6 @@
 import pytest
-from agent import api, checkpoints, dispatcher, graph, harness
+from agent import api, checkpoints, dispatcher, graph, harness, mcp_calls
+from agent.tests import context_stub
 from agent.tests.stubs import StubCheck, check
 from backend.main import app
 from fastapi.testclient import TestClient
@@ -8,8 +9,10 @@ from langchain_core.language_models import BaseChatModel
 
 @pytest.fixture(autouse=True)
 def in_process_backend(monkeypatch):
-    """Send the agent's backend calls to the backend in this process."""
+    """Send the agent's backend calls to the backend in this process, and its calls
+    to the context layer to the context layer's functions."""
     monkeypatch.setattr(api, "client", lambda: TestClient(app))
+    monkeypatch.setattr(mcp_calls, "call", context_stub.call)
     monkeypatch.setattr(graph, "RETRY_DELAY", 0)
     monkeypatch.setattr(dispatcher, "RETRY_DELAY", 0)
 

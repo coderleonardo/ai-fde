@@ -8,10 +8,11 @@ their own, which no claim operation reads: only the evaluations do.
 import json
 from pathlib import Path
 
+import yaml
 from sqlalchemy import Connection, Engine, insert, inspect, text
 
 from backend.db import SCHEMA, engine, now
-from backend.paths import DATA
+from backend.paths import CONTEXT, DATA
 from backend.tables import (
     claims,
     config_versions,
@@ -35,6 +36,19 @@ RETIRED = "todos"  # the queue agent's to-do list, which no longer exists
 def load(name: str):
     """Read a JSON file from data/."""
     return json.loads((DATA / name).read_text(encoding="utf-8"))
+
+
+def plans() -> dict:
+    """The plans, the add-ons and the deductible's benefits, from the context layer's
+    plans.yaml, without its source."""
+    table = yaml.safe_load((CONTEXT / "plans.yaml").read_text(encoding="utf-8"))
+    return {key: value for key, value in table.items() if key != "source"}
+
+
+def manual_version() -> str:
+    """The claims manual's version, from its front matter (claims manual section 13)."""
+    text = (CONTEXT / "claims_manual.md").read_text(encoding="utf-8")
+    return yaml.safe_load(text.split("---\n", 2)[1])["version"]
 
 
 def claim_row(claim: dict) -> dict:
@@ -118,9 +132,8 @@ def load_records(conn: Connection) -> None:
         "check_model": json.dumps(load("check_model.json")),
         "current_config_version": "1",
         "current_recipe_version": "1",
-        "plans": json.dumps(load("plans.json")),
-        "policy_wording": (DATA / "policy_wording.md").read_text(encoding="utf-8"),
-        "claims_manual": (DATA / "claims_manual.md").read_text(encoding="utf-8"),
+        "plans": json.dumps(plans()),
+        "claims_manual_version": manual_version(),
     }
     conn.execute(insert(settings), [{"key": k, "value": v} for k, v in values.items()])
     load_first_versions(conn)

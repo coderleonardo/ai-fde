@@ -1,3 +1,4 @@
+import json
 from itertools import count
 from uuid import uuid4
 
@@ -13,6 +14,8 @@ from fastapi.testclient import TestClient
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import ToolMessage
 from sqlalchemy import insert
+
+from context import files
 
 client = TestClient(app, headers=as_both())
 CLAIM = "CLM-1001"
@@ -45,14 +48,15 @@ def failing() -> FailingModel:
     return FailingModel(messages=iter([]))
 
 
-def test_a_full_run_looks_up_sections_and_records_the_decision(run):
+def test_a_full_run_looks_things_up_and_records_the_decision(run):
     llm = stub(
         ("get_claim", {}),
-        ("get_policy", {"policy_id": "POL-2001"}),
-        ("get_customer", {"customer_id": "CUS-3001"}),
-        ("list_sections", {"document": "manual"}),
+        ("get_policy", {}),
+        ("get_customer", {}),
+        ("search_documents", {"query": "repeat claims"}),
         read("wording", 3),
         read("manual", 9),
+        ("get_plan", {"plan": "premium"}),
         decision("decline", 0),
         final="Declined, $0.00.",
     )
@@ -60,11 +64,11 @@ def test_a_full_run_looks_up_sections_and_records_the_decision(run):
     claim = get()
     assert claim["status"] == "decided"
     assert claim["reasons"] == "The reasons."
-    reads = client.get(f"/api/claims/{CLAIM}/reads").json()
-    assert [r["title"] for r in reads] == ["3. Trip Delay", "9. Repeat claims"]
-    sections = llm.seen[4][-1]
-    assert isinstance(sections, ToolMessage)
-    assert sections.text.startswith("1. Purpose and scope\n2. The three decisions")
+    section = llm.seen[5][-1]
+    assert isinstance(section, ToolMessage)
+    assert json.loads(section.text)["title"] == "3. Trip Delay"
+    search = json.loads(llm.seen[4][-1].text)
+    assert ("manual", 9) in {(s["document"], s["number"]) for s in search["sections"]}
 
 
 def test_the_worker_reads_its_own_claim(run):
@@ -77,7 +81,8 @@ def test_steps_are_recorded_in_order(run):
     assert steps()[:4] == [
         "Security check: no instructions. The customer only describes the loss.",
         'Calling read_section({"document": "manual", "number": 99})',
-        "Refused by the context layer: Refused (404): No section 99 in the manual",
+        "Refused by the context layer: No section 99 in the manual. It has: "
+        + "; ".join(s["title"] for s in files.SECTIONS if s["document"] == "manual"),
         "Finished: Done.",
     ]
 

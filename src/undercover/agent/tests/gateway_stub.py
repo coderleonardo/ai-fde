@@ -2,25 +2,19 @@
 
 It answers each tool the way the Gateway does, named <target>___<operation>: the
 app's operations from the backend in this process, with the agent's key, and the
-context layer's from canned answers. Any tool it's told to deny raises McpError, as
+context layer's from its own functions. Any tool it's told to deny raises McpError, as
 the Gateway's Policy does.
 """
 
-import json
 from typing import Any
 
 from agent.refusals import ToolRefused
+from agent.tests import context_stub
 from backend.main import app
 from backend.tests.signin import as_agent
 from fastapi.testclient import TestClient
 from mcp.shared.exceptions import McpError
 from mcp.types import ErrorData
-
-LOOKUP = {
-    "term": "Unattended",
-    "file": "glossary.yaml",
-    "source": {"system": "The policy wording", "owner": "Legal", "reviewed": "2026"},
-}
 
 
 def app_request(operation: str, arguments: dict) -> tuple[str, str, dict | None]:
@@ -50,7 +44,7 @@ class StandInGateway:
             raise McpError(ErrorData(code=-32002, message=message))
         target, operation = name.split("___")
         if target == "undercover-context":
-            return json.dumps(LOOKUP)
+            return context_stub.answer(operation, arguments)
         method, path, body = app_request(operation, dict(arguments))
         response = TestClient(app).request(method, path, json=body, headers=as_agent())
         if response.is_error:

@@ -98,21 +98,3 @@ test("the configuration shows version 1 read only, in place of the instructions"
     page.getByRole("list", { name: "Changes to the instructions" }),
   ).toBeVisible();
 });
-
-test("a claim shows the sections the agent read", async ({ page, request }) => {
-  for (const [document, number] of [
-    ["wording", 3],
-    ["manual", 10],
-  ] as const) {
-    const response = await request.post("/api/claims/CLM-1012/reads", {
-      data: { document, number },
-    });
-    expect(response.ok()).toBe(true);
-  }
-  await page.goto("/#/claims/CLM-1012");
-  const reads = page.locator('section[aria-labelledby="reads"] li');
-  await expect(reads).toHaveText([
-    "Policy wording 3. Trip Delay",
-    "Claims manual 10. Meals without receipts",
-  ]);
-});

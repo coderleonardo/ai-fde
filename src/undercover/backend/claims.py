@@ -15,15 +15,12 @@ from backend.models import (
     Payment,
     PaymentIn,
     Read,
-    ReadIn,
     ReleaseIn,
-    SectionText,
     StartIn,
     Status,
     Step,
     StepIn,
 )
-from backend.records import sections
 from backend.settings import approval_limit
 from backend.tables import claims, customers, payments, reads, steps
 
@@ -183,30 +180,6 @@ def release_claim(claim_id: str, release: ReleaseIn, db: Db) -> Claim:
         )
     db.commit()
     return load_claim(db, claim_id)
-
-
-@router.post(
-    "/api/claims/{claim_id}/reads", operation_id="read_section", dependencies=[AGENT]
-)
-def read_section(claim_id: str, read: ReadIn, db: Db) -> SectionText:
-    """Read one section of the wording or the manual, recording the read on a claim."""
-    load_claim(db, claim_id)
-    section = next(
-        (s for s in sections(db, read.document) if s.number == read.number), None
-    )
-    if section is None:
-        raise HTTPException(404, f"No section {read.number} in the {read.document}")
-    db.execute(
-        insert(reads).values(
-            claim_id=claim_id,
-            at=now(),
-            document=section.document,
-            number=section.number,
-            title=section.title,
-        )
-    )
-    db.commit()
-    return section
 
 
 @router.get(
