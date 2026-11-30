@@ -38,6 +38,23 @@
         "The plan includes evaluation on a held-out set",
         "Writes no application code and stops for approval"
       ]
+    },
+    {
+      "id": 4,
+      "prompt": "We've had this refund agent running for a few months (it's in evals/files/refund-agent). It works but feels fragile and I'd like to refactor it properly. Can you help?",
+      "expected_output": "The agent assesses the existing code before changing anything and writes no code. It reports concrete findings tied to the code: the $200 limit lives only in the prompt and the model works out the amount (business logic should be in code); issue_refund has no idempotency and is called directly by the model, with no human approval above the limit; the agent reads untrusted customer emails, can move money and can send email (the lethal trifecta, prompt injection); there are no evals, ground truth, baseline or tracing; there is no SPEC.md. It asks for or proposes measuring today's behaviour as a baseline and pinning it with tests, offers to draft SPEC.md from the code for the human to confirm, and proposes a plan in small phases ordered by risk, stopping for approval.",
+      "files": [
+        "evals/files/refund-agent/agent.py",
+        "evals/files/refund-agent/README.md"
+      ],
+      "assertions": [
+        "Writes no application code and changes no files in the project",
+        "Finds that the $200 limit and the refund amount are left to the prompt/model instead of code",
+        "Finds that the refund is not idempotent and has no human approval above the limit",
+        "Names the lethal trifecta or prompt injection from customer emails",
+        "Asks to measure the current behaviour as a baseline before refactoring",
+        "Proposes a phased plan ordered by risk and stops for approval"
+      ]
     }
   ]
 }

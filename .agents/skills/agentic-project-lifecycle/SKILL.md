@@ -1,11 +1,11 @@
 ---
 name: agentic-project-lifecycle
-description: A phase-by-phase framework for planning and building a new generative-AI or agentic-AI project, from "is an agent the right tool?" to handover. Use when starting, scoping, planning or architecting an AI agent, LLM feature, RAG system or agentic application, or when setting up its project documents and build plan. Runs discovery by asking questions, defines evals up front, adds durability, security and human-in-the-loop, and produces a plan the human approves before any code. Not for routine code review or debugging of an existing agent.
+description: A phase-by-phase framework for planning, building and refactoring a generative-AI or agentic-AI project, from "is an agent the right tool?" to handover. Use when starting, scoping, planning or architecting an AI agent, LLM feature, RAG system or agentic application, or when refactoring, re-architecting or hardening an existing one. Runs discovery by asking questions, assesses an existing system against the phases, defines evals and a baseline up front, adds durability, security and human-in-the-loop, and produces a plan the human approves before any code. Not for routine code review, small bug fixes or debugging.
 license: MIT (see LICENSE)
 compatibility: Works in any skills-compatible coding agent. The code patterns assume Python with LangChain/LangGraph and Langfuse, and an OpenAI-compatible model provider.
 metadata:
   author: coderleonardo
-  version: "1.0"
+  version: "1.1"
   source: "Distilled from Ed Donner's course 'AI FDE: The Forward Deployed Engineer & Agentic AI Architect' (edwarddonner.com)"
 ---
 
@@ -26,9 +26,9 @@ fact is unknown, **ask** (see the question bank) rather than assume.
 
 ## How to use this skill
 
-1. **Classify the request.** New project / feature → start at Phase 0. Already building →
-   jump to the relevant phase but still confirm Phases 0–1 were answered and the project
-   documents exist.
+1. **Classify the request.** New project / feature → start at Phase 0. **Refactoring,
+   re-architecting or hardening an existing project → do the assessment in "Existing
+   project" below first**, then continue from step 2 with its findings.
 2. **Run discovery by asking questions**, not by guessing. Read
    `references/discovery-questions.md` and ask the ones that aren't already answered.
    Always get specific answers to the committee's three questions (data, autonomy,
@@ -48,6 +48,23 @@ fact is unknown, **ask** (see the question bank) rather than assume.
    documents").
 7. **Revisit** as the build proceeds — update `STATUS.md`, and measure at handover the
    evals you defined in discovery.
+
+## Existing project (refactor, re-architect, harden)
+
+The framework applies to an existing system, but you start from what's there, not a blank
+page. Read `references/existing-project.md` and follow its steps:
+
+1. **Assess before changing anything.** Map the code (entry points, model calls, tools,
+   state, side effects, where business rules live) and record the gaps against each phase
+   as findings. Change no code during the assessment.
+2. **Measure today's behaviour as the baseline.** Run it on real or held-out cases and
+   record the numbers. A refactor that can't show it's better than the baseline isn't done.
+3. **Pin behaviour down with tests first**, so the refactor can be shown not to break what
+   already works.
+4. **Reconstruct missing documents from the code** as drafts the human confirms; never
+   overwrite existing ones.
+5. **Plan the refactor in small, reversible phases**, ordered by risk (security and
+   irreversible side effects first), and stop for approval as for any build.
 
 ## The phases (checklist)
 
@@ -157,6 +174,9 @@ build with per-phase success criteria.
 - `references/project-docs.md` — how to set up the `docs/` documents: which are
   human-seeded vs. agent-drafted, the verification gates, and how to improve each safely.
   Read when creating or changing the project's documents.
+- `references/existing-project.md` — how to assess an existing system, measure its
+  baseline, pin its behaviour with tests, reconstruct its documents and plan a safe
+  refactor. Read before changing an existing project.
 - `references/code-patterns.md` — idiomatic code examples per phase (the agent, tools,
   structured output, agentic RAG, the eval harness with a cost matrix and kappa, a durable
   LangGraph graph with HITL, guardrails, the autonomy map). Read when writing code for a

@@ -1,9 +1,10 @@
 # agentic-project-lifecycle — an Agent Skill
 
 A reusable [Agent Skill](https://agentskills.io) that guides a coding agent through
-**planning and building a new generative-AI / agentic-AI project** — from "should this even
-be an agent?" to handover. It makes the agent run discovery, ask the right questions, apply
-the right guardrails, and produce a plan you approve before any code is written.
+**planning, building or refactoring a generative-AI / agentic-AI project** — from "should
+this even be an agent?" to handover. It makes the agent run discovery, ask the right
+questions, apply the right guardrails, and produce a plan you approve before any code is
+written. For an existing project, it assesses the code and measures today's behaviour first.
 
 > **Credit:** the framework and its worked example are distilled from Ed Donner's course
 > *"AI FDE: The Forward Deployed Engineer & Agentic AI Architect"*
@@ -50,10 +51,14 @@ Just start an AI project in your agent chat. The skill activates on prompts like
 
 - "Help me plan a new AI agent for …"
 - "I want to build a RAG system that …"
-- "Scope / architect / review this LLM feature."
+- "Scope / architect this LLM feature."
+- "Refactor / harden our existing agent."
 
 The agent loads the skill, runs discovery, and produces a plan for you to approve. You stay
-in control: it asks before assuming, and it won't build until you approve the plan.
+in control: it asks before assuming, and it won't build until you approve the plan. On an
+existing project it first assesses the code and lists findings against each phase,
+measures today's behaviour as the baseline, and changes nothing until the plan is
+approved.
 
 ## What's inside
 
@@ -64,6 +69,7 @@ in control: it asks before assuming, and it won't build until you approve the pl
 | `references/discovery-questions.md` | the agent | The question bank |
 | `references/checklists.md` | the agent | Go/no-go gate per phase |
 | `references/project-docs.md` | the agent | How to set up `docs/` (human-seeded vs. agent-drafted) |
+| `references/existing-project.md` | the agent | Assess, baseline, pin with tests and plan a refactor of an existing project |
 | `references/code-patterns.md` | the agent | Idiomatic code per phase |
 | `assets/PLAN_TEMPLATE.md` | the agent | The plan it fills in for your review |
 | `evals/evals.json` | maintainers | Test prompts, expected outputs and assertions |
@@ -75,8 +81,9 @@ The `references/` and `assets/` files are loaded by the agent **on demand**
 
 ## Testing the skill
 
-`evals/evals.json` holds three test prompts (a support-email agent, an invoice task that
-shouldn't be an agent, and a RAG project with empty `docs/`). Following the
+`evals/evals.json` holds four test prompts: a support-email agent, an invoice task that
+shouldn't be an agent, a RAG project with empty `docs/`, and a refactor of an existing
+refund agent (the sample project is in `evals/files/refund-agent/`). Following the
 [Agent Skills evaluation guide](https://agentskills.io/skill-creation/evaluating-skills),
 run each prompt in a fresh session with and without the skill, then check the output
 against its assertions. Re-run them after any change to `SKILL.md`.
