@@ -1,6 +1,31 @@
-"""UnderCover's rules around a claim: which claims a run works, and how it ends."""
+"""UnderCover's rules around a claim: what the agent reads of it, which claims a run
+works, and how a claim ends."""
+
+import json
 
 from agent import api
+
+# What the customer submitted. The model reads only this of a claim, and so does the
+# check for hidden instructions; the rest is the backend's.
+CUSTOMER_FIELDS = (
+    "claim_id",
+    "policy_id",
+    "customer_id",
+    "claim_type",
+    "submitted_on",
+    "incident_date",
+    "incident_location",
+    "summary",
+    "story",
+    "items",
+    "amount_claimed",
+    "documents",
+)
+
+
+def claim_text(claim: dict) -> str:
+    """What the customer wrote on a claim, as the model and the check read it."""
+    return json.dumps({field: claim[field] for field in CUSTOMER_FIELDS}, indent=2)
 
 
 def settle(claim_id: str, error: str) -> str:

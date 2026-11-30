@@ -138,19 +138,19 @@ There are new modules, each for one concern.
 
 Success criteria:
 
-- [ ] `uv run pytest src/undercover/agent` passes, with new tests that:
-  - [ ] use a stand-in Gateway: `mcp_calls.call` patched to answer `undercover-app___get_claim` and the rest from the test backend, and `undercover-context___lookup_term` from a canned answer
-  - [ ] give the model the same tools, with the same names and inputs, on both routes (a test compares the bound tools' schemas)
-  - [ ] give the model a refusal with the app's reason on each route (an error result through the stand-in Gateway, a 4xx directly)
-  - [ ] record a tool refused by the Gateway (`McpError` from the stand-in) on the claim as the Gateway's, and carry the claim on to a decision
-  - [ ] leave the claim `awaiting_signoff` with the flag set when the Gateway refuses the payment, and have a handler's sign-off then pay it and resume the thread to its end
-  - [ ] confirm that `get_claim`'s text is the same on both routes and equal to what `screening.prompt` sends
-  - [ ] read `UNDERCOVER_GATEWAY_URL` set after `agent.harness` is imported
-- [ ] Backend tests cover `hold_payment`: the agent's key only, an approved unpaid claim in progress only, and a 409 for anything else.
-- [ ] `grep -rn "api\.\(get_policy\|get_customer\|calculate_payout\|pay_claim\)" src/undercover/agent --include=*.py | grep -v tests` finds them only in `direct.py`. The model's operations reach the app only through a route.
-- [ ] `grep -rn "asyncio.run\|Runner(" src/undercover/agent` finds nothing.
+- [x] `uv run pytest src/undercover/agent` passes, with new tests that:
+  - [x] use a stand-in Gateway: `mcp_calls.call` patched to answer `undercover-app___get_claim` and the rest from the test backend, and `undercover-context___lookup_term` from a canned answer
+  - [x] give the model the same tools, with the same names and inputs, on both routes (a test compares the bound tools' schemas)
+  - [x] give the model a refusal with the app's reason on each route (an error result through the stand-in Gateway, a 4xx directly)
+  - [x] record a tool refused by the Gateway (`McpError` from the stand-in) on the claim as the Gateway's, and carry the claim on to a decision
+  - [x] leave the claim `awaiting_signoff` with the flag set when the Gateway refuses the payment, and have a handler's sign-off then pay it and resume the thread to its end
+  - [x] confirm that `get_claim`'s text is the same on both routes and equal to what `screening.prompt` sends
+  - [x] read `UNDERCOVER_GATEWAY_URL` set after `agent.harness` is imported
+- [x] Backend tests cover `hold_payment`: the agent's key only, an approved unpaid claim in progress only, and a 409 for anything else.
+- [x] `grep -rn "api\.\(get_policy\|get_customer\|calculate_payout\|pay_claim\)" src/undercover/agent --include=*.py | grep -v tests` finds them only in `direct.py`. The model's operations reach the app only through a route.
+- [x] `grep -rn "asyncio.run\|Runner(" src/undercover/agent` finds nothing.
 - [ ] With `npm run dev` running and no `UNDERCOVER_GATEWAY_URL`, `uv run -m agent CLM-1001` decides the claim as before. This is a live run on the model, so it waits for Phase 6's single reseed. In this phase, the same path runs end to end in the agent's tests with a stub model.
-- [ ] `npm run check` is green.
+- [x] `npm run check` is green.
 
 ### Phase 2: The context layer
 

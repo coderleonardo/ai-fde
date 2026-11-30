@@ -2,8 +2,8 @@
 
 The nodes take the place of the worker's middleware: the screen node checks the
 claim for hidden instructions before the model sees it, the agent node counts the
-model calls and retries the model, the tools node hands the backend's refusals to
-the model, and the graph pays an approval within the limit, or waits for the
+model calls and retries the model, the tools node records each call and hands any
+refusal to the model, and the graph pays an approval within the limit, or waits for the
 sign-off, which pays one over it.
 """
 
@@ -23,9 +23,10 @@ from langgraph.graph.message import add_messages
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.prebuilt import ToolNode
 from langgraph.runtime import Runtime
-from langgraph.types import RetryPolicy, interrupt
+from langgraph.types import Command, RetryPolicy, interrupt
 
-from agent import api, screening
+from agent import api, screening, steps
+from agent.refusals import GatewayRefused
 from agent.tools import CLAIM_TOOLS, ClaimContext
 
 CALL_LIMIT = 30
@@ -55,11 +56,6 @@ def opening(claim_id: str) -> ClaimState:
         claim_id=claim_id,
         model_calls=0,
     )
-
-
-def refusal(error: api.Refused) -> str:
-    """Give the backend's refusal to the model. Any other error stops the claim."""
-    return str(error)
 
 
 def decided(messages: list[AnyMessage]) -> bool:
@@ -98,13 +94,22 @@ def sign_off(state: ClaimState) -> dict:
     return {}
 
 
-def pay(state: ClaimState) -> dict:
-    """Pay the approved payout. The backend treats a repeat as done."""
+def pay(state: ClaimState, runtime: Runtime[ClaimContext]) -> Command:
+    """Pay the approved payout through the route. The backend treats a repeat as done.
+
+    When the Gateway's Policy refuses the payment, the claim waits for a handler's
+    sign-off instead, as an approval over the limit does.
+    """
     claim_id = state["claim_id"]
     payout = api.get_claim(claim_id)["payout"]
-    api.pay_claim(claim_id, payout)
+    try:
+        runtime.context.route.pay_claim(claim_id, payout)
+    except GatewayRefused as refusal:
+        api.record_step(claim_id, f"Refused by the Gateway: {refusal}")
+        api.hold_payment(claim_id)
+        return Command(goto="sign_off")
     api.record_step(claim_id, f"Paid ${payout:,.2f}")
-    return {}
+    return Command(goto=END)
 
 
 def record_usage(reply: AIMessage, context: ClaimContext) -> None:
@@ -175,13 +180,15 @@ def build(
     builder.add_node(
         "agent", agent, retry_policy=RetryPolicy(initial_interval=RETRY_DELAY)
     )
-    builder.add_node("tools", ToolNode(CLAIM_TOOLS, handle_tool_errors=refusal))
+    builder.add_node(
+        "tools",
+        ToolNode(CLAIM_TOOLS, handle_tool_errors=False, wrap_tool_call=steps.record),
+    )
     builder.add_node("sign_off", sign_off)
-    builder.add_node("pay", pay)
+    builder.add_node("pay", pay, destinations=("sign_off", END))
     builder.add_edge(START, "screen")
     builder.add_conditional_edges("screen", after_screen)
     builder.add_conditional_edges("agent", after_agent)
     builder.add_edge("tools", "agent")
     builder.add_edge("sign_off", END)
-    builder.add_edge("pay", END)
     return builder.compile(checkpointer=saver)

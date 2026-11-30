@@ -236,3 +236,33 @@ def test_a_repeated_decision_counts_as_done(decision, payout):
 def test_starting_stores_the_agents_thread():
     claim = client.post(f"{CLAIM}/start", json={"thread_id": "t1"}).json()
     assert claim["thread_id"] == "t1"
+
+
+@pytest.mark.usefixtures("started")
+def test_a_payment_the_gateway_refused_waits_for_a_sign_off():
+    decide("approve", 420)
+    held = client.post(f"{CLAIM}/hold").json()
+    assert held["status"] == "awaiting_signoff"
+    assert held["payment_refused_by_gateway"] is True
+    paid = client.post(f"{CLAIM}/sign-off", headers=as_handler()).json()
+    assert paid["payment"]["amount"] == 420
+
+
+def test_only_the_agent_holds_a_payment():
+    response = TestClient(app, headers=as_handler()).post(f"{CLAIM}/hold")
+    assert response.status_code == 401
+
+
+@pytest.mark.usefixtures("started")
+@pytest.mark.parametrize("decision", ["decline", "refer"])
+def test_only_an_approved_unpaid_claim_in_progress_is_held(decision):
+    assert client.post(f"{CLAIM}/hold").status_code == 409
+    decide(decision, 0)
+    assert client.post(f"{CLAIM}/hold").status_code == 409
+
+
+@pytest.mark.usefixtures("started")
+def test_a_paid_claim_is_not_held():
+    decide("approve", 420)
+    client.post(f"{CLAIM}/pay", json={"amount": 420})
+    assert client.post(f"{CLAIM}/hold").status_code == 409

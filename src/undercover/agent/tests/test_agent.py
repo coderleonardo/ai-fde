@@ -69,7 +69,7 @@ def test_a_full_run_looks_up_sections_and_records_the_decision(run):
 
 def test_the_worker_reads_its_own_claim(run):
     run(stub(("get_claim", {})))
-    assert steps()[2].startswith('get_claim returned: {"claim_id": "CLM-1001"')
+    assert steps()[2].startswith('get_claim returned: {\n  "claim_id": "CLM-1001"')
 
 
 def test_steps_are_recorded_in_order(run):
@@ -77,7 +77,7 @@ def test_steps_are_recorded_in_order(run):
     assert steps()[:4] == [
         "Security check: no instructions. The customer only describes the loss.",
         'Calling read_section({"document": "manual", "number": 99})',
-        "read_section returned: Refused (404): No section 99 in the manual",
+        "Refused by the context layer: Refused (404): No section 99 in the manual",
         "Finished: Done.",
     ]
 
@@ -95,17 +95,14 @@ def test_an_approval_within_the_limit_is_paid_by_the_graph(run):
 def test_the_worker_works_out_the_payout_with_the_payout_tool(run):
     lines = [{"description": "Hotel", "amount": 5000, "kind": "hotel", "nights": 2}]
     llm = stub(
-        (
-            "calculate_payout",
-            {"policy_id": "POL-2015", "benefit": "trip_delay", "lines": lines},
-        ),
+        ("calculate_payout", {"benefit": "trip_delay", "lines": lines}),
         decision("approve", 1500),
     )
-    run(llm)
+    run(llm, "CLM-1015")
     result = llm.seen[1][-1]
     assert isinstance(result, ToolMessage)
     assert '"payout": 1500.0' in result.text
-    assert get()["payout"] == 1500
+    assert get("CLM-1015")["payout"] == 1500
 
 
 def test_the_system_prompt_is_the_claim_instructions(run):

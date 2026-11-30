@@ -2,7 +2,9 @@
 
 from typing import Any
 
+from agent import api, routes
 from agent.screening import Screening
+from agent.tools import ClaimContext
 from langchain_core.exceptions import ModelRateLimitError
 from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage, BaseMessage
@@ -134,3 +136,11 @@ class StubCheck(StubModel):
 
 def check(*answers) -> StubCheck:
     return StubCheck(messages=iter([]), answers=list(answers))
+
+
+def context(claim_id: str, run_id: str | None = None) -> ClaimContext:
+    """A claim's context on the direct route, as the harness builds it."""
+    claim = api.get_claim(claim_id)
+    return ClaimContext(
+        claim_id, run_id, claim["policy_id"], claim["customer_id"], routes.current()
+    )

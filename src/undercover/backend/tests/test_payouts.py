@@ -25,8 +25,9 @@ def line(  # noqa: PLR0913, PLR0917  a line has these fields
 
 
 def payout(policy_id: str, benefit: str, lines: list[dict], paid_by_others=0.0):
+    """The payout on the queue's claim under a policy: CLM-10NN is under POL-20NN."""
     response = client.post(
-        f"/api/policies/{policy_id}/payout",
+        f"/api/claims/CLM-10{policy_id[-2:]}/payout",
         json={"benefit": benefit, "lines": lines, "paid_by_others": paid_by_others},
     )
     assert response.status_code == 200, response.text
@@ -121,9 +122,9 @@ def test_the_approval_limit_comes_from_the_settings():
     assert payout("POL-2006", "emergency_medical", lines)["needs_sign_off"] is True
 
 
-def test_an_unknown_policy_is_a_404():
+def test_an_unknown_claim_is_a_404():
     response = client.post(
-        "/api/policies/POL-0000/payout",
+        "/api/claims/CLM-0000/payout",
         json={"benefit": "baggage", "lines": [], "paid_by_others": 0},
     )
     assert response.status_code == 404

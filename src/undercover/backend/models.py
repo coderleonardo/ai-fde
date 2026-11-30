@@ -64,6 +64,7 @@ class Claim(BaseModel):
     signed_off_by: str | None
     signed_off_at: str | None
     evaluation_id: str | None
+    payment_refused_by_gateway: bool
     payment: Payment | None
 
 

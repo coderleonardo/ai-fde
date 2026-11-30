@@ -56,6 +56,7 @@ export interface Claim {
   signed_off_by: string | null;
   signed_off_at: string | null;
   evaluation_id: string | null;
+  payment_refused_by_gateway: boolean;
   payment: Payment | null;
 }
 

@@ -49,6 +49,7 @@ export const claim: Claim = {
   signed_off_by: null,
   signed_off_at: null,
   evaluation_id: null,
+  payment_refused_by_gateway: false,
   payment: null,
 };
 

@@ -43,6 +43,7 @@ OPERATIONS = {
     "get_signed_in_handler",
     "get_policy",
     "health",
+    "hold_payment",
     "list_claims",
     "list_evaluations",
     "list_reads",

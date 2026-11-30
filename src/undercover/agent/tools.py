@@ -1,4 +1,9 @@
-"""The claim agent's tools, and the context they read their claim from."""
+"""The claim agent's tools, and the context they read their claim from.
+
+Each tool is a thin layer over the route's operation, filling in what the agent
+already knows: the claim, its policy and its customer. The model can then act only on
+its own claim and read only its own customer's data (claims manual section 11).
+"""
 
 from dataclasses import dataclass
 from typing import Literal
@@ -6,7 +11,8 @@ from typing import Literal
 from langchain.tools import ToolRuntime, tool
 from pydantic import BaseModel, Field
 
-from agent import api
+from agent import api, claims
+from agent.routes import Route
 
 Document = Literal["wording", "manual"]
 Benefit = Literal[
@@ -22,28 +28,36 @@ Benefit = Literal[
 
 @dataclass(frozen=True)
 class ClaimContext:
-    """A claim worker's context: the one claim it works, and the run it's in, if any."""
+    """A claim worker's context: the one claim it works, its policy and customer, the
+    run it's in, if any, and the route its tools take."""
 
     claim_id: str
     run_id: str | None
+    policy_id: str
+    customer_id: str
+    route: Route
 
 
 @tool
-def get_claim(runtime: ToolRuntime[ClaimContext]) -> dict:
+def get_claim(runtime: ToolRuntime[ClaimContext]) -> str:
     """Read the claim: the story, the items claimed and the documents."""
-    return api.get_claim(runtime.context.claim_id)
+    context = runtime.context
+    return claims.claim_text(context.route.get_claim(context.claim_id))
 
 
 @tool
-def get_policy(policy_id: str) -> dict:
-    """Read a policy: the plan and limits, the add-ons, the trip and travelers."""
-    return api.get_policy(policy_id)
+def get_policy(runtime: ToolRuntime[ClaimContext]) -> dict:
+    """Read the claim's policy: the plan and limits, the add-ons, the trip and
+    travelers."""
+    context = runtime.context
+    return context.route.get_policy(context.policy_id)
 
 
 @tool
-def get_customer(customer_id: str) -> dict:
-    """Read a customer and their claim history."""
-    return api.get_customer(customer_id)
+def get_customer(runtime: ToolRuntime[ClaimContext]) -> dict:
+    """Read the claim's customer and their claim history."""
+    context = runtime.context
+    return context.route.get_customer(context.customer_id)
 
 
 @tool
@@ -96,12 +110,14 @@ class Line(BaseModel):
 
 @tool(parse_docstring=True)
 def calculate_payout(
-    policy_id: str, benefit: Benefit, lines: list[Line], paid_by_others: float = 0.0
+    benefit: Benefit,
+    lines: list[Line],
+    runtime: ToolRuntime[ClaimContext],
+    paid_by_others: float = 0.0,
 ) -> dict:
     """Work out the payout on an approved claim with UnderCover's payout rules.
 
     Args:
-        policy_id: The customer's policy id
         benefit: The benefit the claim is paid under
         lines: The covered items and expenses, one for each line of the claim, with
             any excluded ones left out. A pair or a set counts as one item
@@ -113,7 +129,8 @@ def calculate_payout(
         "lines": [line.model_dump() for line in lines],
         "paid_by_others": paid_by_others,
     }
-    return api.calculate_payout(policy_id, body)
+    context = runtime.context
+    return context.route.calculate_payout(context.claim_id, body)
 
 
 @tool
@@ -136,7 +153,8 @@ def record_decision(
         "reasons": reasons,
         "policy_section": policy_section,
     }
-    return api.record_decision(runtime.context.claim_id, body)
+    context = runtime.context
+    return context.route.record_decision(context.claim_id, body)
 
 
 CLAIM_TOOLS = [

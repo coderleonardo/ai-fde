@@ -1,7 +1,6 @@
 import pytest
 from agent import api, checkpoints, graph, harness
-from agent.tests.stubs import StoppingModel, check, decision, stub
-from agent.tools import ClaimContext
+from agent.tests.stubs import StoppingModel, check, context, decision, stub
 from backend.main import app
 from backend.tests.signin import as_both, as_handler
 from fastapi.testclient import TestClient
@@ -133,7 +132,7 @@ def test_the_model_sees_its_instructions_first():
     worker.invoke(
         {"messages": [AIMessage("Hi")], "claim_id": CLAIM, "model_calls": 0},
         CONFIG,
-        context=ClaimContext(CLAIM, None),
+        context=context(CLAIM),
     )
     assert llm.seen[0][0].text == "Instructions."
 

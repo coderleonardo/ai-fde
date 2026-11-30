@@ -29,6 +29,7 @@ claims = Table(
     Column("signed_off_by", String),
     Column("signed_off_at", String),
     Column("evaluation_id", String, index=True),
+    Column("payment_refused_by_gateway", Boolean, nullable=False, default=False),
 )
 
 payments = Table(

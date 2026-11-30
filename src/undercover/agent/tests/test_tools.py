@@ -1,5 +1,5 @@
 from agent import tools
-from agent.tests.stubs import stub
+from agent.tests.stubs import context, stub
 from langchain.agents import create_agent
 
 
@@ -32,6 +32,7 @@ def test_a_worker_reads_the_claim_in_its_context():
     )
     messages = worker.invoke(
         {"messages": [{"role": "user", "content": "Go."}]},
-        context=tools.ClaimContext("CLM-1002", None),
+        context=context("CLM-1002"),
     )["messages"]
     assert '"claim_id": "CLM-1002"' in messages[2].text
+    assert '"status"' not in messages[2].text, "only what the customer wrote"

@@ -42,10 +42,10 @@ export function DecisionPanel({ claim }: Readonly<{ claim: Claim }>) {
 }
 
 export function SignOff({
-  claimId,
+  claim,
   onSignedOff,
 }: Readonly<{
-  claimId: string;
+  claim: Claim;
   onSignedOff: (claim: Claim) => void;
 }>) {
   const handler = useSignedIn();
@@ -58,17 +58,24 @@ export function SignOff({
   }, []);
 
   const signOff = () => {
-    void api.signOff(claimId).then(onSignedOff);
+    void api.signOff(claim.claim_id).then(onSignedOff);
   };
 
   return (
     <section className="panel" aria-labelledby="sign-off">
       <h2 id="sign-off">Sign-off</h2>
-      <p>
-        This payout is over the approval limit
-        {limit === null ? "" : ` of ${money(limit)}`} and waits for a handler to
-        sign off.
-      </p>
+      {claim.payment_refused_by_gateway ? (
+        <p>
+          The Gateway refused this payment, so it waits for a handler to sign
+          off.
+        </p>
+      ) : (
+        <p>
+          This payout is over the approval limit
+          {limit === null ? "" : ` of ${money(limit)}`} and waits for a handler
+          to sign off.
+        </p>
+      )}
       {handler.can_approve_over_limit ? (
         <div className="sign-off">
           <button type="button" className="primary" onClick={signOff}>

@@ -284,6 +284,21 @@ def pay_claim(claim_id: str, payment: PaymentIn, db: Db) -> Claim:
     return load_claim(db, claim_id)
 
 
+@router.post(
+    "/api/claims/{claim_id}/hold", operation_id="hold_payment", dependencies=[AGENT]
+)
+def hold_payment(claim_id: str, db: Db) -> Claim:
+    """Hold an approved, unpaid claim for a handler's sign-off, after the Gateway
+    refused its payment."""
+    claim = load_claim(db, claim_id)
+    require_status(claim, "in_progress")
+    if claim.decision != "approve" or claim.payment is not None:
+        raise HTTPException(409, f"{claim_id} is not an approved, unpaid claim")
+    set_claim(db, claim_id, status="awaiting_signoff", payment_refused_by_gateway=True)
+    db.commit()
+    return load_claim(db, claim_id)
+
+
 @router.post("/api/claims/{claim_id}/sign-off", operation_id="sign_off_claim")
 def sign_off_claim(
     claim_id: str, handler: SignedIn, tasks: BackgroundTasks, db: Db

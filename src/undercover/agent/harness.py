@@ -1,7 +1,6 @@
 """The UnderCover Agent's harness: the model, and running the claim agent on a claim."""
 
 import contextvars
-import json
 import os
 import time
 from datetime import UTC, datetime
@@ -9,12 +8,12 @@ from threading import Lock
 from uuid import uuid4
 
 from langchain_core.exceptions import ModelRateLimitError, ModelTimeoutError
-from langchain_core.messages import AIMessage, AnyMessage, ToolMessage
+from langchain_core.messages import AIMessage, AnyMessage
 from langchain_openai import ChatOpenAI
 from langgraph.types import Command
 from pydantic import SecretStr
 
-from agent import api, checkpoints, claims, graph, tracing
+from agent import api, checkpoints, claims, graph, routes, tracing
 from agent.tools import ClaimContext
 
 GROQ_BASE_URL = "https://api.groq.com/openai/v1"
@@ -22,7 +21,6 @@ OPENROUTER_URL = "https://openrouter.ai"  # the judge's setting, OPENROUTER_URL
 CHECK_MODEL = "openai/gpt-6-luna"
 CHECK_EFFORT = "none"
 DEFAULT_EFFORT = "default"  # no reasoning effort is sent
-STEP_RESULT_LENGTH = 120
 WAITING = "Waiting for a handler's sign-off"
 # A provider's limits: the dispatcher waits these out and carries the claim on.
 PROVIDER_LIMITS = (ModelRateLimitError, ModelTimeoutError)
@@ -99,16 +97,11 @@ def configuration(run_id: str | None) -> tuple[dict, list[str]]:
     return api.get_configuration_version(run["config_version"]), tags
 
 
-def describe(message: AnyMessage) -> list[str]:
-    """Describe a message from the claim agent as steps for the dashboard."""
-    if isinstance(message, ToolMessage):
-        return [f"{message.name} returned: {message.text[:STEP_RESULT_LENGTH]}"]
-    if isinstance(message, AIMessage) and message.tool_calls:
-        return [
-            f"Calling {call['name']}({json.dumps(call['args'])})"
-            for call in message.tool_calls
-        ]
-    return [f"Finished: {message.text}"]
+def describe(message: AnyMessage) -> str | None:
+    """The model's final line as a step. The tools node records the tool calls."""
+    if isinstance(message, AIMessage) and not message.tool_calls:
+        return f"Finished: {message.text}"
+    return None
 
 
 def advance(
@@ -130,12 +123,20 @@ def advance(
     )
     config = tracing.config(claim_id, thread_id, tags)
     config["configurable"] = {"thread_id": thread_id}
+    claim = api.get_claim(claim_id)
+    context = ClaimContext(
+        claim_id,
+        run_id,
+        claim["policy_id"],
+        claim["customer_id"],
+        routes.current(),
+    )
 
     def steps() -> None:
         for update in worker.stream(
             start,
             config=config,
-            context=ClaimContext(claim_id, run_id),
+            context=context,
             stream_mode="updates",
             durability="sync",
         ):
@@ -143,7 +144,8 @@ def advance(
                 if node == "__interrupt__":
                     api.record_step(claim_id, WAITING)
                 for message in (values or {}).get("messages", []):
-                    for text in describe(message):
+                    text = describe(message)
+                    if text:
                         api.record_step(claim_id, text)
 
     contextvars.Context().run(steps)

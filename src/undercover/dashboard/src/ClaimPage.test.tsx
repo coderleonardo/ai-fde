@@ -234,3 +234,12 @@ it("shows the approval limit from the settings on a held payout", async () => {
     await screen.findByText(/over the approval limit of \$750\.00/),
   ).toBeDefined();
 });
+
+it("says when the Gateway refused the payment, not the approval limit", async () => {
+  stubFetch(routes({ ...approvedOverLimit, payment_refused_by_gateway: true }));
+  renderSignedIn(<ClaimPage claimId="CLM-1001" />);
+  expect(
+    await screen.findByText(/The Gateway refused this payment/),
+  ).toBeDefined();
+  expect(screen.queryByText(/over the approval limit/)).toBeNull();
+});

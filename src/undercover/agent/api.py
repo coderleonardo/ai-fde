@@ -5,11 +5,13 @@ from typing import Any
 
 import httpx
 
+from agent.refusals import Refusal
+
 DEFAULT_URL = "http://127.0.0.1:8000"
 CONNECT_RETRIES = 7  # about 30 seconds of backoff
 
 
-class Refused(Exception):
+class Refused(Refusal):
     """The backend refused a request, with its status and reason."""
 
     def __init__(self, status: int, reason: str) -> None:
@@ -74,8 +76,8 @@ def get_customer(customer_id: str) -> dict:
     return request("GET", f"/api/customers/{customer_id}")
 
 
-def calculate_payout(policy_id: str, body: dict) -> dict:
-    return request("POST", f"/api/policies/{policy_id}/payout", body)
+def calculate_payout(claim_id: str, body: dict) -> dict:
+    return request("POST", f"/api/claims/{claim_id}/payout", body)
 
 
 def list_sections(document: str) -> list[dict]:
@@ -102,6 +104,10 @@ def record_decision(claim_id: str, decision: dict) -> dict:
 
 def pay_claim(claim_id: str, amount: float) -> dict:
     return request("POST", f"/api/claims/{claim_id}/pay", {"amount": amount})
+
+
+def hold_payment(claim_id: str) -> dict:
+    return request("POST", f"/api/claims/{claim_id}/hold")
 
 
 def release_claim(claim_id: str, error: str) -> dict:

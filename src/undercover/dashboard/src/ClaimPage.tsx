@@ -120,7 +120,7 @@ export function ClaimPage({ claimId }: Readonly<{ claimId: string }>) {
         <div className="column">
           <DecisionPanel claim={claim} />
           {claim.status === "awaiting_signoff" && !evaluation && (
-            <SignOff claimId={claim.claim_id} onSignedOff={setClaim} />
+            <SignOff claim={claim} onSignedOff={setClaim} />
           )}
           <Reads reads={reads} />
           <Steps steps={steps} />
