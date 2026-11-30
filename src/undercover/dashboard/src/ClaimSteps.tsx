@@ -7,8 +7,10 @@ const refusedBy: Record<RefusedBy, string> = {
   memory: "Refused by the memory",
 };
 
-function files(found: LookupFile[]): string {
-  return found.map((f) => f.file).join(", ") || "nothing found";
+function where(found: LookupFile[]): string {
+  return found.length === 0
+    ? "and found nothing"
+    : `in ${found.map((f) => f.file).join(", ")}`;
 }
 
 function StepText({ step }: Readonly<{ step: Step }>) {
@@ -24,7 +26,7 @@ function StepText({ step }: Readonly<{ step: Step }>) {
       return (
         <>
           Looked up {step.text}{" "}
-          <span className="note">in {files(step.detail.files)}</span>
+          <span className="note">{where(step.detail.files)}</span>
         </>
       );
     case "memory_search":

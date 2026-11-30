@@ -6,7 +6,7 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import type { Claim } from "./api";
+import type { Claim, Step } from "./api";
 import { ClaimPage } from "./ClaimPage";
 import {
   claim,
@@ -172,6 +172,7 @@ it("shows each kind of step, with refusals labeled by whose they were", async ()
   ).toBeDefined();
   const list = within(screen.getByRole("region", { name: "Agent steps" }));
   expect(list.getAllByText(/Looked up The term Carrier/)).toHaveLength(2);
+  expect(list.getAllByText("in glossary.yaml")).toHaveLength(2);
   expect(list.getByText(/A giraffe ate his passport/)).toBeDefined();
   expect(list.getByText("Refused by the app")).toBeDefined();
   expect(list.getByText("Refused by the Gateway")).toBeDefined();
@@ -309,4 +310,17 @@ it("says when the Gateway refused the payment, not the approval limit", async ()
     await screen.findByText(/The Gateway refused this payment/),
   ).toBeDefined();
   expect(screen.queryByText(/over the approval limit/)).toBeNull();
+});
+
+it("says when a lookup found nothing", async () => {
+  const empty: Step = {
+    step_id: 1,
+    at: "2026-11-07T10:00:01+00:00",
+    kind: "lookup",
+    text: 'The documents on "giraffes"',
+    detail: { tool: "search_documents", looked_up: "giraffes", files: [] },
+  };
+  stubFetch(routes(claim, { "GET /api/claims/CLM-1001/steps": [empty] }));
+  renderSignedIn(<ClaimPage claimId="CLM-1001" />);
+  expect(await screen.findByText("and found nothing")).toBeDefined();
 });

@@ -149,7 +149,7 @@ Success criteria:
 - [x] Backend tests cover `hold_payment`: the agent's key only, an approved unpaid claim in progress only, and a 409 for anything else.
 - [x] `grep -rn "api\.\(get_policy\|get_customer\|calculate_payout\|pay_claim\)" src/undercover/agent --include=*.py | grep -v tests` finds them only in `direct.py`. The model's operations reach the app only through a route.
 - [x] `grep -rn "asyncio.run\|Runner(" src/undercover/agent` finds nothing.
-- [ ] With `npm run dev` running and no `UNDERCOVER_GATEWAY_URL`, `uv run -m agent CLM-1001` decides the claim as before. This is a live run on the model, so it waits for Phase 6's single reseed. In this phase, the same path runs end to end in the agent's tests with a stub model.
+- [x] With `npm run dev` running and no `UNDERCOVER_GATEWAY_URL`, `uv run -m agent CLM-1001` decides the claim as before. This is a live run on the model, so it waits for Phase 6's single reseed. In this phase, the same path runs end to end in the agent's tests with a stub model.
 - [x] `npm run check` is green.
 
 ### Phase 2: The context layer
@@ -390,16 +390,16 @@ Success criteria:
 
 Success criteria:
 
-- [ ] `npm run check` is green with `.env` moved out of the way.
-- [ ] CLM-1005 and CLM-1006 each record a complete decision: calculation for an approval, maker, time, the manual's version 2026.2.
-- [ ] Checked through the Playwright MCP server as Dana Whitfield, the pages of CLM-1005 and CLM-1006 show:
-  - [ ] the tool calls
-  - [ ] the lookups, with where each came from
-  - [ ] Context used
-  - [ ] the decision with its calculation
+- [x] `npm run check` is green with `.env` moved out of the way.
+- [x] CLM-1005 and CLM-1006 each record a complete decision: calculation for an approval, maker, time, the manual's version 2026.2.
+- [x] Checked through the Playwright MCP server as Dana Whitfield, the pages of CLM-1005 and CLM-1006 show:
+  - [x] the tool calls
+  - [x] the lookups, with where each came from
+  - [x] Context used
+  - [x] the decision with its calculation
 - [ ] The dispatch works the rest of the queue as before, or as far as the provider's limits allow, with that written down.
-- [ ] The evaluation of the five tiny claims finishes.
-- [ ] What the runs spent is reported from the dashboard's totals.
+- [x] The evaluation of the five tiny claims finishes.
+- [x] What the runs spent is reported from the dashboard's totals.
 
 ### Phase 7: Review before handover
 
@@ -425,4 +425,11 @@ Success criteria:
 
 ## Live checks
 
-(Filled in during Phase 6.)
+On 2026-11-30, after one `npm run seed` on Supabase, with `npm run dev` running (backend, agent's service, context layer, dashboard), on the direct route with memory off. You chose `MODEL_NAME=openai/gpt-oss-120b` on Groq for these runs only, so the check for hidden instructions ran on Groq too. It wasn't written to `.env`.
+
+- **CLM-1005** (`uv run -m agent CLM-1005`, 1 min 53 s): approve, $243.00, paid, under "6. Passport and Travel Documents". The record holds the calculation (emergency passport fee $165.00, photos $18.00, taxis $60.00), "UnderCover Agent, configuration version 1", the time and manual version 2026.2. 18 steps: 8 tool calls, 4 lookups and 6 notes. 9 model calls, 23,220 tokens in and 1,039 out.
+- **CLM-1006** (2 min 2 s): approve, $425.00, paid, under "7. Emergency Medical", with its two-line calculation, the maker and version 2026.2. 20 steps: 9 tool calls, 5 lookups and 6 notes. 10 model calls, 25,713 tokens in and 1,435 out. Oliver's second claim got no memory of the first, as memory was off.
+- **The claim pages, signed in as Dana Whitfield**, checked with a Playwright script against the running dashboard, since this session has no Playwright MCP server. No page errors on either page. Each page shows the tool calls (named directly, such as `get_claim`), the lookups with their files, Context used grouped under `policy_wording.md` and `claims_manual.md` with each file's source, and the decision with its calculation line by line and "Decided by UnderCover Agent, configuration version 1 … under claims manual version 2026.2". A search that found nothing read "in nothing found", so it now says "and found nothing".
+- **The evaluation set's tiny five** (RUN-76aa9957, N=1, started through the agent's service): finished in 11 min 16 s. CLM-1007 approve $50.00, CLM-1015 decline, CLM-1017 refer, CLM-1020 approve $240.00, CLM-1021 approve $1,053.00 (held for a sign-off, which a copy never gets). Each record is complete, and no copy has a memory step. Decision accuracy 100%, accuracy 80%, cost of mistakes $228.00, straight through 80%, 124 seconds a claim. 49 model calls, 133,324 tokens in and 7,263 out. The judge gave no grades on this run.
+- **Spend:** $0.00 recorded. The platform prices only the models in `data/models.json`, and `openai/gpt-oss-120b` isn't one, as on SECURE's free-route checks. Groq's own usage page has the true figure.
+- **Not run:** the dispatch at N=25, which needs a paid Groq tier. The runs on the Gateway and with memory need the AWS resources from `labs/week3day3.ipynb`, and the tests cover both.
