@@ -138,7 +138,10 @@ def function_url(name, auth_type):
 def deploy_app(environment):
     """Package the app with the dashboard built by npm run build, and deploy it on Lambda
     with its public Function URL and the environment given, as on Day 3."""
-    zip_path = package("lambda", "server", {"backend": "backend", "data": "data", "dashboard/dist": "dashboard/dist"})
+    # This repo keeps the product in src/undercover/; in the zip, backend/ and dashboard/dist
+    # sit at the top, beside data/, where backend/paths.py looks for them
+    folders = {"src/undercover/backend": "backend", "data": "data", "src/undercover/dashboard/dist": "dashboard/dist"}
+    zip_path = package("lambda", "server", folders)
     log_group = f"/aws/lambda/{APP_FUNCTION}"
     make_log_group(log_group)
     role = make_function_role(APP_ROLE_NAME, log_group, "The role the UnderCover app runs as on Lambda")

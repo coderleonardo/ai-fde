@@ -66,13 +66,12 @@ These are the gaps between the notebooks and this repo as it stands.
    - build them: copy `labs/week3day3_product_CONTEXT.md` and then `week3day4_product_RUNTIME.md`
      into `docs/`, and plan and implement each one
    - or commit your work and run `git checkout week3day4-end` (or `week3day5-end`), then
-     `uv sync` and `npm install`. Ed's branches use the root layout, so the gaps in point 2
-     below don't apply on them.
-2. **`labs/week3day4_aws.py` copies folders from the root layout.** In this repo,
-   `deploy_app()` has to package `src/undercover/backend`, `data` and
-   `src/undercover/dashboard/dist`, not `backend` and `dashboard/dist`. The Lambda handler stays
-   `backend.main.handler`, because the folder lands as `backend/` in the zip. The CDK stack
-   already copies `src/undercover/agent` (`3b5b166`).
+     `uv sync` and `npm install`. Ed's branches use the root layout, so on them
+     `labs/week3day4_aws.py` from `main` (point 2) would look in the wrong folders.
+2. **`labs/week3day4_aws.py` uses this repo's layout.** `deploy_app()` packages
+   `src/undercover/backend` and `src/undercover/dashboard/dist`, and puts them at the top of
+   the zip as `backend/` and `dashboard/dist`, beside `data/`. The Lambda handler stays
+   `backend.main.handler`. The CDK stack copies `src/undercover/agent` (`3b5b166`).
 3. **Model keys.** The notebooks expect `OPENROUTER_API_KEY` and write
    `AGENTCORE_CREDENTIAL_OPENROUTER_API_KEY`. If the agent runs on Groq, the credential names
    in `agentcore/agentcore.json` and the `secrets` cell have to use `GROQ_API_KEY` instead, as
