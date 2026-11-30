@@ -270,7 +270,7 @@ Success criteria:
 
 ### Phase 4: Memory of each customer
 
-**Dependencies.** Add `langgraph-checkpoint-aws>=1.2.4`.
+**Dependencies.** Add `langgraph-checkpoint-aws>=1.2.4`. Built: 1.3.0 is what resolved.
 
 **`agent/memory.py`.**
 
@@ -308,17 +308,17 @@ Success criteria:
 
 Success criteria:
 
-- [ ] Agent tests with a stand-in store (a small fake that records `put` calls and answers `search`) cover:
-  - [ ] the two events after an agent's decision, with the customer as the actor and the claim as the session, and neither the story nor the documents in them
-  - [ ] nothing saved for a claim the check referred, or for an evaluation's copy
-  - [ ] a search kept to `("customers", <this customer>)`, leaving out the summary of this claim
-  - [ ] no `search_memory` tool when memory is off or the run is an evaluation
-  - [ ] a save that fails, logging a warning while the claim keeps its decision; a search that fails reaching the model as a refusal
-  - [ ] `remember` not running again when a thread carries on after it
-- [ ] `grep -n "store=" src/undercover/agent/graph.py` shows the store passed to `compile`, and nothing outside `memory.py` imports `langgraph_checkpoint_aws`.
-- [ ] `claim.md` has no numbered procedure, and copies nothing from the documents (the review checks this).
-- [ ] With `npm run dev` running and no `UNDERCOVER_MEMORY_ID`, the agent builds its graph with no memory tool (an agent test without the setting checks this). The live run waits for Phase 6.
-- [ ] `npm run check` is green.
+- [x] Agent tests with a stand-in store (a small fake that records `put` calls and answers `search`) cover:
+  - [x] the two events after an agent's decision, with the customer as the actor and the claim as the session, and neither the story nor the documents in them
+  - [x] nothing saved for a claim the check referred, or for an evaluation's copy
+  - [x] a search kept to `("customers", <this customer>)`, leaving out the summary of this claim
+  - [x] no `search_memory` tool when memory is off or the run is an evaluation
+  - [x] a save that fails, logging a warning while the claim keeps its decision; a search that fails reaching the model as a refusal
+  - [x] `remember` not running again when a thread carries on after it
+- [x] `grep -n "store=" src/undercover/agent/graph.py` shows the store passed to `compile`, and nothing outside `memory.py` imports `langgraph_checkpoint_aws`.
+- [x] `claim.md` has no numbered procedure, and copies nothing from the documents (the review checks this).
+- [x] With `npm run dev` running and no `UNDERCOVER_MEMORY_ID`, the agent builds its graph with no memory tool (an agent test without the setting checks this). The live run waits for Phase 6.
+- [x] `npm run check` is green.
 
 ### Phase 5: Every step on the claim page
 

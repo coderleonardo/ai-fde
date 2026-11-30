@@ -6,12 +6,14 @@ its own claim and read only its own customer's data (claims manual section 11).
 """
 
 from dataclasses import dataclass
-from typing import Literal
+from typing import Literal, cast
 
 from langchain.tools import ToolRuntime, tool
+from langgraph.store.base import BaseStore
 from pydantic import BaseModel, Field
 
-from agent import claims
+from agent import claims, memory
+from agent.refusals import ToolRefused
 from agent.routes import Route
 
 Document = Literal["wording", "manual"]
@@ -193,6 +195,17 @@ def record_decision(
     return context.route.record_decision(context.claim_id, body)
 
 
+@tool
+def search_memory(query: str, runtime: ToolRuntime[ClaimContext]) -> list[str]:
+    """Search what we remember about this claim's customer from their earlier claims."""
+    context = runtime.context
+    store = cast(BaseStore, runtime.store)  # the tool is there only with a store
+    try:
+        return memory.search(store, context.customer_id, context.claim_id, query)
+    except memory.UNREACHABLE as error:
+        raise ToolRefused(f"Memory can't be reached: {error}") from error
+
+
 CLAIM_TOOLS = [
     get_claim,
     get_policy,
@@ -207,3 +220,8 @@ CLAIM_TOOLS = [
     calculate_payout,
     record_decision,
 ]
+
+
+def claim_tools(remembering: bool) -> list:
+    """The claim agent's tools, with the memory search when memory is on."""
+    return [*CLAIM_TOOLS, search_memory] if remembering else CLAIM_TOOLS

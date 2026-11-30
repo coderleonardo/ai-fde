@@ -18,9 +18,11 @@ class StubModel(GenericFakeChatModel):
 
     seen: list[list[BaseMessage]] = Field(default_factory=list)
     bound_with: dict = Field(default_factory=dict)
+    tool_names: list[str] = Field(default_factory=list)
 
     def bind_tools(self, tools, **kwargs):
         self.bound_with.update(kwargs)
+        self.tool_names = [t.name for t in tools]
         return self
 
     def _generate(self, messages, *args, **kwargs):

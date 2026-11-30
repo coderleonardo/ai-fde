@@ -23,7 +23,7 @@ def steps() -> list[str]:
 
 def saved_graph():
     """The claim graph as a fresh process would build it, on the saved threads."""
-    return graph.build(stub(), check(), "Instructions.", checkpoints.saver())
+    return graph.build(stub(), check(), "Instructions.", checkpoints.saver(), None)
 
 
 def sign_off() -> None:
@@ -123,13 +123,13 @@ def test_a_refusal_reaches_the_model_and_the_run_goes_on(models):
 
 
 def test_the_agent_node_retries_the_model():
-    worker = graph.build(stub(), check(), "Instructions.", checkpoints.saver())
+    worker = graph.build(stub(), check(), "Instructions.", checkpoints.saver(), None)
     assert worker.builder.nodes["agent"].retry_policy
 
 
 def test_the_model_sees_its_instructions_first():
     llm = stub()
-    worker = graph.build(llm, check(), "Instructions.", checkpoints.saver())
+    worker = graph.build(llm, check(), "Instructions.", checkpoints.saver(), None)
     worker.invoke(
         {"messages": [AIMessage("Hi")], "claim_id": CLAIM, "model_calls": 0},
         CONFIG,

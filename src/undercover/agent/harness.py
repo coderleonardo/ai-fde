@@ -13,7 +13,7 @@ from langchain_openai import ChatOpenAI
 from langgraph.types import Command
 from pydantic import SecretStr
 
-from agent import api, checkpoints, claims, graph, routes, tracing
+from agent import api, checkpoints, claims, graph, memory, routes, tracing
 from agent.tools import ClaimContext
 
 GROQ_BASE_URL = "https://api.groq.com/openai/v1"
@@ -87,14 +87,16 @@ def check_model() -> ChatOpenAI:
     )
 
 
-def configuration(run_id: str | None) -> tuple[dict, list[str]]:
-    """The version a claim is worked with, its run's or the current one, and the
-    tags that find its run and its round in Langfuse."""
+def configuration(run_id: str | None) -> tuple[dict, list[str], bool]:
+    """The version a claim is worked with, its run's or the current one, the tags
+    that find its run and its round in Langfuse, and whether the run is an
+    evaluation, which works without memory so its scores never depend on it."""
     if run_id is None:
-        return api.get_current_configuration(), []
+        return api.get_current_configuration(), [], False
     run = api.get_run(run_id)
     tags = [run_id] + ([run["round_id"]] if run["round_id"] else [])
-    return api.get_configuration_version(run["config_version"]), tags
+    version = api.get_configuration_version(run["config_version"])
+    return version, tags, run["kind"] == "evaluation"
 
 
 def describe(message: AnyMessage) -> str | None:
@@ -117,9 +119,13 @@ def advance(
     by the dispatcher is its own trace, in its own session, and not a child of the
     dispatch.
     """
-    version, tags = configuration(run_id)
+    version, tags, evaluation = configuration(run_id)
     worker = graph.build(
-        model(version), check_model(), version["instructions"], checkpoints.saver()
+        model(version),
+        check_model(),
+        version["instructions"],
+        checkpoints.saver(),
+        None if evaluation else memory.store(),
     )
     config = tracing.config(claim_id, thread_id, tags)
     config["configurable"] = {"thread_id": thread_id}

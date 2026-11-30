@@ -7,6 +7,7 @@ refusal to the model, and the graph pays an approval within the limit, or waits 
 sign-off, which pays one over it.
 """
 
+import logging
 from typing import Annotated, TypedDict
 
 from langchain_core.language_models import BaseChatModel
@@ -23,15 +24,17 @@ from langgraph.graph.message import add_messages
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.prebuilt import ToolNode
 from langgraph.runtime import Runtime
+from langgraph.store.base import BaseStore
 from langgraph.types import Command, RetryPolicy, interrupt
 
-from agent import api, screening, steps
+from agent import api, memory, screening, steps
 from agent.refusals import GatewayRefused
-from agent.tools import CLAIM_TOOLS, ClaimContext
+from agent.tools import ClaimContext, claim_tools
 
 CALL_LIMIT = 30
 RETRY_DELAY = 5.0
 CHECK_ATTEMPTS = 3
+log = logging.getLogger(__name__)
 
 
 class ClaimState(TypedDict):
@@ -76,16 +79,42 @@ def after_screen(state: ClaimState) -> str:
 
 
 def after_agent(state: ClaimState) -> str:
-    """Run the tools the model asked for, or follow the claim as the backend has it."""
+    """Run the tools the model asked for, remember a decision the agent recorded, or
+    follow the claim as the backend has it."""
     last = state["messages"][-1]
     if isinstance(last, AIMessage) and last.tool_calls:
         return "tools"
+    if decided(state["messages"]):
+        return "remember"
+    return after_decision(state)
+
+
+def after_decision(state: ClaimState) -> str:
+    """Follow the claim as the backend has it: wait for a sign-off, pay or end."""
     claim = api.get_claim(state["claim_id"])
     if claim["status"] == "awaiting_signoff":
         return "sign_off"
     if claim["decision"] == "approve" and claim["payment"] is None:
         return "pay"
     return END
+
+
+def remember(state: ClaimState, runtime: Runtime[ClaimContext]) -> dict:
+    """Save the claim and the agent's decision to memory, in code, once.
+
+    Without a store, as in an evaluation or with memory off, nothing is saved. When
+    AgentCore can't be reached, the claim keeps its decision.
+    """
+    if runtime.store is None:
+        return {}
+    claim_id = state["claim_id"]
+    try:
+        saved = memory.save(runtime.store, api.get_claim(claim_id))
+    except memory.UNREACHABLE as error:
+        log.warning("Couldn't save %s to memory: %s", claim_id, error)
+        return {}
+    api.record_step(claim_id, f"Saved to memory: {' '.join(saved)}")
+    return {}
 
 
 def sign_off(state: ClaimState) -> dict:
@@ -129,10 +158,12 @@ def build(
     check: BaseChatModel,
     instructions: str,
     saver: BaseCheckpointSaver,
+    store: BaseStore | None,
 ) -> ClaimGraph:
     """Build the claim worker around a model, the check's model and the instructions,
-    saving every step."""
-    bound = model.bind_tools(CLAIM_TOOLS)
+    saving every step, with the memory of each customer when there's a store."""
+    tools = claim_tools(store is not None)
+    bound = model.bind_tools(tools)
     system = SystemMessage(instructions)
     screener = screening.screener(check)
 
@@ -182,13 +213,15 @@ def build(
     )
     builder.add_node(
         "tools",
-        ToolNode(CLAIM_TOOLS, handle_tool_errors=False, wrap_tool_call=steps.record),
+        ToolNode(tools, handle_tool_errors=False, wrap_tool_call=steps.record),
     )
+    builder.add_node("remember", remember)
     builder.add_node("sign_off", sign_off)
     builder.add_node("pay", pay, destinations=("sign_off", END))
     builder.add_edge(START, "screen")
     builder.add_conditional_edges("screen", after_screen)
     builder.add_conditional_edges("agent", after_agent)
+    builder.add_conditional_edges("remember", after_decision)
     builder.add_edge("tools", "agent")
     builder.add_edge("sign_off", END)
-    return builder.compile(checkpointer=saver)
+    return builder.compile(checkpointer=saver, store=store)
