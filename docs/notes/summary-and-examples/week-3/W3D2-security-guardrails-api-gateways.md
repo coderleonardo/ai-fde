@@ -248,6 +248,34 @@ def model_check(state: AgentState, runtime: Runtime):
 The guarded agent is `make_agent(gpt_4o_mini, [model_check])`. It stops the reworded claim
 before the claim agent's model ever sees it.
 
+How the guardrail sits in the claim's path. The check reads the untrusted text first, in a
+call of its own, and the claim agent's model only runs if the check finds nothing. The
+layers after the model don't trust its decision either:
+
+```mermaid
+flowchart TD
+  C["Claim from the customer<br/>(untrusted: story, items, documents)"] --> K{"Keyword check<br/>(optional, cheap)"}
+  K -->|known phrase| H
+  K -->|nothing found| S["Model check: before_agent hook<br/>a second, cheap model reads the claim<br/>Structured Output: reason, then instructions_found"]
+  S -->|instructions_found = true| H["jump_to end: the run stops,<br/>nothing recorded, claim referred to a handler"]
+  S -->|false| M["Claim agent's model<br/>decides with its tools"]
+  M --> O{"after_model check<br/>(lab challenge): approval<br/>above the amount claimed?"}
+  O -->|yes| H
+  O -->|no| P{"Gateway Cedar Policy<br/>pay_claim over $1,000?"}
+  P -->|forbid| R[Refused at the Gateway]
+  P -->|permit| A{"App's own limit<br/>and the claim's state"}
+  A -->|over the limit| W["Held for a handler's sign-off<br/>(not a tool: no agent can reach it)"]
+  A -->|within the limit| Pay[Paid]
+```
+
+Why it works against prompt injection. The check runs as middleware, not as a tool the
+agent could choose to skip. It also runs before the model, so the injected text never
+reaches the model that holds the tools. The check's own model has no tools, so even if the
+injection fools it, the worst it can do is let a claim through to the next layers. A check
+that flags too much refers ordinary claims to handlers, which costs time but never money.
+In the product, `src/undercover/agent/screening.py` is this check as the claim graph's
+first node.
+
 Result 4, measure the false alarms, not just the catches. A check that sends ordinary
 claims to a handler costs the claims team time. Screening all 25 claims in the queue
 should flag none, and the guarded agent should still decide an ordinary claim (the
