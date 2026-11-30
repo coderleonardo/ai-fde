@@ -153,7 +153,7 @@ claims cost ~3 cents; the free twin runs on a free model.
 ### Example 3 — The same harness, hand-built on `create_agent` for the product
 
 Day 5 upgrades the product by building the harness pieces by hand on top of
-`create_agent` (the pattern in [`agent/main.py`](../../../../agent/main.py)):
+`create_agent` (the pattern in [`src/undercover/agent/harness.py`](../../../../src/undercover/agent/harness.py)):
 
 ```python
 @tool
@@ -197,7 +197,7 @@ DeepSeek V4.1 Flash.
 ## References
 
 - Deck: `FDE W1D5.pptx` (extract: [`../_extracted/FDE_W1D5.txt`](../../_extracted/FDE_W1D5.txt)).
-- Repo: [`agent/main.py`](../../../../agent/main.py),
+- Repo: [`src/undercover/agent/harness.py`](../../../../src/undercover/agent/harness.py),
   [`labs/week1day5_lab1.ipynb`](../../../../labs/week1day5_lab1.ipynb),
   [`labs/week1day5_lab2.ipynb`](../../../../labs/week1day5_lab2.ipynb),
   [`labs/week1day5_product_HARNESS.md`](../../../../labs/week1day5_product_HARNESS.md).

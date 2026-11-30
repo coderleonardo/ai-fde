@@ -181,7 +181,7 @@ is covered in [W3D2](../week-3/W3D2-security-guardrails-api-gateways.md)).
 
 Rather than retrieving once up front, expose search/save as tools and let the agent
 decide. This is the day's pattern, in the repo's `@tool` + `create_agent` style
-([`agent/main.py`](../../../../agent/main.py)):
+([`src/undercover/agent/harness.py`](../../../../src/undercover/agent/harness.py)):
 
 ```python
 @tool
@@ -228,4 +228,4 @@ context. Evaluate it with a `found_fact` metric on the claims that need a stored
 
 - Deck: `FDE W2D2.pptx` (extract: [`../_extracted/FDE_W2D2.txt`](../../_extracted/FDE_W2D2.txt)).
 - Repo: [`labs/week2day2.ipynb`](../../../../labs/week2day2.ipynb),
-  [`agent/main.py`](../../../../agent/main.py), [`pyproject.toml`](../../../../pyproject.toml).
+  [`src/undercover/agent/harness.py`](../../../../src/undercover/agent/harness.py), [`pyproject.toml`](../../../../pyproject.toml).

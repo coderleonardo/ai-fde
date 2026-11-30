@@ -85,7 +85,7 @@ AWS Resource Explorer, and the cost (today and last 30 days).
 The Copilot reuses the claim agent's tools but runs **as the signed-in handler**, so its
 authority never exceeds theirs — the "what the agent may see and do" principle from
 [W3D3](W3D3-context-layer-and-integrations.md), applied to a chat agent. It builds on the
-`create_agent`/LangGraph pattern from [`agent/main.py`](../../../../agent/main.py):
+`create_agent`/LangGraph pattern from [`src/undercover/agent/harness.py`](../../../../src/undercover/agent/harness.py):
 
 ```python
 def build_copilot(handler_id: str):
@@ -137,4 +137,4 @@ runtime.
 - Repo: [`labs/week3day5_product_COPILOT.md`](../../../../labs/week3day5_product_COPILOT.md),
   [`labs/week3day5_lab1.ipynb`](../../../../labs/week3day5_lab1.ipynb),
   [`labs/week3day5_lab2.ipynb`](../../../../labs/week3day5_lab2.ipynb),
-  [`agent/main.py`](../../../../agent/main.py).
+  [`src/undercover/agent/harness.py`](../../../../src/undercover/agent/harness.py).

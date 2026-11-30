@@ -215,7 +215,7 @@ only the ones that pass.
 
 ### Example 2 — Run UnderCover's model locally via Ollama (the free route)
 
-The repo's `agent/main.py` already reads `MODEL_NAME`. Point it at a local Ollama model —
+The repo's `src/undercover/agent/harness.py` already reads `MODEL_NAME`. Point it at a local Ollama model —
 Ollama exposes an OpenAI-compatible endpoint, so only the base URL and model change:
 
 ```bash
@@ -227,7 +227,7 @@ ollama list
 ```python
 from langchain_openai import ChatOpenAI
 
-# Same create_agent code as agent/main.py — only the endpoint and model differ.
+# Same create_agent code as src/undercover/agent/harness.py — only the endpoint and model differ.
 local = ChatOpenAI(
     model="qwen3.5:4b",                 # 3.4 GB at q4_K_M — fits an 8 GB laptop
     base_url="http://localhost:11434/v1",
@@ -259,7 +259,7 @@ call in the abstract.
   nine models — six on OpenRouter, three locally via Ollama — on the 20 claims that need
   no claims manual, with a prompt half the size of Day 2's, then charts accuracy, cost
   and speed.
-- The `MODEL_NAME` switch in [`agent/main.py`](../../../../agent/main.py) is what lets the
+- The `MODEL_NAME` switch in [`src/undercover/agent/harness.py`](../../../../src/undercover/agent/harness.py) is what lets the
   product run on a free or local model later.
 
 ## Pitfalls & best practices
@@ -273,6 +273,6 @@ call in the abstract.
 ## References
 
 - Deck: `FDE W1D4.pptx` (extract: [`../_extracted/FDE_W1D4.txt`](../../_extracted/FDE_W1D4.txt)).
-- Repo: [`agent/main.py`](../../../../agent/main.py),
+- Repo: [`src/undercover/agent/harness.py`](../../../../src/undercover/agent/harness.py),
   [`labs/week1day4.ipynb`](../../../../labs/week1day4.ipynb),
   [`data/policy_wording_short.md`](../../../../data/policy_wording_short.md).

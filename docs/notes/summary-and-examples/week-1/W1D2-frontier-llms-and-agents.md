@@ -111,7 +111,7 @@ measurably improves decision quality versus asking for the verdict first.
 
 ### Example 2 — An agent that looks things up and records its decision
 
-This is the day's LangChain agent, written in the repo's `agent/main.py` style:
+This is the day's LangChain agent, written in the repo's `src/undercover/agent/harness.py` style:
 `ChatOpenAI` on OpenRouter, two `@tool`s (one to read the policy wording, one to record
 the decision), and `create_agent` running the loop.
 
@@ -134,7 +134,7 @@ def record_decision(claim_id: str, decision: str, payout: float, rationale: str)
 
 
 agent = create_agent(
-    model=model(),  # ChatOpenAI(base_url=OPENROUTER_BASE_URL), as in agent/main.py
+    model=model(),  # ChatOpenAI(base_url=OPENROUTER_BASE_URL), as in src/undercover/agent/harness.py
     tools=[get_policy_wording, record_decision],
     system_prompt="Decide the claim against the policy wording, then record it.",
 )
@@ -151,7 +151,7 @@ Day 4 builds on.
   claims from [`data/claims.json`](../../../../data/claims.json) and scores them against the
   handlers' answers in `data/evals/` (which the agent never sees).
 - The `create_agent` + OpenRouter pattern here is the same one in
-  [`agent/main.py`](../../../../agent/main.py), which Day 3 onwards builds into the product.
+  [`src/undercover/agent/harness.py`](../../../../src/undercover/agent/harness.py), which Day 3 onwards builds into the product.
 
 ## Pitfalls & best practices
 
@@ -163,6 +163,6 @@ Day 4 builds on.
 ## References
 
 - Deck: `FDE W1D2.pptx` (extract: [`../_extracted/FDE_W1D2.txt`](../../_extracted/FDE_W1D2.txt)).
-- Repo: [`agent/main.py`](../../../../agent/main.py),
+- Repo: [`src/undercover/agent/harness.py`](../../../../src/undercover/agent/harness.py),
   [`labs/week1day2.ipynb`](../../../../labs/week1day2.ipynb),
   [`data/claims.json`](../../../../data/claims.json), [`docs/SPEC.md`](../../../../docs/SPEC.md).

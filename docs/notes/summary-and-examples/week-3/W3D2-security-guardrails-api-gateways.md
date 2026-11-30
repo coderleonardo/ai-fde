@@ -139,7 +139,7 @@ forbid(
 ```
 
 ```python
-# Layer 3 — the app's own limit (defence in depth), checked again in backend/main.py
+# Layer 3 — the app's own limit (defence in depth), checked again in src/undercover/backend/main.py
 if amount > company["payout_approval_limit"]:   # 1000.00
     raise HTTPException(403, "needs a handler's sign-off")
 ```
@@ -152,7 +152,7 @@ Gateway refuses it and it never reaches the app).
 ### Example 2 — Expose an API endpoint as an MCP tool through the Gateway
 
 The Gateway turns an OpenAPI-described endpoint into a tool the agent sees. The endpoint
-style matches the repo's [`backend/main.py`](../../../../backend/main.py) convention
+style matches the repo's [`src/undercover/backend/main.py`](../../../../src/undercover/backend/main.py) convention
 (`operation_id`, a one-line docstring, no optional inputs):
 
 ```python
@@ -266,8 +266,9 @@ behind a public **Function URL**.
 
 - **Package:** `npm run build` builds the dashboard; `uv export` writes the `server`
   dependency group at the exact versions in `uv.lock`, and `uv pip install` fetches the
-  Linux wheels, since Lambda runs on Linux. The zip holds `backend/`, `data/` and the
-  dashboard's `dist/`.
+  Linux wheels, since Lambda runs on Linux. The zip holds `backend/` and the dashboard's
+  `dist/` (copied from `src/undercover/`), and `data/`. Lambda's handler is
+  `backend.main.handler`.
 - **Least privilege from the start:** create the log group yourself with a retention
   period (otherwise Lambda keeps logs forever), and give the function's role permission to
   run and write to that log group, nothing else.
@@ -444,5 +445,5 @@ The brief, from information security, turns the labs into product requirements:
 - Deck: `FDE W3D2.pptx` (extract: [`../_extracted/FDE_W3D2.txt`](../../_extracted/FDE_W3D2.txt)).
 - Repo: [`labs/week3day2_lab1.ipynb`](../../../../labs/week3day2_lab1.ipynb),
   [`labs/week3day2_lab2.ipynb`](../../../../labs/week3day2_lab2.ipynb),
-  [`backend/main.py`](../../../../backend/main.py),
+  [`src/undercover/backend/main.py`](../../../../src/undercover/backend/main.py),
   [`data/company.json`](../../../../data/company.json), [`data/security/`](../../../../data/security).

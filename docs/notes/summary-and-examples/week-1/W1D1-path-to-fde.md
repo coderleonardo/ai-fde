@@ -79,7 +79,7 @@ The project uses **OpenRouter** as the model platform, with your key in `.env`.
 ### Example 1 — The minimal "model + tool + loop" agent, in the repo's own style
 
 This is the first-principles idea from the opener, written the way the UnderCover agent
-is actually wired in [`agent/main.py`](../../../../agent/main.py): `create_agent` over
+is actually wired in [`src/undercover/agent/harness.py`](../../../../src/undercover/agent/harness.py): `create_agent` over
 OpenRouter, a `@tool`, and `.invoke()` running the loop. It's the smallest thing that is
 still idiomatic for this repo.
 
@@ -118,13 +118,14 @@ print(result["messages"][-1].text)
 Why this is the recommended shape: the **model**, the **tool** and the **loop**
 (`create_agent` + `invoke`) are separated, the key is read from the environment (never
 hard-coded), and `MODEL_NAME` lets you swap to `openrouter/free` for the free route —
-exactly the switch the real `agent/main.py` supports.
+exactly the switch the real `src/undercover/agent/harness.py` supports.
 
 ## UnderCover connection
 
 - This is the `main` branch starting point: setup plus the product skeleton.
-- The real entry point you'll grow is [`agent/main.py`](../../../../agent/main.py) — today
-  it just greets you; by Week 1 Day 5 it works the whole claims queue.
+- The product lives in `src/undercover/`. The agent's model setup is in
+  [`src/undercover/agent/harness.py`](../../../../src/undercover/agent/harness.py), which
+  grows from a first agent in Week 1 into the claim graph the rest of the course builds on.
 - The business framing (handlers, a queue, approve/decline/refer, the $1,000 sign-off)
   comes from [`docs/SPEC.md`](../../../../docs/SPEC.md).
 
@@ -140,5 +141,5 @@ exactly the switch the real `agent/main.py` supports.
 ## References
 
 - Deck: `FDE W1D1.pptx` (extract: [`../_extracted/FDE_W1D1.txt`](../../_extracted/FDE_W1D1.txt)).
-- Repo: [`agent/main.py`](../../../../agent/main.py), [`docs/SPEC.md`](../../../../docs/SPEC.md),
+- Repo: [`src/undercover/agent/harness.py`](../../../../src/undercover/agent/harness.py), [`docs/SPEC.md`](../../../../docs/SPEC.md),
   [`setup/INSTRUCTIONS.md`](../../../../setup/INSTRUCTIONS.md).

@@ -143,8 +143,9 @@ Why: verifiable phases keep the agent honest and make review fast.
 
 - Today Claude Code builds the pilot from [`docs/SPEC.md`](../../../../docs/SPEC.md):
   "Please plan the pilot" → `docs/PLAN.md` → "Please implement the plan for the pilot".
-- The three pieces: `backend/` (FastAPI + SQLite), `agent/` (LangChain), `dashboard/`
-  (React/Vite/TS); the dashboard and agent talk only to the backend's API.
+- The three pieces, in `src/undercover/`: `backend/` (FastAPI + SQLite), `agent/`
+  (LangChain), `dashboard/` (React/Vite/TS); the dashboard and agent talk only to the
+  backend's API.
 - **On the free route:** free models need more guidance than Claude Code — take very
   small incremental steps, run `npm run check` after each, commit at every point, and
   expect a second or third try. (Or just `git checkout week1day3-end` for the reference

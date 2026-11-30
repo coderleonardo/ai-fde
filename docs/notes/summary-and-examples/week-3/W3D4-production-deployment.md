@@ -60,7 +60,7 @@ Hours later the handler can **sign off** (the app pays) or **send it back** with
 
 The agent is the same on a laptop and on Runtime; production concerns come from the
 environment and a secrets vault, not hard-coding. This keeps the
-[`agent/main.py`](../../../../agent/main.py) `MODEL_NAME`/env pattern and adds runtime
+[`src/undercover/agent/harness.py`](../../../../src/undercover/agent/harness.py) `MODEL_NAME`/env pattern and adds runtime
 settings:
 
 ```python
@@ -123,7 +123,7 @@ decision.
 ## References
 
 - Deck: `FDE W3D4.pptx` (extract: [`../_extracted/FDE_W3D4.txt`](../../_extracted/FDE_W3D4.txt)).
-- Repo: [`agent/main.py`](../../../../agent/main.py),
+- Repo: [`src/undercover/agent/harness.py`](../../../../src/undercover/agent/harness.py),
   [`labs/week3day4_lab1.ipynb`](../../../../labs/week3day4_lab1.ipynb),
   [`labs/week3day4_product_RUNTIME.md`](../../../../labs/week3day4_product_RUNTIME.md),
   [`setup/setup_week3day4/`](../../../../setup/setup_week3day4), [`monitor.py`](../../../../monitor.py).

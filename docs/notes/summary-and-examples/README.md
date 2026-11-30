@@ -64,7 +64,7 @@ also have a section on what that day's labs showed.
 
 - Extracted plain text of the decks and handouts: [`../_extracted`](../_extracted). The
   original slide files aren't in the repo; they come with the course.
-- The examples adapt real repo files such as [`agent/`](../../../agent),
+- The examples adapt real repo files such as [`src/undercover/agent/`](../../../src/undercover/agent),
   [`data/`](../../../data), [`context/`](../../../context) and the labs in
   [`labs/`](../../../labs). They are illustrative snippets and don't change product code.
 - The plan that produced these notes: [`PLAN.md`](PLAN.md).
