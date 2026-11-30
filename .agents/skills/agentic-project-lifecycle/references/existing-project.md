@@ -20,6 +20,11 @@ Read the code and write down what's there. Don't fix anything yet.
 - Evals and tracing: is there a dataset with ground truth, a held-out set, traces?
 - Docs: which of the project documents exist (see `project-docs.md`).
 
+If the system has more than two or three components, draw a Mermaid diagram of it as it
+is today, with the data flows and trust boundaries (see the diagram section of
+`code-patterns.md`). It's the map the findings point at, and the plan's design diagram
+later shows what changes.
+
 Then go through `checklists.md` phase by phase and record each unchecked box as a
 finding: what's wrong, where (file and line), the risk, and the phase it belongs to.
 

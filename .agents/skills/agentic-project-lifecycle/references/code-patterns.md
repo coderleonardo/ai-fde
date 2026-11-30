@@ -216,3 +216,59 @@ AUTONOMY = {
 
 This map is what the gateway policy and the app limit enforce: the same decision,
 everywhere, auditable at a governance review.
+
+## Phase 2–6: The architecture diagram
+
+When the design has more than two or three components or crosses a trust boundary, draw it
+in the plan as a Mermaid flowchart. One subgraph per layer, solid arrows for requests,
+dashed arrows for reads and writes to state, and labels that say where each leg of the
+lethal trifecta sits. Rename and remove boxes to fit the project; the layers are the
+reusable part.
+
+```mermaid
+flowchart LR
+  user(["User"])
+
+  subgraph app["Application"]
+    ui["Interface"]
+    api["Backend API<br/>business rules and limits"]
+  end
+
+  subgraph agents["Agents"]
+    check["Input check<br/>untrusted content enters here"]
+    agent["Agent loop"]
+  end
+
+  subgraph gateway["Gateway"]
+    policy{"Policy<br/>rule check on every call"}
+  end
+
+  subgraph knowledge["Context and memory"]
+    ctx["Context layer<br/>read-only"]
+    mem[("Memory<br/>per user")]
+  end
+
+  db[("System of record<br/>private data")]
+  llm["Model provider<br/>data leaves here"]
+
+  user --> ui
+  ui --> api
+  api --> db
+  api --> check
+  check --> agent
+  agent -->|tool calls| policy
+  policy -->|allowed calls| api
+  policy --> ctx
+  agent -.-> mem
+  agent --> llm
+```
+
+Rules that keep it rendering in every viewer (GitHub, VS Code, mermaid-cli):
+
+- Put each label in double quotes and keep quotes, semicolons and colons out of the label
+  text itself; use `<br/>` for a line break.
+- Keep node ids short and plain (`api`, `mem_c`), with no spaces or hyphens.
+- Use `flowchart LR` for a layered system and `sequenceDiagram` for a step that spans
+  time, such as a human approval that resumes later.
+- Render it before committing (`npx @mermaid-js/mermaid-cli -i diagram.mmd -o diagram.svg`)
+  and look at the result: a diagram that parses can still be unreadable.

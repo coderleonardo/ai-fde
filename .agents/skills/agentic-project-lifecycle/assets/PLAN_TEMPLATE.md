@@ -27,6 +27,9 @@
 - Agents/workflow: <one agent + workflow; justify any extra agent with a number>
 - Harness: <tools (+ scope), retrieval, MCP vs. tool call, memory if justified, observability>
 - Data/systems/integrations: <what it reaches>
+- Architecture diagram: <a Mermaid diagram of the components, data flows and trust
+  boundaries, with the lethal trifecta's legs labelled; omit for a single LLM call or a
+  short script>
 
 ## 4. Durability & human-in-the-loop (Phase 5)
 

@@ -25,9 +25,12 @@ When you start (or review) an AI-agent / LLM / RAG project, the skill has the ag
   (spec, brand, briefs) vs. which the agent drafts, and the approval gates between them.
 - Write a reviewable plan from a template, and stop for your approval before
   building.
+- Draw an architecture diagram in the plan when the design has several components or
+  crosses a trust boundary, marking where private data is read, where untrusted content
+  enters and where data leaves. On an existing project it also draws the current system.
 - Use idiomatic code patterns per phase (the agent loop, tools, structured output,
   agentic RAG, the eval harness with a cost matrix and Cohen's kappa, a durable LangGraph
-  graph with human-in-the-loop, guardrails, the autonomy map).
+  graph with human-in-the-loop, guardrails, the autonomy map, a Mermaid diagram template).
 
 ## Install
 

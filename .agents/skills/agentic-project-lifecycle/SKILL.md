@@ -164,6 +164,19 @@ Discovery ends with a written plan from `assets/PLAN_TEMPLATE.md`, saved to the 
 evals, the design, the autonomy map, the security review (three questions), and the phased
 build with per-phase success criteria.
 
+### Architecture diagram
+
+Draw a Mermaid diagram of the design in the plan when it has more than two or three
+components, or when data crosses a trust boundary (a gateway, an external API, the model
+provider, a public address). Show the components, the data flows between them and the trust
+boundaries, and label where each leg of the lethal trifecta sits: where private data is
+read, where untrusted content enters, and where anything leaves. Skip it for a single LLM
+call or a short script, where a sentence says the same.
+
+Draw it after discovery, to document the design you've chosen. Don't start from a big
+architecture diagram: experiment first, then draw what the evals justified. For the pattern
+and the rendering rules, read the diagram section of `references/code-patterns.md`.
+
 ## When to read the reference files
 
 - `references/phases.md`, the depth of any phase (what to decide, how, with worked
@@ -180,8 +193,8 @@ build with per-phase success criteria.
   refactor. Read before changing an existing project.
 - `references/code-patterns.md`, idiomatic code examples per phase (the agent, tools,
   structured output, agentic RAG, the eval harness with a cost matrix and kappa, a durable
-  LangGraph graph with HITL, guardrails, the autonomy map). Read when writing code for a
-  phase.
+  LangGraph graph with HITL, guardrails, the autonomy map, and an architecture diagram).
+  Read when writing code for a phase or drawing the design.
 
 ## Gotchas
 
