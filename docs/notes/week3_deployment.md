@@ -5,6 +5,8 @@ deployed. Day 2 Lab 2 puts the app on Lambda behind a Gateway and its Policy. Da
 again and adds the context layer and the Memory. Day 4 Lab 2 and Day 5 Lab 1 bring back all of
 Day 3's pieces with one call each, from `labs/week3day4_aws.py`, and then deploy the agent.
 
+![UnderCover on AWS: the app and the context layer on Lambda, the AgentCore Gateway with its Policy and Identity, the claim agents on AgentCore Runtime with their Memory, and Supabase](undercover-architecture-aws.png)
+
 So to get the app, the Gateway, the context layer and the agent running on AWS, you only need
 **one deploy notebook**. The other notebooks teach you how each piece works. They don't set up
 anything the final notebook needs.
