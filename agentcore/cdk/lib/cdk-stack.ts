@@ -73,7 +73,7 @@ function stageCode(root: string): string {
   const staged = join(root, 'agentcore', '.cache', 'source');
   rmSync(staged, { recursive: true, force: true });
   copyCode(join(root, 'runtime'), staged);
-  copyCode(join(root, 'agent'), join(staged, 'agent'));
+  copyCode(join(root, 'src', 'undercover', 'agent'), join(staged, 'agent'));
   const exported = execFileSync(
     'uv',
     ['export', '--only-group', 'runtime', '--no-hashes', '--no-emit-project', '--no-header', '--no-annotate'],
