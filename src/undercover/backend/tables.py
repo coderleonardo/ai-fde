@@ -30,6 +30,11 @@ claims = Table(
     Column("signed_off_at", String),
     Column("evaluation_id", String, index=True),
     Column("payment_refused_by_gateway", Boolean, nullable=False, default=False),
+    Column("latest_calculation", Text),  # calculate_payout's last, this attempt
+    Column("calculation", Text),
+    Column("decided_by", String),
+    Column("decided_at", String),
+    Column("manual_version", String),
 )
 
 payments = Table(

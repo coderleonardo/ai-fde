@@ -26,7 +26,8 @@ def test_the_worker_tools():
 
 def test_the_model_never_sets_the_claim_or_the_run():
     for tool in tools.CLAIM_TOOLS:
-        assert not schema(tool) & {"claim_id", "run_id", "runtime"}, tool.name
+        hidden = {"claim_id", "policy_id", "customer_id", "run_id", "decided_by"}
+        assert not schema(tool) & (hidden | {"runtime"}), tool.name
 
 
 def test_a_worker_reads_the_claim_in_its_context():

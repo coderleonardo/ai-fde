@@ -31,12 +31,14 @@ Benefit = Literal[
 @dataclass(frozen=True)
 class ClaimContext:
     """A claim worker's context: the one claim it works, its policy and customer, the
-    run it's in, if any, and the route its tools take."""
+    run it's in, if any, who its decisions are recorded as, and the route its tools
+    take."""
 
     claim_id: str
     run_id: str | None
     policy_id: str
     customer_id: str
+    decided_by: str
     route: Route
 
 
@@ -185,6 +187,7 @@ def record_decision(
         "payout": payout,
         "reasons": reasons,
         "policy_section": policy_section,
+        "decided_by": runtime.context.decided_by,
     }
     context = runtime.context
     return context.route.record_decision(context.claim_id, body)

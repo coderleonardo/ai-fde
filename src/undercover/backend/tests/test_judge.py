@@ -4,6 +4,7 @@ import pytest
 from backend import judge
 from backend.judge import decide as real_decide
 from backend.main import app
+from backend.tests import decisions
 from backend.tests.judge_stub import response
 from backend.tests.signin import as_both
 from fastapi.testclient import TestClient
@@ -28,14 +29,13 @@ def evaluation(tiny: bool = True) -> dict:
 
 def decide(copy_id: str, decision: str = "decline") -> None:
     client.post(f"/api/claims/{copy_id}/start", json={"thread_id": "t1"})
-    client.post(
-        f"/api/claims/{copy_id}/decision",
-        json={
-            "decision": decision,
-            "payout": 0,
-            "reasons": "Declined under section 9.",
-            "policy_section": "9. General exclusions",
-        },
+    decisions.decide(
+        client,
+        copy_id,
+        decision,
+        0,
+        "Declined under section 9.",
+        "9. General exclusions",
     )
 
 

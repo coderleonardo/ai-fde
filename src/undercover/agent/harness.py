@@ -129,6 +129,7 @@ def advance(
         run_id,
         claim["policy_id"],
         claim["customer_id"],
+        claims.maker(version["version"]),
         routes.current(),
     )
 

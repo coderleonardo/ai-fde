@@ -2,7 +2,7 @@ import time
 
 import pytest
 from agent import api, harness
-from agent.tests.stubs import CHECK_MODEL, MODEL, decision, stub
+from agent.tests.stubs import CHECK_MODEL, MODEL, approval, decision, stub
 from backend.db import engine
 from backend.main import app
 from backend.settings import price
@@ -60,7 +60,7 @@ def test_each_model_call_is_recorded_with_its_claim_and_run(models):
 
 
 def test_work_time_leaves_out_the_wait_for_a_sign_off(models):
-    models(stub(decision("approve", 1250)))
+    models(stub(*approval(CLAIM, 1250)))
     harness.run_claim(CLAIM, "t1")
     time.sleep(1.5)
     client.post(f"/api/claims/{CLAIM}/sign-off", headers=as_handler())

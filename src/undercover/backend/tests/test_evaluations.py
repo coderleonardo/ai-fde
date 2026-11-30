@@ -5,6 +5,7 @@ from backend import main
 from backend.db import engine
 from backend.paths import DATA
 from backend.tables import handler_decisions, held_out_claims
+from backend.tests.decisions import decide
 from backend.tests.signin import as_both, as_handler
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
@@ -101,21 +102,14 @@ def test_a_copy_has_its_new_id_and_nothing_from_the_handlers():
     assert copy["decision"] is None
     assert copy["payout"] is None
     assert copy["reasons"] is None
-    for key in ("handler_id", "decided_on", "reason", "tiny", "calculation"):
+    assert copy["calculation"] is None
+    for key in ("handler_id", "decided_on", "reason", "tiny"):
         assert key not in copy
 
 
 def test_a_copy_of_a_decided_claim_starts_fresh():
     client.post("/api/claims/CLM-1001/start", json={"thread_id": "t1"})
-    client.post(
-        "/api/claims/CLM-1001/decision",
-        json={
-            "decision": "decline",
-            "payout": 0,
-            "reasons": "R.",
-            "policy_section": "9",
-        },
-    )
+    decide(client, "CLM-1001", "decline", 0)
     run = create("evaluation", False)
     copy_id = next(
         c["claim_id"] for c in run["claims"] if c["source_claim_id"] == "CLM-1001"
@@ -134,15 +128,7 @@ def test_a_copy_cannot_be_signed_off():
         c["claim_id"] for c in run["claims"] if c["source_claim_id"] == "CLM-1001"
     )
     client.post(f"/api/claims/{copy_id}/start", json={"thread_id": "t1"})
-    client.post(
-        f"/api/claims/{copy_id}/decision",
-        json={
-            "decision": "approve",
-            "payout": 1250,
-            "reasons": "R.",
-            "policy_section": "3",
-        },
-    )
+    decide(client, copy_id, "approve", 1250)
     assert client.get(f"/api/claims/{copy_id}").json()["status"] == "awaiting_signoff"
     response = client.post(f"/api/claims/{copy_id}/sign-off", headers=as_handler())
     assert response.status_code == 409
@@ -166,15 +152,7 @@ def test_starting_an_evaluation_hands_its_set_and_n_to_the_agent(monkeypatch):
 
 def answer(copy_id: str, decision: str, payout: float, run_id: str) -> None:
     client.post(f"/api/claims/{copy_id}/start", json={"thread_id": "t1"})
-    client.post(
-        f"/api/claims/{copy_id}/decision",
-        json={
-            "decision": decision,
-            "payout": payout,
-            "reasons": f"The agent's {decision}.",
-            "policy_section": "3",
-        },
-    )
+    decide(client, copy_id, decision, payout, f"The agent's {decision}.", "3")
     client.post(
         f"/api/claims/{copy_id}/usage",
         json={

@@ -3,7 +3,7 @@ from agent import claims, harness, mcp_calls, routes, screening
 from agent.direct import DirectRoute
 from agent.gateway import GatewayRoute
 from agent.tests.gateway_stub import StandInGateway
-from agent.tests.stubs import decision, stub
+from agent.tests.stubs import approval, decision, stub
 from backend.main import app
 from backend.tests.signin import as_both, as_handler
 from fastapi.testclient import TestClient
@@ -52,7 +52,7 @@ def test_the_models_tools_go_through_the_gateway(gateway, models):
         ("get_claim", {}),
         ("get_policy", {}),
         ("get_customer", {}),
-        decision("approve", 420),
+        *approval(CLAIM, 420),
     )
     models(llm)
     assert harness.run_claim(CLAIM, "thread-1") == "CLM-1001: approve, $420.00, paid."
@@ -60,6 +60,7 @@ def test_the_models_tools_go_through_the_gateway(gateway, models):
         "undercover-app___get_claim",
         "undercover-app___get_policy",
         "undercover-app___get_customer",
+        "undercover-app___calculate_payout",
         "undercover-app___record_decision",
         "undercover-app___pay_claim",
     ]
@@ -101,7 +102,7 @@ def test_an_app_refusal_reaches_the_model_on_each_route(
     refusal = llm.seen[1][-1]
     assert isinstance(refusal, ToolMessage)
     assert refusal.status == "error"
-    assert "A refer has a payout of 0" in refusal.text
+    assert "Claims manual section 14: a refer has a payout of 0" in refusal.text
     assert get()["decision"] == "refer"
     assert any(s.startswith("Refused by the app:") for s in steps())
 
@@ -120,7 +121,7 @@ def test_a_tool_the_gateway_refuses_is_recorded_and_the_work_goes_on(gateway, mo
 
 def test_a_payment_the_gateway_refuses_waits_for_a_sign_off(gateway, models):
     gateway.denied.add("undercover-app___pay_claim")
-    models(stub(decision("approve", 420)))
+    models(stub(*approval(CLAIM, 420)))
     line = harness.run_claim(CLAIM, "thread-1")
     assert line == "CLM-1001: approve, $420.00, waiting for a handler's sign-off."
     claim = get()

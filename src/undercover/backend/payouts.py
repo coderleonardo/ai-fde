@@ -5,7 +5,7 @@ import json
 from fastapi import APIRouter
 
 from backend.auth import AGENT
-from backend.claims import load_claim
+from backend.claims import load_claim, set_claim
 from backend.db import Db, record, setting
 from backend.models import Payout, PayoutIn
 from backend.payout_rules import work_out_payout
@@ -25,4 +25,7 @@ def calculate_payout(claim_id: str, request: PayoutIn, db: Db) -> Payout:
     policy = record(db, policies, load_claim(db, claim_id).policy_id)
     plans = json.loads(setting(db, "plans"))
     company = json.loads(setting(db, "company"))
-    return work_out_payout(policy, plans, company, approval_limit(db), request)
+    payout = work_out_payout(policy, plans, company, approval_limit(db), request)
+    set_claim(db, claim_id, latest_calculation=payout.model_dump_json())
+    db.commit()
+    return payout

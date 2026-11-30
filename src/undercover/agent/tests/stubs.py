@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from agent import api, routes
+from agent import api, claims, routes
 from agent.screening import Screening
 from agent.tools import ClaimContext
 from langchain_core.exceptions import ModelRateLimitError
@@ -142,5 +142,33 @@ def context(claim_id: str, run_id: str | None = None) -> ClaimContext:
     """A claim's context on the direct route, as the harness builds it."""
     claim = api.get_claim(claim_id)
     return ClaimContext(
-        claim_id, run_id, claim["policy_id"], claim["customer_id"], routes.current()
+        claim_id,
+        run_id,
+        claim["policy_id"],
+        claim["customer_id"],
+        claims.maker(1),
+        routes.current(),
     )
+
+
+def approval(claim_id: str, payout: float) -> list[tuple[str, dict]]:
+    """The tool calls of an approval: a calculation of the payout, then the decision.
+
+    One expense under emergency medical, for the payout plus the plan's deductible,
+    works on any claim; a first calculation of the payout alone shows the deductible.
+    """
+
+    def calculation(amount: float) -> dict:
+        line = {"description": "Medical bill", "amount": amount, "kind": "expense"}
+        return {"benefit": "emergency_medical", "lines": [line]}
+
+    probe = calculation(payout)
+    lines = [{**probe["lines"][0], "quantity": 1, "nights": 0, "hours": 0}]
+    first = api.calculate_payout(
+        claim_id, {**probe, "lines": lines, "paid_by_others": 0}
+    )
+    deductible = payout - first["payout"]
+    return [
+        ("calculate_payout", calculation(payout + deductible)),
+        decision("approve", payout),
+    ]

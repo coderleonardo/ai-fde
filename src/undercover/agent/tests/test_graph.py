@@ -1,6 +1,6 @@
 import pytest
 from agent import api, checkpoints, graph, harness
-from agent.tests.stubs import StoppingModel, check, context, decision, stub
+from agent.tests.stubs import StoppingModel, approval, check, context, decision, stub
 from backend.main import app
 from backend.tests.signin import as_both, as_handler
 from fastapi.testclient import TestClient
@@ -34,7 +34,7 @@ def sign_off() -> None:
 @pytest.fixture
 def held(models) -> None:
     """A claim approved at $1,250, paused for a handler's sign-off."""
-    models(stub(("get_claim", {}), decision("approve", 1250)))
+    models(stub(("get_claim", {}), *approval(CLAIM, 1250)))
     line = harness.run_claim(CLAIM, THREAD)
     assert line == "CLM-1001: approve, $1,250.00, waiting for a handler's sign-off."
 
@@ -147,7 +147,7 @@ def test_a_claim_stopped_after_its_decision_is_paid_without_the_model(
     def stopped(claim_id: str, amount: float) -> dict:
         raise KeyboardInterrupt
 
-    models(stub(decision("approve", 400)))
+    models(stub(*approval(CLAIM, 400)))
     with monkeypatch.context() as patch:
         patch.setattr(graph.api, "pay_claim", stopped)
         with pytest.raises(KeyboardInterrupt):

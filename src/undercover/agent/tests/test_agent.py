@@ -4,7 +4,7 @@ from uuid import uuid4
 
 import pytest
 from agent import api, graph, harness
-from agent.tests.stubs import FailingModel, StubModel, decision, reply, stub
+from agent.tests.stubs import FailingModel, StubModel, approval, decision, reply, stub
 from backend.db import engine
 from backend.main import app
 from backend.records import INSTRUCTIONS
@@ -64,6 +64,8 @@ def test_a_full_run_looks_things_up_and_records_the_decision(run):
     claim = get()
     assert claim["status"] == "decided"
     assert claim["reasons"] == "The reasons."
+    assert claim["decided_by"] == "UnderCover Agent, configuration version 1"
+    assert claim["manual_version"] == "2026.2"
     section = llm.seen[5][-1]
     assert isinstance(section, ToolMessage)
     assert json.loads(section.text)["title"] == "3. Trip Delay"
@@ -88,13 +90,14 @@ def test_steps_are_recorded_in_order(run):
 
 
 def test_an_approval_within_the_limit_is_paid_by_the_graph(run):
-    llm = stub(decision("approve", 420))
+    llm = stub(*approval(CLAIM, 420))
     assert run(llm) == "CLM-1001: approve, $420.00, paid."
     claim = get()
     assert claim["status"] == "decided"
     assert claim["payment"]["amount"] == 420
+    assert claim["calculation"]["payout"] == 420
     assert steps()[-1] == "Paid $420.00"
-    assert len(llm.seen) == 1, "once the decision is recorded, the model isn't called"
+    assert len(llm.seen) == 2, "once the decision is recorded, the model isn't called"
 
 
 def test_the_worker_works_out_the_payout_with_the_payout_tool(run):

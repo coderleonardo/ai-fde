@@ -30,6 +30,18 @@ class Payment(BaseModel):
     signed_off_at: str | None
 
 
+class PayoutStep(BaseModel):
+    step: str
+    amount: float
+
+
+class Calculation(BaseModel):
+    """How an approval's payout was worked out, as calculate_payout gave it."""
+
+    lines: list[PayoutStep]
+    payout: float
+
+
 class ClaimSummary(BaseModel):
     claim_id: str
     customer_name: str
@@ -65,6 +77,10 @@ class Claim(BaseModel):
     signed_off_at: str | None
     evaluation_id: str | None
     payment_refused_by_gateway: bool
+    calculation: Calculation | None
+    decided_by: str | None
+    decided_at: str | None
+    manual_version: str | None
     payment: Payment | None
 
 
@@ -160,6 +176,7 @@ class DecisionIn(BaseModel):
     payout: float
     reasons: str
     policy_section: str
+    decided_by: str
 
 
 class PaymentIn(BaseModel):
@@ -300,11 +317,6 @@ class PayoutIn(BaseModel):
     benefit: Benefit
     lines: list[Line]
     paid_by_others: float
-
-
-class PayoutStep(BaseModel):
-    step: str
-    amount: float
 
 
 class Payout(BaseModel):

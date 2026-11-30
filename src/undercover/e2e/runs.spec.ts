@@ -1,5 +1,5 @@
 import { type APIRequestContext } from "@playwright/test";
-import { expect, test } from "./agent";
+import { expect, recordDecision, test } from "./agent";
 import { signIn } from "./signin";
 
 const AGENT = "http://127.0.0.1:8003";
@@ -22,13 +22,11 @@ async function decide(
   await request.post(`/api/claims/${claimId}/start`, {
     data: { thread_id: "e2e" },
   });
-  const response = await request.post(`/api/claims/${claimId}/decision`, {
-    data: {
-      decision,
-      payout,
-      reasons: "Recorded by the end-to-end test.",
-      policy_section: "9. General exclusions",
-    },
+  const response = await recordDecision(request, claimId, {
+    decision,
+    payout,
+    reasons: "Recorded by the end-to-end test.",
+    section: "9. General exclusions",
   });
   expect(response.ok()).toBe(true);
 }

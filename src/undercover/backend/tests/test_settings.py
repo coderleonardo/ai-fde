@@ -5,6 +5,7 @@ from backend.db import engine
 from backend.main import app
 from backend.paths import DATA
 from backend.settings import price
+from backend.tests.decisions import decide
 from backend.tests.signin import MARCUS, as_agent, as_both, as_handler
 from fastapi.testclient import TestClient
 
@@ -65,15 +66,7 @@ def test_settings_out_of_range_are_refused():
 
 def start_and_decide(claim: str, payout: float):
     client.post(f"/api/claims/{claim}/start", json={"thread_id": "t1"})
-    return client.post(
-        f"/api/claims/{claim}/decision",
-        json={
-            "decision": "approve",
-            "payout": payout,
-            "reasons": "R.",
-            "policy_section": "3",
-        },
-    ).json()
+    return decide(client, claim, "approve", payout).json()
 
 
 def test_a_new_limit_applies_to_the_decisions_recorded_after_it():

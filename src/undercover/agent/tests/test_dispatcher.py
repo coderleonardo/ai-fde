@@ -3,8 +3,9 @@ from threading import Lock
 
 import pytest
 from agent import api, checkpoints, claims, dispatcher, harness
-from agent.tests.stubs import LimitedModel, decision, stub
+from agent.tests.stubs import LimitedModel, approval, decision, stub
 from backend.main import app
+from backend.tests.decisions import decide
 from backend.tests.signin import as_both
 from fastapi.testclient import TestClient
 from langchain_core.exceptions import ModelRateLimitError
@@ -31,15 +32,7 @@ def steps(claim_id: str) -> list[str]:
 def decline(claim_id: str, thread_id: str = "t0") -> None:
     """Decide a claim through the API, as a claim agent would."""
     client.post(f"/api/claims/{claim_id}/start", json={"thread_id": thread_id})
-    client.post(
-        f"/api/claims/{claim_id}/decision",
-        json={
-            "decision": "decline",
-            "payout": 0,
-            "reasons": "The reasons.",
-            "policy_section": "9. General exclusions",
-        },
-    )
+    decide(client, claim_id, "decline", 0, section="9. General exclusions")
 
 
 def queue_order() -> list[str]:
@@ -237,7 +230,7 @@ def test_an_evaluation_leaves_the_queue_as_it_was(monkeypatch):
 def test_a_held_copy_is_finished_and_its_progress_cleared(models):
     run = new_evaluation("evaluation", True)
     copy_id = run["claims"][0]["claim_id"]
-    models(stub(decision("approve", 1250)))
+    models(stub(*approval(copy_id, 1250)))
     harness.work_in_run(copy_id, run["run_id"])
     copy = get(copy_id)
     assert copy["status"] == "awaiting_signoff"

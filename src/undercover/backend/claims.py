@@ -7,7 +7,7 @@ from sqlalchemy import Connection, insert, select, update
 
 from backend import agent_service
 from backend.auth import AGENT, AGENT_OR_HANDLER, SIGNED_IN, SignedIn
-from backend.db import Db, now
+from backend.db import Db, now, setting
 from backend.models import (
     Claim,
     ClaimSummary,
@@ -27,6 +27,8 @@ from backend.tables import claims, customers, payments, reads, steps
 router = APIRouter()
 
 MAX_FAILURES = 2
+PLATFORM = "UnderCover claims platform"
+SECTION_14 = "Claims manual section 14"
 
 
 def load_claim(db: Connection, claim_id: str) -> Claim:
@@ -47,6 +49,7 @@ def load_claim(db: Connection, claim_id: str) -> Claim:
             **row._asdict(),
             "items": json.loads(row.items),
             "documents": json.loads(row.documents),
+            "calculation": json.loads(row.calculation) if row.calculation else None,
         },
         payment=Payment(**paid._asdict()) if paid else None,
     )
@@ -55,6 +58,64 @@ def load_claim(db: Connection, claim_id: str) -> Claim:
 def set_claim(db: Connection, claim_id: str, **values: object) -> None:
     """Change some of a claim's columns."""
     db.execute(update(claims).where(claims.c.claim_id == claim_id).values(**values))
+
+
+def latest_calculation(db: Connection, claim_id: str) -> dict | None:
+    """The last payout calculate_payout worked out on this attempt at the claim."""
+    kept = db.execute(
+        select(claims.c.latest_calculation).where(claims.c.claim_id == claim_id)
+    ).scalar_one()
+    return json.loads(kept) if kept else None
+
+
+def decided(db: Connection) -> dict[str, str]:
+    """When a decision is recorded, and the claims manual's version in force then
+    (claims manual section 13)."""
+    return {"decided_at": now(), "manual_version": setting(db, "claims_manual_version")}
+
+
+def require_complete(decision: DecisionIn) -> None:
+    """Refuse a decision record that falls short of claims manual section 14 on its
+    own, whatever the claim, saying what is missing."""
+    missing = [
+        what
+        for what, value in [
+            ("a reason", decision.reasons),
+            ("the section relied on", decision.policy_section),
+            ("who or what made the decision", decision.decided_by),
+        ]
+        if not value.strip()
+    ]
+    if missing:
+        raise HTTPException(422, f"{SECTION_14}: the record needs {', '.join(missing)}")
+    if decision.decision == "approve" and decision.payout <= 0:
+        raise HTTPException(422, f"{SECTION_14}: an approval needs a payout above 0")
+    if decision.decision != "approve" and decision.payout != 0:
+        raise HTTPException(
+            422, f"{SECTION_14}: a {decision.decision} has a payout of 0"
+        )
+
+
+def calculation_on_record(decision: DecisionIn, calculation: dict | None) -> str | None:
+    """The calculation an approval's record holds, and none for a decline or a
+    referral. An approval without a calculation on file for this attempt, or with a
+    payout that differs from it, is refused."""
+    if decision.decision != "approve":
+        return None
+    if calculation is None:
+        raise HTTPException(
+            422,
+            f"{SECTION_14}: an approval needs its calculation. Work out the payout "
+            "with calculate_payout first",
+        )
+    if decision.payout != calculation["payout"]:
+        raise HTTPException(
+            422,
+            f"{SECTION_14}: the payout must be the calculation's "
+            f"${calculation['payout']:,.2f}",
+        )
+    lines = calculation["calculation"]
+    return json.dumps({"lines": lines, "payout": calculation["payout"]})
 
 
 def require_status(claim: Claim, status: Status) -> None:
@@ -98,7 +159,13 @@ def pay(db: Connection, claim: Claim) -> None:
 def start(db: Connection, claim_id: str, thread_id: str) -> Claim:
     """Mark a waiting claim as in progress on the agent's thread, or raise a 409."""
     require_status(load_claim(db, claim_id), "waiting")
-    set_claim(db, claim_id, status="in_progress", thread_id=thread_id)
+    set_claim(
+        db,
+        claim_id,
+        status="in_progress",
+        thread_id=thread_id,
+        latest_calculation=None,
+    )
     db.commit()
     return load_claim(db, claim_id)
 
@@ -162,7 +229,9 @@ def release_claim(claim_id: str, release: ReleaseIn, db: Db) -> Claim:
         db, claim_id, f"Failed (try {failures} of {MAX_FAILURES}): {release.error}"
     )
     if failures < MAX_FAILURES:
-        set_claim(db, claim_id, status="waiting", failures=failures)
+        set_claim(
+            db, claim_id, status="waiting", failures=failures, latest_calculation=None
+        )
     else:
         reasons = (
             f"The agent could not decide this claim after {MAX_FAILURES} tries "
@@ -177,6 +246,8 @@ def release_claim(claim_id: str, release: ReleaseIn, db: Db) -> Claim:
             reasons=reasons,
             policy_section="Not decided by the agent",
             failures=failures,
+            decided_by=PLATFORM,
+            **decided(db),
         )
     db.commit()
     return load_claim(db, claim_id)
@@ -213,22 +284,27 @@ def record_step(claim_id: str, step: StepIn, db: Db) -> Step:
     dependencies=[AGENT],
 )
 def record_decision(claim_id: str, decision: DecisionIn, db: Db) -> Claim:
-    """Record the decision on a claim in progress. A repeat of it counts as done."""
+    """Record a complete decision on a claim in progress. A repeat counts as done."""
+    require_complete(decision)
     claim = load_claim(db, claim_id)
     if (claim.decision, claim.payout) == (decision.decision, decision.payout):
         return claim
     require_status(claim, "in_progress")
     if claim.decision is not None:
         raise HTTPException(409, f"{claim_id} already has a decision")
-    if decision.decision == "approve" and decision.payout <= 0:
-        raise HTTPException(422, "An approval needs a payout above 0")
-    if decision.decision != "approve" and decision.payout != 0:
-        raise HTTPException(422, f"A {decision.decision} has a payout of 0")
+    calculation = calculation_on_record(decision, latest_calculation(db, claim_id))
     status = "decided"
     if decision.decision == "approve":
         over = decision.payout > approval_limit(db)
         status = "awaiting_signoff" if over else "in_progress"
-    set_claim(db, claim_id, status=status, **decision.model_dump())
+    set_claim(
+        db,
+        claim_id,
+        status=status,
+        **decision.model_dump(),
+        calculation=calculation,
+        **decided(db),
+    )
     db.commit()
     return load_claim(db, claim_id)
 

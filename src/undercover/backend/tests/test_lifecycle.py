@@ -3,6 +3,7 @@ from backend import agent_service
 from backend.db import engine
 from backend.main import app
 from backend.tables import claims, payments
+from backend.tests import decisions
 from backend.tests.signin import DANA, MARCUS, PRIYA, as_agent, as_both, as_handler
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select, update
@@ -14,15 +15,7 @@ REAL_SEND = agent_service.send
 
 
 def decide(decision: str, payout: float):
-    return client.post(
-        f"{CLAIM}/decision",
-        json={
-            "decision": decision,
-            "payout": payout,
-            "reasons": "The reasons.",
-            "policy_section": "3. Trip Delay",
-        },
-    )
+    return decisions.decide(client, "CLM-1001", decision, payout)
 
 
 @pytest.fixture

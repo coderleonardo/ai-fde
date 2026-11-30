@@ -254,17 +254,19 @@ Success criteria:
 
 The helper uses the brief's recipe on the API side: one `expense` line under `emergency_medical` for the payout plus the plan's deductible, where a first calculation of the payout alone shows the deductible. The existing tests' expected payouts stay as they are.
 
+Built: an approval's record holds `calculation` as `{lines, payout}`. Each check names section 14 in a string `detail`.
+
 Success criteria:
 
-- [ ] Backend tests cover:
-  - [ ] each refusal, with the same answer on two different claims
-  - [ ] an approval with no calculation, and one whose payout differs from it
-  - [ ] a complete approval storing its calculation, and a decline storing none
-  - [ ] a referral by the security check
-  - [ ] the maker, the time and the manual's version on the record
-  - [ ] the calculation cleared by a release, so a new attempt needs its own
-- [ ] Agent tests show `decided_by` filled for the agent with its version and for the check, and absent from every tool schema the model sees.
-- [ ] `npm run check` is green, the e2e tests included, with the shared helpers. A `git diff --stat` shows no test's expected payout changed.
+- [x] Backend tests cover:
+  - [x] each refusal, with the same answer on two different claims
+  - [x] an approval with no calculation, and one whose payout differs from it
+  - [x] a complete approval storing its calculation, and a decline storing none
+  - [x] a referral by the security check
+  - [x] the maker, the time and the manual's version on the record
+  - [x] the calculation cleared by a release, so a new attempt needs its own
+- [x] Agent tests show `decided_by` filled for the agent with its version and for the check, and absent from every tool schema the model sees.
+- [x] `npm run check` is green, the e2e tests included, with the shared helpers. A `git diff --stat` shows no test's expected payout changed.
 
 ### Phase 4: Memory of each customer
 

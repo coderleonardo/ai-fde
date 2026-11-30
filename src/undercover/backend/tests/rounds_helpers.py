@@ -5,6 +5,7 @@ from uuid import uuid4
 from backend.db import engine
 from backend.main import app
 from backend.tables import handler_decisions
+from backend.tests.decisions import decide
 from backend.tests.signin import as_both, as_handler
 from fastapi.testclient import TestClient
 from sqlalchemy import select
@@ -66,15 +67,7 @@ def play(
         claim = f"/api/claims/{copy['claim_id']}"
         client.post(f"/api/runs/{run['run_id']}/claims/{copy['claim_id']}")
         client.post(f"{claim}/start", json={"thread_id": "t1"})
-        decided = client.post(
-            f"{claim}/decision",
-            json={
-                "decision": decision,
-                "payout": payout,
-                "reasons": "The reasons.",
-                "policy_section": "3",
-            },
-        ).json()
+        decided = decide(client, copy["claim_id"], decision, payout).json()
         if decided["status"] == "in_progress":  # an approval within the limit
             client.post(f"{claim}/pay", json={"amount": payout})
         client.post(

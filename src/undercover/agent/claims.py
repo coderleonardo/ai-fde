@@ -28,6 +28,12 @@ def claim_text(claim: dict) -> str:
     return json.dumps({field: claim[field] for field in CUSTOMER_FIELDS}, indent=2)
 
 
+def maker(version: int) -> str:
+    """Who a claim agent's decisions are recorded as made by (claims manual
+    section 14)."""
+    return f"UnderCover Agent, configuration version {version}"
+
+
 def settle(claim_id: str, error: str) -> str:
     """Leave a worked claim safe, and describe its outcome in one line.
 

@@ -1,8 +1,9 @@
 from agent import api, dispatcher, improver, improver_api, service, tracing
 from agent.tests.stubs import stub
 from backend.main import app
+from backend.tests.decisions import decide
 from backend.tests.rounds_helpers import labels, wrong
-from backend.tests.signin import as_both
+from backend.tests.signin import as_agent, as_both
 from fastapi.testclient import TestClient
 from langchain.agents.middleware import ModelCallLimitMiddleware
 from langchain_core.messages import ToolMessage
@@ -28,15 +29,9 @@ def decide_copies(run_id: str, right: int) -> None:
         claim = copy["claim_id"]
         api.add_run_claim(run_id, claim)
         api.start_claim(claim, "t")
-        recorded = api.record_decision(
-            claim,
-            {
-                "decision": decision,
-                "payout": payout,
-                "reasons": "R.",
-                "policy_section": "3",
-            },
-        )
+        recorded = decide(
+            TestClient(app, headers=as_agent()), claim, decision, payout
+        ).json()
         if recorded["status"] == "in_progress":
             api.pay_claim(claim, payout)
         call = {"model": run["model"], "input_tokens": 10_000, "output_tokens": 0}

@@ -1,6 +1,7 @@
 import httpx
 import pytest
 from backend import agent_service, main
+from backend.tests import decisions
 from backend.tests.signin import as_both, as_handler
 from fastapi.testclient import TestClient
 
@@ -28,15 +29,7 @@ def start(claim_id: str) -> None:
 
 
 def decide(claim_id: str, decision: str, payout: float) -> None:
-    client.post(
-        f"/api/claims/{claim_id}/decision",
-        json={
-            "decision": decision,
-            "payout": payout,
-            "reasons": "The reasons.",
-            "policy_section": "3. Trip Delay",
-        },
-    )
+    decisions.decide(client, claim_id, decision, payout)
 
 
 def release(claim_id: str) -> None:

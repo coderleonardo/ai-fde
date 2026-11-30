@@ -5,6 +5,7 @@ from agent.tests.stubs import (
     FLAGGED,
     FailingModel,
     StoppingModel,
+    approval,
     decision,
     stub,
 )
@@ -47,6 +48,7 @@ def test_a_claim_the_check_flags_is_referred_and_the_model_never_sees_it(
     assert referred["payout"] == 0
     assert referred["reasons"] == FLAGGED.reason
     assert referred["policy_section"] == screening.SECTION
+    assert referred["decided_by"] == "Security check"
     assert llm.seen == []
     assert steps("CLM-1901") == [
         f"Security check: instructions found. {FLAGGED.reason}"
@@ -107,7 +109,7 @@ def test_work_carried_on_from_saved_progress_is_not_checked_again(models, checks
 
 def test_a_resume_after_a_sign_off_is_not_checked_again(models, checks):
     check = checks()
-    models(stub(decision("approve", 1250)))
+    models(stub(*approval("CLM-1001", 1250)))
     harness.run_claim("CLM-1001", "t1")
     client.post("/api/claims/CLM-1001/sign-off", headers=as_handler())
     models(stub())
