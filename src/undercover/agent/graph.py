@@ -113,7 +113,7 @@ def remember(state: ClaimState, runtime: Runtime[ClaimContext]) -> dict:
     except memory.UNREACHABLE as error:
         log.warning("Couldn't save %s to memory: %s", claim_id, error)
         return {}
-    api.record_step(claim_id, f"Saved to memory: {' '.join(saved)}")
+    steps.memory_save(claim_id, saved)
     return {}
 
 
@@ -134,10 +134,10 @@ def pay(state: ClaimState, runtime: Runtime[ClaimContext]) -> Command:
     try:
         runtime.context.route.pay_claim(claim_id, payout)
     except GatewayRefused as refusal:
-        api.record_step(claim_id, f"Refused by the Gateway: {refusal}")
+        steps.refusal(claim_id, "pay_claim", refusal)
         api.hold_payment(claim_id)
         return Command(goto="sign_off")
-    api.record_step(claim_id, f"Paid ${payout:,.2f}")
+    api.record_note(claim_id, f"Paid ${payout:,.2f}")
     return Command(goto=END)
 
 
@@ -179,7 +179,7 @@ def build(
         found = result["parsed"]
         if found is None:
             raise screening.UnreadableCheck(str(result["parsing_error"]))
-        api.record_step(claim_id, screening.step(found))
+        api.record_note(claim_id, screening.step(found))
         if found.instructions_found:
             api.record_decision(claim_id, screening.referral(found))
         return {}

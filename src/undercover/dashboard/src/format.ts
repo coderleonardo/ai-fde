@@ -1,4 +1,4 @@
-import type { Decision, DocumentName, EvalSet, RunStatus, Status } from "./api";
+import type { Decision, EvalSet, RunStatus, Status } from "./api";
 
 const usd = new Intl.NumberFormat("en-US", {
   style: "currency",
@@ -62,11 +62,6 @@ const cents = new Intl.NumberFormat("en-US", {
 export function modelCost(amount: number): string {
   return cents.format(amount);
 }
-
-export const documentLabels: Record<DocumentName, string> = {
-  wording: "Policy wording",
-  manual: "Claims manual",
-};
 
 /** The judge's grade, from 0 (F) to 3 (A), or that there's none. */
 export function grade(score: number | null): string {

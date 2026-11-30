@@ -29,7 +29,6 @@ beforeEach(() => {
     "GET /api/configuration/versions": [versionOne],
     "GET /api/claims/CLM-1001": claim,
     "GET /api/claims/CLM-1001/steps": [],
-    "GET /api/claims/CLM-1001/reads": [],
     "GET /api/policies/POL-2001": policy,
     "GET /api/customers/CUS-3001": customer,
   });

@@ -1,4 +1,10 @@
-import { act, cleanup, fireEvent, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  screen,
+  within,
+} from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { Claim } from "./api";
 import { ClaimPage } from "./ClaimPage";
@@ -6,7 +12,6 @@ import {
   claim,
   customer,
   policy,
-  reads,
   steps,
   marcus,
   platformSettings,
@@ -25,7 +30,6 @@ function routes(current: Claim, extra: Routes = {}): Routes {
   return {
     "GET /api/claims/CLM-1001": current,
     "GET /api/claims/CLM-1001/steps": steps,
-    "GET /api/claims/CLM-1001/reads": reads,
     "GET /api/policies/POL-2001": policy,
     "GET /api/customers/CUS-3001": customer,
     "GET /api/settings": platformSettings,
@@ -54,7 +58,7 @@ it("shows the claim in full", async () => {
   expect(await screen.findByText("UnderCover Premium")).toBeDefined();
   expect(await screen.findByText(/Checked bag arrived late/)).toBeDefined();
   expect(screen.getByText("No decision yet.")).toBeDefined();
-  expect(screen.getByText("Calling get_claim")).toBeDefined();
+  expect(screen.getByText("Security check: no instructions.")).toBeDefined();
 });
 
 it("starts the agent and polls the steps while it works", async () => {
@@ -158,20 +162,83 @@ it("shows a customer with no earlier claims", async () => {
   expect(screen.getByText("Refer")).toBeDefined();
 });
 
-it("shows what the agent read", async () => {
+it("shows each kind of step, with refusals labeled by whose they were", async () => {
   stubFetch(routes(claim));
   renderSignedIn(<ClaimPage claimId="CLM-1001" />);
-  expect(await screen.findByText("9. Repeat claims")).toBeDefined();
-  expect(screen.getByText("3. Trip Delay")).toBeDefined();
-  expect(screen.getByText("Claims manual")).toBeDefined();
-  expect(screen.getByText("Policy wording")).toBeDefined();
+  expect(
+    await screen.findByText(
+      'Called undercover-context___lookup_term({"term": "Carrier"})',
+    ),
+  ).toBeDefined();
+  const list = within(screen.getByRole("region", { name: "Agent steps" }));
+  expect(list.getAllByText(/Looked up The term Carrier/)).toHaveLength(2);
+  expect(list.getByText(/A giraffe ate his passport/)).toBeDefined();
+  expect(list.getByText("Refused by the app")).toBeDefined();
+  expect(list.getByText("Refused by the Gateway")).toBeDefined();
+  expect(
+    list.getByText("Saved the claim and the decision to memory"),
+  ).toBeDefined();
 });
 
-it("says when the agent has read nothing yet", async () => {
-  stubFetch(routes(claim, { "GET /api/claims/CLM-1001/reads": [] }));
+it("lists the context used once each, by file with its source", async () => {
+  stubFetch(routes(claim));
+  renderSignedIn(<ClaimPage claimId="CLM-1001" />);
+  const glossary = await screen.findByRole("list", {
+    name: "Looked up in glossary.yaml",
+  });
+  expect(within(glossary).getAllByRole("listitem")).toHaveLength(1);
+  expect(within(glossary).getByText("The term Carrier")).toBeDefined();
+  const manual = screen.getByRole("list", {
+    name: "Looked up in claims_manual.md",
+  });
+  expect(
+    within(manual).getByText("Claims manual 9. Repeat claims"),
+  ).toBeDefined();
+  expect(
+    screen.getByText(
+      "From Claims operations, owned by Head of claims operations, reviewed 2026-09-01",
+    ),
+  ).toBeDefined();
+});
+
+it("says when the agent has looked nothing up yet", async () => {
+  stubFetch(routes(claim, { "GET /api/claims/CLM-1001/steps": [] }));
   renderSignedIn(<ClaimPage claimId="CLM-1001" />);
   expect(
-    await screen.findByText("The agent hasn't read any sections yet."),
+    await screen.findByText("The agent hasn't looked anything up yet."),
+  ).toBeDefined();
+});
+
+it("shows the whole decision record with its calculation", async () => {
+  stubFetch(
+    routes({
+      ...claim,
+      status: "decided",
+      decision: "approve",
+      payout: 195,
+      reasons: "One night's hotel, less what the airline paid.",
+      policy_section: "3. Trip Delay",
+      calculation: {
+        lines: [
+          { step: "Airport hotel", amount: 245 },
+          { step: "Less what others have paid or refunded", amount: -50 },
+        ],
+        payout: 195,
+      },
+      decided_by: "UnderCover Agent, configuration version 1",
+      decided_at: "2026-11-07T10:01:00+00:00",
+      manual_version: "2026.2",
+    }),
+  );
+  renderSignedIn(<ClaimPage claimId="CLM-1001" />);
+  const calculation = await screen.findByRole("table", { name: "Calculation" });
+  expect(within(calculation).getByText("Airport hotel")).toBeDefined();
+  expect(within(calculation).getByText("-$50.00")).toBeDefined();
+  expect(within(calculation).getByText("Payout")).toBeDefined();
+  expect(
+    screen.getByText(
+      "Decided by UnderCover Agent, configuration version 1 on 2026-11-07 at 10:01 UTC, under claims manual version 2026.2",
+    ),
   ).toBeDefined();
 });
 

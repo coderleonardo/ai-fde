@@ -53,18 +53,9 @@ steps = Table(
     Column("step_id", Integer, primary_key=True, autoincrement=True),
     Column("claim_id", String, nullable=False, index=True),
     Column("at", String, nullable=False),
+    Column("kind", String, nullable=False),
     Column("text", Text, nullable=False),
-)
-
-reads = Table(
-    "reads",
-    metadata,
-    Column("read_id", Integer, primary_key=True, autoincrement=True),
-    Column("claim_id", String, nullable=False, index=True),
-    Column("at", String, nullable=False),
-    Column("document", String, nullable=False),
-    Column("number", Integer, nullable=False),
-    Column("title", String, nullable=False),
+    Column("detail", Text, nullable=False),  # JSON, shaped by the kind
 )
 
 runs = Table(

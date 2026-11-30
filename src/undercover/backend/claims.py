@@ -14,7 +14,6 @@ from backend.models import (
     DecisionIn,
     Payment,
     PaymentIn,
-    Read,
     ReleaseIn,
     StartIn,
     Status,
@@ -22,7 +21,7 @@ from backend.models import (
     StepIn,
 )
 from backend.settings import approval_limit
-from backend.tables import claims, customers, payments, reads, steps
+from backend.tables import claims, customers, payments, steps
 
 router = APIRouter()
 
@@ -130,15 +129,26 @@ def require_not_a_copy(claim: Claim) -> None:
         raise HTTPException(409, f"{claim.claim_id} is a copy in an evaluation")
 
 
-def add_step(db: Connection, claim_id: str, text: str) -> Step:
+def add_step(db: Connection, claim_id: str, step: StepIn) -> Step:
     """Add a step to a claim's record."""
     at = now()
     step_id = db.execute(
         insert(steps)
-        .values(claim_id=claim_id, at=at, text=text)
+        .values(
+            claim_id=claim_id,
+            at=at,
+            kind=step.kind,
+            text=step.text,
+            detail=json.dumps(step.detail),
+        )
         .returning(steps.c.step_id)
     ).scalar_one()
-    return Step(step_id=step_id, at=at, text=text)
+    return Step(step_id=step_id, at=at, **step.model_dump())
+
+
+def add_note(db: Connection, claim_id: str, text: str) -> Step:
+    """Add a step with no kind of its own to a claim's record."""
+    return add_step(db, claim_id, StepIn(kind="note", text=text, detail={}))
 
 
 def pay(db: Connection, claim: Claim) -> None:
@@ -200,11 +210,11 @@ def list_steps(claim_id: str, db: Db) -> list[Step]:
     """List the agent's steps on a claim, in order."""
     load_claim(db, claim_id)
     rows = db.execute(
-        select(steps.c.step_id, steps.c.at, steps.c.text)
+        select(steps.c.step_id, steps.c.at, steps.c.kind, steps.c.text, steps.c.detail)
         .where(steps.c.claim_id == claim_id)
         .order_by(steps.c.step_id)
     ).all()
-    return [Step(**row._asdict()) for row in rows]
+    return [Step(**{**row._asdict(), "detail": json.loads(row.detail)}) for row in rows]
 
 
 @router.post(
@@ -225,7 +235,7 @@ def release_claim(claim_id: str, release: ReleaseIn, db: Db) -> Claim:
     if claim.decision is not None:
         raise HTTPException(409, f"{claim_id} already has a decision")
     failures = claim.failures + 1
-    add_step(
+    add_note(
         db, claim_id, f"Failed (try {failures} of {MAX_FAILURES}): {release.error}"
     )
     if failures < MAX_FAILURES:
@@ -253,27 +263,13 @@ def release_claim(claim_id: str, release: ReleaseIn, db: Db) -> Claim:
     return load_claim(db, claim_id)
 
 
-@router.get(
-    "/api/claims/{claim_id}/reads", operation_id="list_reads", dependencies=[SIGNED_IN]
-)
-def list_reads(claim_id: str, db: Db) -> list[Read]:
-    """List the sections of the wording and the manual read on a claim, in order."""
-    load_claim(db, claim_id)
-    rows = db.execute(
-        select(reads.c.document, reads.c.number, reads.c.title, reads.c.at)
-        .where(reads.c.claim_id == claim_id)
-        .order_by(reads.c.read_id)
-    ).all()
-    return [Read(**row._asdict()) for row in rows]
-
-
 @router.post(
     "/api/claims/{claim_id}/steps", operation_id="record_step", dependencies=[AGENT]
 )
 def record_step(claim_id: str, step: StepIn, db: Db) -> Step:
     """Add a step to the agent's record of its work on a claim."""
     load_claim(db, claim_id)
-    recorded = add_step(db, claim_id, step.text)
+    recorded = add_step(db, claim_id, step)
     db.commit()
     return recorded
 
@@ -363,7 +359,7 @@ def sign_off_claim(
         )
     set_claim(db, claim_id, signed_off_by=handler.handler_id, signed_off_at=now())
     pay(db, load_claim(db, claim_id))
-    add_step(
+    add_note(
         db, claim_id, f"Signed off by {handler.name} and paid ${claim.payout:,.2f}"
     )
     db.commit()

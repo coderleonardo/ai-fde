@@ -351,13 +351,15 @@ Success criteria:
   - the payment and sign-off, as today
 - The page follows `docs/BRAND.md` in the dashboard's plain words.
 
+Built: a step's detail is typed by its kind in `dashboard/src/api.ts`. The app's own steps (a payment, a failure, a sign-off) are notes, through `api.record_note`. The grep for the old panel finds only docstrings that start "Read".
+
 Success criteria:
 
-- [ ] Vitest tests cover each kind of step, refusals labeled by source, Context used grouping repeated lookups once under their file with its source, and the decision panel with a calculation and the maker.
-- [ ] Backend tests cover a step of each kind round-tripping with its detail, and `list_reads` gone.
-- [ ] Agent tests show a lookup step on the Gateway route named `undercover-context___lookup_term`, and on the direct route `lookup_term`.
-- [ ] `grep -rn "reads\b\|Read\b\|list_reads" src/undercover --include=*.py --include=*.ts --include=*.tsx` finds no trace of the old panel.
-- [ ] `npm run check` is green, with the e2e specs updated for Context used and the full decision record.
+- [x] Vitest tests cover each kind of step, refusals labeled by source, Context used grouping repeated lookups once under their file with its source, and the decision panel with a calculation and the maker.
+- [x] Backend tests cover a step of each kind round-tripping with its detail, and `list_reads` gone.
+- [x] Agent tests show a lookup step on the Gateway route named `undercover-context___lookup_term`, and on the direct route `lookup_term`.
+- [x] `grep -rn "reads\b\|Read\b\|list_reads" src/undercover --include=*.py --include=*.ts --include=*.tsx` finds no trace of the old panel.
+- [x] `npm run check` is green, with the e2e specs updated for Context used and the full decision record.
 
 ### Phase 6: The documents, then the live checks
 

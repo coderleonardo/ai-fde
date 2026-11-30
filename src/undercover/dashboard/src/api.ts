@@ -57,6 +57,10 @@ export interface Claim {
   signed_off_at: string | null;
   evaluation_id: string | null;
   payment_refused_by_gateway: boolean;
+  calculation: Calculation | null;
+  decided_by: string | null;
+  decided_at: string | null;
+  manual_version: string | null;
   payment: Payment | null;
 }
 
@@ -95,19 +99,52 @@ export interface Handler {
   can_approve_over_limit: boolean;
 }
 
-export interface Step {
+/** Where a file in the context layer comes from. */
+export interface Source {
+  system: string;
+  owner: string;
+  reviewed: string;
+}
+
+export interface LookupFile {
+  file: string;
+  source: Source;
+}
+
+export type RefusedBy = "app" | "context" | "gateway" | "memory";
+
+interface StepBase {
   step_id: number;
   at: string;
   text: string;
 }
 
-export type DocumentName = "wording" | "manual";
+/** A step of the agent's work, with a detail shaped by its kind. */
+export type Step = StepBase &
+  (
+    | { kind: "note"; detail: Record<string, never> }
+    | {
+        kind: "tool_call";
+        detail: { tool: string; arguments: Record<string, unknown> };
+      }
+    | {
+        kind: "lookup";
+        detail: { tool: string; looked_up: string; files: LookupFile[] };
+      }
+    | { kind: "memory_search"; detail: { query: string; found: string[] } }
+    | { kind: "memory_save"; detail: { saved: string[] } }
+    | { kind: "refusal"; detail: { by: RefusedBy; tool: string } }
+  );
 
-export interface Read {
-  document: DocumentName;
-  number: number;
-  title: string;
-  at: string;
+export interface CalculationLine {
+  step: string;
+  amount: number;
+}
+
+/** How an approval's payout was worked out, as the payout rules gave it. */
+export interface Calculation {
+  lines: CalculationLine[];
+  payout: number;
 }
 
 export type RunStatus = "running" | "finished" | "stopped" | "failed";
@@ -400,7 +437,6 @@ export const api = {
   claims: () => request<ClaimSummary[]>("/api/claims"),
   claim: (id: string) => request<Claim>(`/api/claims/${id}`),
   steps: (id: string) => request<Step[]>(`/api/claims/${id}/steps`),
-  reads: (id: string) => request<Read[]>(`/api/claims/${id}/reads`),
   policy: (id: string) => request<Policy>(`/api/policies/${id}`),
   customer: (id: string) => request<Customer>(`/api/customers/${id}`),
   me: () => request<Handler>("/api/me"),

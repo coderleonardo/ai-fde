@@ -149,11 +149,11 @@ def advance(
         ):
             for node, values in update.items():
                 if node == "__interrupt__":
-                    api.record_step(claim_id, WAITING)
+                    api.record_note(claim_id, WAITING)
                 for message in (values or {}).get("messages", []):
                     text = describe(message)
                     if text:
-                        api.record_step(claim_id, text)
+                        api.record_note(claim_id, text)
 
     contextvars.Context().run(steps)
 

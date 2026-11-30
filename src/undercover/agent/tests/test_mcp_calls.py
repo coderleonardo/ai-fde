@@ -55,12 +55,9 @@ def test_the_direct_route_reads_the_context_layer(context_url):
     assert found["file"] == "glossary.yaml"
 
 
-def test_the_calls_leave_the_threads_loop_alone(context_url):
-    loop = asyncio.new_event_loop()
-    asyncio.set_event_loop(loop)
-    try:
-        mcp_calls.call(context_url, "get_claim_rules", {}, None)
-        assert asyncio.get_event_loop() is loop
-    finally:
-        asyncio.set_event_loop(None)
-        loop.close()
+def test_the_calls_leave_the_threads_loop_alone(context_url, monkeypatch):
+    def untouched(loop):
+        raise AssertionError("a call set the thread's event loop")
+
+    monkeypatch.setattr(asyncio.events, "set_event_loop", untouched)
+    mcp_calls.call(context_url, "get_claim_rules", {}, None)

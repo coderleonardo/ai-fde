@@ -46,7 +46,6 @@ OPERATIONS = {
     "hold_payment",
     "list_claims",
     "list_evaluations",
-    "list_reads",
     "list_steps",
     "pay_claim",
     "record_decision",

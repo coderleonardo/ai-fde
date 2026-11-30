@@ -2,13 +2,33 @@ import { useEffect, useState } from "react";
 import { useSignedIn } from "./signedIn";
 import {
   api,
+  type Calculation,
   type Claim,
   type Customer,
   type Policy,
-  type Read,
-  type Step,
 } from "./api";
-import { decisionLabels, documentLabels, label, money, when } from "./format";
+import { decisionLabels, label, money, when } from "./format";
+
+function CalculationTable({
+  calculation,
+}: Readonly<{ calculation: Calculation }>) {
+  return (
+    <table aria-label="Calculation">
+      <tbody>
+        {calculation.lines.map((line) => (
+          <tr key={line.step}>
+            <td>{line.step}</td>
+            <td className="amount mono">{money(line.amount)}</td>
+          </tr>
+        ))}
+        <tr className="total">
+          <td>Payout</td>
+          <td className="amount mono">{money(calculation.payout)}</td>
+        </tr>
+      </tbody>
+    </table>
+  );
+}
 
 export function DecisionPanel({ claim }: Readonly<{ claim: Claim }>) {
   return (
@@ -24,6 +44,15 @@ export function DecisionPanel({ claim }: Readonly<{ claim: Claim }>) {
           </p>
           <p>{claim.reasons}</p>
           <p className="note">Policy section: {claim.policy_section}</p>
+          {claim.calculation && (
+            <CalculationTable calculation={claim.calculation} />
+          )}
+          {claim.decided_by && claim.decided_at && (
+            <p className="note">
+              Decided by {claim.decided_by} on {when(claim.decided_at)}, under
+              claims manual version {claim.manual_version}
+            </p>
+          )}
           {claim.payment && (
             <p className="note">
               Paid {money(claim.payment.amount)} on{" "}
@@ -88,46 +117,6 @@ export function SignOff({
           You can't sign off this payout: only a handler who can sign off
           payouts over the limit can, such as a senior claims handler.
         </p>
-      )}
-    </section>
-  );
-}
-
-export function Steps({ steps }: Readonly<{ steps: Step[] }>) {
-  return (
-    <section className="panel" aria-labelledby="steps">
-      <h2 id="steps">Agent steps</h2>
-      {steps.length === 0 ? (
-        <p className="note">The agent hasn't worked on this claim yet.</p>
-      ) : (
-        <ol className="steps">
-          {steps.map((step) => (
-            <li key={step.step_id}>
-              <span className="mono time">{step.at.slice(11, 19)}</span>
-              {step.text}
-            </li>
-          ))}
-        </ol>
-      )}
-    </section>
-  );
-}
-
-export function Reads({ reads }: Readonly<{ reads: Read[] }>) {
-  return (
-    <section className="panel" aria-labelledby="reads">
-      <h2 id="reads">What the agent read</h2>
-      {reads.length === 0 ? (
-        <p className="note">The agent hasn't read any sections yet.</p>
-      ) : (
-        <ol className="steps">
-          {reads.map((read) => (
-            <li key={`${read.at}-${read.document}-${String(read.number)}`}>
-              <span className="note">{documentLabels[read.document]}</span>{" "}
-              {read.title}
-            </li>
-          ))}
-        </ol>
       )}
     </section>
   );

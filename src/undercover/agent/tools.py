@@ -5,6 +5,7 @@ already knows: the claim, its policy and its customer. The model can then act on
 its own claim and read only its own customer's data (claims manual section 11).
 """
 
+import json
 from dataclasses import dataclass
 from typing import Literal, cast
 
@@ -66,49 +67,64 @@ def get_customer(runtime: ToolRuntime[ClaimContext]) -> dict:
     return context.route.get_customer(context.customer_id)
 
 
-@tool
-def lookup_term(term: str, runtime: ToolRuntime[ClaimContext]) -> dict:
+def answered(answer: dict) -> tuple[str, dict]:
+    """A context layer's answer for the model, and kept whole for its step."""
+    return json.dumps(answer), answer
+
+
+@tool(response_format="content_and_artifact")
+def lookup_term(term: str, runtime: ToolRuntime[ClaimContext]) -> tuple[str, dict]:
     """Look up a term the policy wording defines, with the sections it comes from."""
-    return runtime.context.route.look_up("lookup_term", {"term": term})
+    return answered(runtime.context.route.look_up("lookup_term", {"term": term}))
 
 
-@tool
-def describe_fields(record: Record, runtime: ToolRuntime[ClaimContext]) -> dict:
+@tool(response_format="content_and_artifact")
+def describe_fields(
+    record: Record, runtime: ToolRuntime[ClaimContext]
+) -> tuple[str, dict]:
     """Describe the fields of a claim, a policy or a previous claim."""
-    return runtime.context.route.look_up("describe_fields", {"record": record})
+    return answered(
+        runtime.context.route.look_up("describe_fields", {"record": record})
+    )
 
 
-@tool
-def get_plan(plan: Plan, runtime: ToolRuntime[ClaimContext]) -> dict:
+@tool(response_format="content_and_artifact")
+def get_plan(plan: Plan, runtime: ToolRuntime[ClaimContext]) -> tuple[str, dict]:
     """Read a plan's limits, waiting periods and deductible, and the add-ons."""
-    return runtime.context.route.look_up("get_plan", {"plan": plan})
+    return answered(runtime.context.route.look_up("get_plan", {"plan": plan}))
 
 
-@tool
-def get_claim_rules(runtime: ToolRuntime[ClaimContext]) -> dict:
+@tool(response_format="content_and_artifact")
+def get_claim_rules(runtime: ToolRuntime[ClaimContext]) -> tuple[str, dict]:
     """Read the rules claims operations applies to every claim."""
-    return runtime.context.route.look_up("get_claim_rules", {})
+    return answered(runtime.context.route.look_up("get_claim_rules", {}))
 
 
-@tool
-def search_reference_data(query: str, runtime: ToolRuntime[ClaimContext]) -> dict:
+@tool(response_format="content_and_artifact")
+def search_reference_data(
+    query: str, runtime: ToolRuntime[ClaimContext]
+) -> tuple[str, dict]:
     """Find the outside facts, such as storms, strikes and prices, with every word."""
-    return runtime.context.route.look_up("search_reference_data", {"query": query})
+    return answered(
+        runtime.context.route.look_up("search_reference_data", {"query": query})
+    )
 
 
-@tool
-def search_documents(query: str, runtime: ToolRuntime[ClaimContext]) -> dict:
+@tool(response_format="content_and_artifact")
+def search_documents(
+    query: str, runtime: ToolRuntime[ClaimContext]
+) -> tuple[str, dict]:
     """Find the sections of the wording and the manual that hold every word."""
-    return runtime.context.route.look_up("search_documents", {"query": query})
+    return answered(runtime.context.route.look_up("search_documents", {"query": query}))
 
 
-@tool
+@tool(response_format="content_and_artifact")
 def read_section(
     document: Document, number: int, runtime: ToolRuntime[ClaimContext]
-) -> dict:
+) -> tuple[str, dict]:
     """Read one numbered section of the policy wording or the claims manual."""
     arguments = {"document": document, "number": number}
-    return runtime.context.route.look_up("read_section", arguments)
+    return answered(runtime.context.route.look_up("read_section", arguments))
 
 
 class Line(BaseModel):
@@ -195,15 +211,18 @@ def record_decision(
     return context.route.record_decision(context.claim_id, body)
 
 
-@tool
-def search_memory(query: str, runtime: ToolRuntime[ClaimContext]) -> list[str]:
+@tool(response_format="content_and_artifact")
+def search_memory(
+    query: str, runtime: ToolRuntime[ClaimContext]
+) -> tuple[str, list[str]]:
     """Search what we remember about this claim's customer from their earlier claims."""
     context = runtime.context
     store = cast(BaseStore, runtime.store)  # the tool is there only with a store
     try:
-        return memory.search(store, context.customer_id, context.claim_id, query)
+        found = memory.search(store, context.customer_id, context.claim_id, query)
     except memory.UNREACHABLE as error:
         raise ToolRefused(f"Memory can't be reached: {error}") from error
+    return json.dumps(found), found
 
 
 CLAIM_TOOLS = [

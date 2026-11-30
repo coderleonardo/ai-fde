@@ -164,12 +164,57 @@ def test_sign_off_needs_a_claim_waiting_for_it():
 
 def test_steps_are_listed_in_order():
     for text in ["First", "Second"]:
-        client.post(f"{CLAIM}/steps", json={"text": text})
+        client.post(f"{CLAIM}/steps", json={"kind": "note", "text": text, "detail": {}})
     assert [s["text"] for s in client.get(f"{CLAIM}/steps").json()] == [
         "First",
         "Second",
     ]
     assert client.get("/api/claims/CLM-0000/steps").status_code == 404
+
+
+LOOKUP = {
+    "tool": "lookup_term",
+    "looked_up": "The term Carrier",
+    "files": [
+        {
+            "file": "glossary.yaml",
+            "source": {
+                "system": "The policy wording",
+                "owner": "Legal",
+                "reviewed": "2026-09-01",
+            },
+        }
+    ],
+}
+
+
+@pytest.mark.parametrize(
+    ("kind", "detail"),
+    [
+        ("note", {}),
+        (
+            "tool_call",
+            {
+                "tool": "undercover-context___lookup_term",
+                "arguments": {"term": "Carrier"},
+            },
+        ),
+        ("lookup", LOOKUP),
+        ("memory_search", {"query": "earlier claims", "found": ["A fact."]}),
+        ("memory_save", {"saved": ["The claim.", "The decision."]}),
+        ("refusal", {"by": "gateway", "tool": "pay_claim"}),
+    ],
+)
+def test_each_kind_of_step_keeps_its_detail(kind, detail):
+    body = {"kind": kind, "text": "A step", "detail": detail}
+    assert client.post(f"{CLAIM}/steps", json=body).status_code == 200
+    step = client.get(f"{CLAIM}/steps").json()[-1]
+    assert (step["kind"], step["detail"]) == (kind, detail)
+
+
+def test_a_step_of_an_unknown_kind_is_refused():
+    body = {"kind": "reading", "text": "A step", "detail": {}}
+    assert client.post(f"{CLAIM}/steps", json=body).status_code == 422
 
 
 def release():

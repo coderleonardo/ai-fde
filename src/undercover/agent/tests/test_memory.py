@@ -23,8 +23,8 @@ def get(claim_id: str) -> dict:
     return client.get(f"/api/claims/{claim_id}").json()
 
 
-def steps(claim_id: str) -> list[str]:
-    return [s["text"] for s in client.get(f"/api/claims/{claim_id}/steps").json()]
+def all_steps(claim_id: str) -> list[dict]:
+    return client.get(f"/api/claims/{claim_id}/steps").json()
 
 
 @pytest.fixture
@@ -65,9 +65,8 @@ def test_a_decision_saves_the_claim_and_the_decision(remembered, models):
     assert claim["story"] not in told
     assert all(d["content"] not in told for d in claim["documents"])
     assert decided.startswith("Decision on CLM-1005: decline, payout $0.00")
-    assert any(
-        s.startswith("Saved to memory: Claim CLM-1005") for s in steps("CLM-1005")
-    )
+    saves = [s for s in all_steps("CLM-1005") if s["kind"] == "memory_save"]
+    assert [s["detail"]["saved"] for s in saves] == [[told, decided]]
 
 
 def test_nothing_is_saved_for_a_claim_the_check_referred(remembered, models, checks):

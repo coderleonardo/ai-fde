@@ -11,7 +11,9 @@ GUARDS = {auth.the_agent, auth.agent_or_handler, auth.signed_in}
 
 
 def step(headers: dict[str, str]):
-    return client.post(STEP, json={"text": "A step"}, headers=headers)
+    return client.post(
+        STEP, json={"kind": "note", "text": "A step", "detail": {}}, headers=headers
+    )
 
 
 def test_an_agent_route_needs_the_right_key():

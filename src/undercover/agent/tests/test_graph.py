@@ -93,7 +93,7 @@ def test_a_stopped_claim_carries_on_from_its_last_step(models):
     assert claim["decision"] == "decline"
     assert claim["failures"] == 0
     assert claim["thread_id"] == THREAD
-    assert steps().count("Calling get_claim({})") == 1
+    assert steps().count("Called get_claim({})") == 1
 
 
 def test_a_claim_that_fails_with_an_error_starts_afresh(models):

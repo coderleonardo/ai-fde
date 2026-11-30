@@ -22,6 +22,12 @@ def steps(claim_id: str = CLAIM) -> list[str]:
     return [s["text"] for s in client.get(f"/api/claims/{claim_id}/steps").json()]
 
 
+def refused_by(claim_id: str = CLAIM) -> list[str]:
+    """Whose each refusal on the claim was."""
+    found = client.get(f"/api/claims/{claim_id}/steps").json()
+    return [s["detail"]["by"] for s in found if s["kind"] == "refusal"]
+
+
 @pytest.fixture
 def gateway(monkeypatch) -> StandInGateway:
     """Put the agent on the Gateway, with a stand-in answering its tools."""
@@ -64,7 +70,7 @@ def test_the_models_tools_go_through_the_gateway(gateway, models):
         "undercover-app___record_decision",
         "undercover-app___pay_claim",
     ]
-    assert "Calling undercover-app___get_policy({})" in steps()
+    assert "Called undercover-app___get_policy({})" in steps()
 
 
 def test_both_routes_give_the_model_the_same_answers(gateway, models, monkeypatch):
@@ -104,7 +110,7 @@ def test_an_app_refusal_reaches_the_model_on_each_route(
     assert refusal.status == "error"
     assert "Claims manual section 14: a refer has a payout of 0" in refusal.text
     assert get()["decision"] == "refer"
-    assert any(s.startswith("Refused by the app:") for s in steps())
+    assert refused_by() == ["app"]
 
 
 def test_a_tool_the_gateway_refuses_is_recorded_and_the_work_goes_on(gateway, models):
@@ -116,7 +122,7 @@ def test_a_tool_the_gateway_refuses_is_recorded_and_the_work_goes_on(gateway, mo
     assert isinstance(refusal, ToolMessage)
     assert refusal.status == "error"
     assert "Tool Execution Denied" in refusal.text
-    assert any(s.startswith("Refused by the Gateway: ") for s in steps())
+    assert refused_by() == ["gateway"]
 
 
 def test_a_payment_the_gateway_refuses_waits_for_a_sign_off(gateway, models):
@@ -128,7 +134,7 @@ def test_a_payment_the_gateway_refuses_waits_for_a_sign_off(gateway, models):
     assert claim["status"] == "awaiting_signoff"
     assert claim["payment_refused_by_gateway"] is True
     assert claim["payment"] is None
-    assert any(s.startswith("Refused by the Gateway: ") for s in steps())
+    assert refused_by() == ["gateway"]
 
     signed = client.post(f"/api/claims/{CLAIM}/sign-off", headers=as_handler())
     assert signed.status_code == 200
@@ -142,5 +148,39 @@ def test_a_lookup_goes_to_the_context_target(gateway, models):
     models(llm)
     harness.run_claim(CLAIM, "thread-1")
     assert "undercover-context___lookup_term" in gateway.called
-    assert 'Calling undercover-context___lookup_term({"term": "carrier"})' in steps()
+    assert 'Called undercover-context___lookup_term({"term": "carrier"})' in steps()
     assert '"file": "glossary.yaml"' in llm.seen[1][-1].text
+
+
+@pytest.mark.parametrize(
+    ("on_gateway", "name"),
+    [(True, "undercover-context___lookup_term"), (False, "lookup_term")],
+)
+def test_a_lookup_is_a_step_with_where_it_came_from(
+    on_gateway, name, models, monkeypatch
+):
+    if on_gateway:
+        monkeypatch.setenv("UNDERCOVER_GATEWAY_URL", GATEWAY)
+        monkeypatch.setattr(mcp_calls, "call", StandInGateway().call)
+    llm = stub(
+        ("lookup_term", {"term": "Carrier"}),
+        ("search_documents", {"query": "deductible"}),
+        decision("decline", 0),
+    )
+    models(llm)
+    harness.run_claim(CLAIM, "thread-1")
+    found = client.get(f"/api/claims/{CLAIM}/steps").json()
+    calls = [s["detail"]["tool"] for s in found if s["kind"] == "tool_call"]
+    assert calls[0] == name
+    lookups = [s for s in found if s["kind"] == "lookup"]
+    assert [s["text"] for s in lookups] == [
+        "The term Carrier",
+        'The documents on "deductible"',
+    ]
+    term, search = (s["detail"] for s in lookups)
+    assert [f["file"] for f in term["files"]] == ["glossary.yaml"]
+    assert term["files"][0]["source"]["owner"] == "Legal"
+    assert {f["file"] for f in search["files"]} == {
+        "policy_wording.md",
+        "claims_manual.md",
+    }

@@ -82,8 +82,8 @@ def test_steps_are_recorded_in_order(run):
     run(stub(read("manual", 99)))
     assert steps()[:4] == [
         "Security check: no instructions. The customer only describes the loss.",
-        'Calling read_section({"document": "manual", "number": 99})',
-        "Refused by the context layer: No section 99 in the manual. It has: "
+        'Called read_section({"document": "manual", "number": 99})',
+        "No section 99 in the manual. It has: "
         + "; ".join(s["title"] for s in files.SECTIONS if s["document"] == "manual"),
         "Finished: Done.",
     ]

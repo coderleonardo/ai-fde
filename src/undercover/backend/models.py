@@ -161,14 +161,22 @@ class Handler(BaseModel):
     can_approve_over_limit: bool
 
 
-class Step(BaseModel):
-    step_id: int
-    at: str
-    text: str
+# A note is any step without a kind of its own, such as the check's result or a
+# payment; a lookup is one in the context layer.
+StepKind = Literal[
+    "note", "tool_call", "lookup", "memory_search", "memory_save", "refusal"
+]
 
 
 class StepIn(BaseModel):
+    kind: StepKind
     text: str
+    detail: dict
+
+
+class Step(StepIn):
+    step_id: int
+    at: str
 
 
 class DecisionIn(BaseModel):
@@ -185,13 +193,6 @@ class PaymentIn(BaseModel):
 
 class StartIn(BaseModel):
     thread_id: str
-
-
-class Read(BaseModel):
-    number: int
-    title: str
-    document: str
-    at: str
 
 
 class ReleaseIn(BaseModel):

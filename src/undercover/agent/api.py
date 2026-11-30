@@ -85,8 +85,14 @@ def start_claim(claim_id: str, thread_id: str) -> dict:
     return request("POST", f"/api/claims/{claim_id}/start", body)
 
 
-def record_step(claim_id: str, text: str) -> dict:
-    return request("POST", f"/api/claims/{claim_id}/steps", {"text": text})
+def record_step(claim_id: str, kind: str, text: str, detail: dict) -> dict:
+    body = {"kind": kind, "text": text, "detail": detail}
+    return request("POST", f"/api/claims/{claim_id}/steps", body)
+
+
+def record_note(claim_id: str, text: str) -> dict:
+    """Record a step with no kind of its own, such as the check's result."""
+    return record_step(claim_id, "note", text, {})
 
 
 def record_decision(claim_id: str, decision: dict) -> dict:

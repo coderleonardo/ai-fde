@@ -350,6 +350,27 @@ select {
   color: var(--muted);
 }
 
+.refused {
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--raspberry);
+  color: #fff;
+  font-weight: 700;
+}
+
+.context-file h3 {
+  margin: 12px 0 0;
+}
+
+.context-file ul {
+  margin: 4px 0 0;
+  padding-left: 20px;
+}
+
+tr.total td {
+  font-weight: 700;
+}
+
 dl {
   display: grid;
   grid-template-columns: max-content 1fr;

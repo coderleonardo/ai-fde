@@ -96,3 +96,46 @@ test("the configuration shows version 1 read only, in place of the instructions"
     page.getByRole("list", { name: "Changes to the instructions" }),
   ).toBeVisible();
 });
+
+test("a claim shows the context the agent used and its whole decision", async ({
+  page,
+  request,
+}) => {
+  const source = {
+    system: "The policy wording",
+    owner: "Legal",
+    reviewed: "2026-09-01",
+  };
+  for (const text of ["The term Carrier", "The term Carrier"]) {
+    const step = await request.post("/api/claims/CLM-1012/steps", {
+      data: {
+        kind: "lookup",
+        text,
+        detail: {
+          tool: "lookup_term",
+          looked_up: text,
+          files: [{ file: "glossary.yaml", source }],
+        },
+      },
+    });
+    expect(step.ok()).toBe(true);
+  }
+  await request.post("/api/claims/CLM-1012/steps", {
+    data: {
+      kind: "refusal",
+      text: "Tool Execution Denied",
+      detail: { by: "gateway", tool: "pay_claim" },
+    },
+  });
+  await decide(request, "CLM-1012", "approve", 120);
+  await page.goto("/#/claims/CLM-1012");
+  await expect(
+    page
+      .getByRole("list", { name: "Looked up in glossary.yaml" })
+      .getByRole("listitem"),
+  ).toHaveText(["The term Carrier"]);
+  await expect(page.getByText("Refused by the Gateway")).toBeVisible();
+  const calculation = page.getByRole("table", { name: "Calculation" });
+  await expect(calculation.getByText("Payout")).toBeVisible();
+  await expect(page.getByText(/Decided by UnderCover Agent/)).toBeVisible();
+});
