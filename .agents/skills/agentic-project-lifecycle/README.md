@@ -1,12 +1,12 @@
-# agentic-project-lifecycle — an Agent Skill
+# agentic-project-lifecycle, an Agent Skill
 
 A reusable [Agent Skill](https://agentskills.io) that guides a coding agent through
-**planning, building or refactoring a generative-AI / agentic-AI project** — from "should
+planning, building or refactoring a generative-AI / agentic-AI project, from "should
 this even be an agent?" to handover. It makes the agent run discovery, ask the right
 questions, apply the right guardrails, and produce a plan you approve before any code is
 written. For an existing project, it assesses the code and measures today's behaviour first.
 
-> **Credit:** the framework and its worked example are distilled from Ed Donner's course
+> Credit: the framework and its worked example are distilled from Ed Donner's course
 > *"AI FDE: The Forward Deployed Engineer & Agentic AI Architect"*
 > ([edwarddonner.com](https://edwarddonner.com/)). This skill packages those ideas for
 > reuse.
@@ -15,17 +15,17 @@ written. For an existing project, it assesses the code and measures today's beha
 
 When you start (or review) an AI-agent / LLM / RAG project, the skill has the agent:
 
-- **Decide whether an agent is the right tool** — reject "an Agent for X" with no
+- Decide whether an agent is the right tool: reject "an Agent for X" with no
   measurable problem; try a non-agent baseline first.
-- **Run discovery by asking** a focused question bank (including the committee's three
+- Run discovery by asking a focused question bank (including the committee's three
   questions: data, autonomy, accountability) instead of assuming.
-- **Walk 8 phases** — discovery → design → harness → evals → durable state & human-in-the-
-  loop → security → deploy → handover — each with a go/no-go gate.
-- **Set up the `docs/` scaffolding** with clear ownership: which documents a human seeds
+- Walk 8 phases (discovery, design, harness, evals, durable state and human-in-the-loop,
+  security, deploy, handover), each with a go/no-go gate.
+- Set up the `docs/` scaffolding with clear ownership: which documents a human seeds
   (spec, brand, briefs) vs. which the agent drafts, and the approval gates between them.
-- **Write a reviewable plan** from a template, and **stop for your approval before
-  building.**
-- **Use idiomatic code patterns** per phase (the agent loop, tools, structured output,
+- Write a reviewable plan from a template, and stop for your approval before
+  building.
+- Use idiomatic code patterns per phase (the agent loop, tools, structured output,
   agentic RAG, the eval harness with a cost matrix and Cohen's kappa, a durable LangGraph
   graph with human-in-the-loop, guardrails, the autonomy map).
 
@@ -34,9 +34,9 @@ When you start (or review) an AI-agent / LLM / RAG project, the skill has the ag
 A skill is just a folder with a `SKILL.md`. Drop this folder into the skills directory your
 agent scans:
 
-- **VS Code (GitHub Copilot) / the open Agent Skills convention:** `.agents/skills/`
-- **Claude Code:** `.claude/skills/` (or your configured skills path)
-- **Other agents:** wherever that client discovers skills
+- VS Code (GitHub Copilot) and the open Agent Skills convention: `.agents/skills/`
+- Claude Code: `.claude/skills/` (or your configured skills path)
+- Other agents: wherever that client discovers skills
 
 ```bash
 # example: into a project's .agents/skills/
@@ -73,10 +73,10 @@ approved.
 | `references/code-patterns.md` | the agent | Idiomatic code per phase |
 | `assets/PLAN_TEMPLATE.md` | the agent | The plan it fills in for your review |
 | `evals/evals.json` | maintainers | Test prompts, expected outputs and assertions |
-| `README.md` | **you** | This file |
-| `LICENSE` | — | MIT |
+| `README.md` | you | This file |
+| `LICENSE` | Licence | MIT |
 
-The `references/` and `assets/` files are loaded by the agent **on demand**
+The `references/` and `assets/` files are loaded by the agent on demand
 (progressive disclosure), so `SKILL.md` stays small.
 
 ## Testing the skill
@@ -96,4 +96,4 @@ is reusable; adapt the libraries and the example domain (a claims agent) to your
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE).

@@ -1,4 +1,4 @@
-# W1D1 — Path to FDE
+# W1D1: Path to FDE
 
 > What a Forward Deployed Engineer is, the disciplines it combines, and the setup that
 > gets you building from day one.
@@ -16,39 +16,40 @@ By the end of the day you can:
 
 ### Why the role matters
 
-The course opens with the market for it: an estimated **~30,000 job openings globally**,
-salaries up to **$400,000**, and over **$1M** of potential upside for a senior top
-performer.
+The course opens with the market for it: an estimated ~30,000 job openings globally,
+salaries up to $400,000, and over $1M of potential upside for a senior top performer.
 
 ### The FDE role
 
-- **Classical FDE (Palantir, 2007):** engineers embedded on-site with a customer to make
-  the platform work. Term credited to Palantir CTO Shyam Sankar.
-- **OpenAI's narrow definition:** applied AI engineers embedded with customers to build
-  on the lab's models. In **May 2026** OpenAI launched a company to embed "FDEs into
-  organizations working on complex problems in demanding environments."
-- **The broader, practical definition used in the course:** an applied AI engineer who
-  solves commercial problems by **selecting, applying and deploying LLMs and agents** —
-  what we used to call an AI Solutions Architect.
+The term has a few readings, which we lay out in order of how they appeared:
 
-### What it takes — three disciplines + two kinds of experience
+- Classical FDE (Palantir, 2007): engineers embedded on-site with a customer to make the
+  platform work. The term is credited to Palantir CTO Shyam Sankar.
+- OpenAI's narrow definition: applied AI engineers embedded with customers to build on
+  the lab's models. In May 2026 OpenAI launched a company to embed "FDEs into
+  organizations working on complex problems in demanding environments."
+- The broader, practical definition we use in the course: an applied AI engineer who
+  solves commercial problems by selecting, applying and deploying LLMs and agents, which
+  is what we used to call an AI Solutions Architect.
+
+### What it takes: three disciplines and two kinds of experience
 
 | Discipline | Covered in | Example topics |
 |---|---|---|
-| **AI Engineering** | Week 1 | agent loops, model selection, coding agents, token cost, harness engineering |
-| **AI Architecture** | Week 2 | system design, evals, observability, RAG, memory, durable state, swarms |
-| **Forward Deployed Engineering** | Week 3 | discovery, governance, security, integrations, deployment, handover |
+| AI Engineering | Week 1 | agent loops, model selection, coding agents, token cost, harness engineering |
+| AI Architecture | Week 2 | system design, evals, observability, RAG, memory, durable state, swarms |
+| Forward Deployed Engineering | Week 3 | discovery, governance, security, integrations, deployment, handover |
 
-Two areas of hands-on experience employers look for:
+Employers look for two areas of hands-on experience:
 
-1. **Solved a real-world business problem** with LLMs/agents.
-2. **Delivered to a customer** on a technical project.
+1. Solved a real-world business problem with LLMs/agents.
+2. Delivered to a customer on a technical project.
 
-On the course you do both: you automate travel claims for the fictional insurer
-**UnderCover**, then take it from pilot to production handover.
+On the course we do both: we automate travel claims for the fictional insurer
+UnderCover, then take it from pilot to production handover.
 
-A review of **316 job adverts from 184 employers** (FDE, AI Architect and related roles)
-shows how often each of the five areas is named:
+We looked at a review of 316 job adverts from 184 employers (FDE, AI Architect and
+related roles), which shows how often each of the five areas is named:
 
 | Area | Share of adverts |
 |---|---|
@@ -58,8 +59,8 @@ shows how often each of the five areas is named:
 | AI Architecture | 79% |
 | Delivered to customers | 78% |
 
-**41%** of adverts mention all five areas and **48%** mention four — so nine in ten name
-at least four of the five.
+We see that 41% of adverts mention all five areas and 48% mention four, so nine in ten
+name at least four of the five.
 
 ### Agent from first principles
 
@@ -69,18 +70,18 @@ The "instant gratification" demo is the mental model for everything that follows
 Agent = Model + Tool + Loop   (to achieve a goal)
 ```
 
-### The tools you install
+### The tools we install
 
-VS Code, Git, Node (for coding agents / MCP servers) and **uv** (Python + packages).
-The project uses **OpenRouter** as the model platform, with your key in `.env`.
+We install VS Code, Git, Node (for coding agents / MCP servers) and uv (Python plus
+packages). The project uses OpenRouter as the model platform, with our key in `.env`.
 
 ## Best-practice example
 
-### Example 1 — The minimal "model + tool + loop" agent, in the repo's own style
+### Example 1: The minimal "model + tool + loop" agent, in the repo's own style
 
 This is the first-principles idea from the opener, written the way the UnderCover agent
 is actually wired in [`src/undercover/agent/harness.py`](../../../../src/undercover/agent/harness.py): `create_agent` over
-OpenRouter, a `@tool`, and `.invoke()` running the loop. It's the smallest thing that is
+OpenRouter, a `@tool`, and `.invoke()` running the loop. It is the smallest thing that is
 still idiomatic for this repo.
 
 ```python
@@ -115,10 +116,10 @@ result = agent.invoke({"messages": [{"role": "user", "content": "What's the limi
 print(result["messages"][-1].text)
 ```
 
-Why this is the recommended shape: the **model**, the **tool** and the **loop**
-(`create_agent` + `invoke`) are separated, the key is read from the environment (never
-hard-coded), and `MODEL_NAME` lets you swap to `openrouter/free` for the free route —
-exactly the switch the real `src/undercover/agent/harness.py` supports.
+We recommend this shape because the model, the tool and the loop (`create_agent` plus
+`invoke`) are separated, the key is read from the environment and never hard-coded, and
+`MODEL_NAME` lets us swap to `openrouter/free` for the free route, which is exactly the
+switch the real `src/undercover/agent/harness.py` supports.
 
 ## UnderCover connection
 
@@ -131,12 +132,12 @@ exactly the switch the real `src/undercover/agent/harness.py` supports.
 
 ## Pitfalls & best practices
 
-- **Do** keep the model, tools and loop separable — it's what makes the agent testable
-  and swappable.
-- **Do** read keys from `.env` / environment; never commit secrets.
-- **Don't** over-invest in a framework choice on day one — a model, a tool and a loop is
-  the whole idea; frameworks just remove boilerplate.
-- **Do** budget: ~$10 typical spend, $0 on the free route (`openrouter/free`).
+- Keep the model, tools and loop separable: this is what makes the agent testable and
+  swappable.
+- Read keys from `.env` / environment, and never commit secrets.
+- Do not over-invest in a framework choice on day one. A model, a tool and a loop is the
+  whole idea, and frameworks just remove boilerplate.
+- Budget for it: around $10 typical spend, $0 on the free route (`openrouter/free`).
 
 ## References
 

@@ -12,7 +12,7 @@ metadata:
 # Building a generative-AI project
 
 A reusable method for taking an agentic/LLM project from an idea to production. Apply it
-across the **whole** development process: run discovery first, design the smallest thing
+across the whole development process: run discovery first, design the smallest thing
 that works, then layer in evaluation, durability, security and deployment. Produce a plan
 the human reviews before any build.
 
@@ -21,32 +21,32 @@ the human reviews before any build.
 > concepts and the worked example (a claims agent) originate there; this skill packages
 > them for reuse.
 
-Ground every answer in the user's actual project — do not invent requirements. Where a
-fact is unknown, **ask** (see the question bank) rather than assume.
+Ground every answer in the user's actual project; do not invent requirements. Where a
+fact is unknown, ask (see the question bank) rather than assume.
 
 ## How to use this skill
 
-1. **Classify the request.** New project / feature → start at Phase 0. **Refactoring,
-   re-architecting or hardening an existing project → do the assessment in "Existing
-   project" below first**, then continue from step 2 with its findings.
-2. **Run discovery by asking questions**, not by guessing. Read
+1. Classify the request. A new project or feature starts at Phase 0. For refactoring,
+   re-architecting or hardening an existing project, do the assessment in "Existing
+   project" below first, then continue from step 2 with its findings.
+2. Run discovery by asking questions, not by guessing. Read
    `references/discovery-questions.md` and ask the ones that aren't already answered.
    Always get specific answers to the committee's three questions (data, autonomy,
-   accountability) before proposing anything that ships. **Check the lethal trifecta in
-   your first reply:** if the project reads private data, ingests untrusted content
+   accountability) before proposing anything that ships. Check the lethal trifecta in
+   your first reply: if the project reads private data, ingests untrusted content
    (emails, uploads, web pages, tool results) and can send anything out, say so up front,
    name prompt injection as the attack, and ask which leg can be removed.
-3. **Set up the project documents** (see "Set up the project documents" below and
-   `references/project-docs.md`). Confirm the **human-seeded** docs (`SPEC.md`, `BRAND.md`,
-   the build brief) exist and are approved; draft the **agent-owned** ones (tech stack,
+3. Set up the project documents (see "Set up the project documents" below and
+   `references/project-docs.md`). Confirm the human-seeded docs (`SPEC.md`, `BRAND.md`,
+   the build brief) exist and are approved; draft the agent-owned ones (tech stack,
    standards, process) for the human to review. If a human-seeded doc is missing, stop and
-   ask — don't invent it.
-4. **Walk the phases in order.** For the depth of any phase, read `references/phases.md`.
-5. **Check each phase's go/no-go gate** in `references/checklists.md` before moving on.
-6. **Write the plan, then stop for approval.** Fill `assets/PLAN_TEMPLATE.md` and follow
-   the plan → approve → implement gate (defined once, under "Set up the project
+   ask; don't invent it.
+4. Walk the phases in order. For the depth of any phase, read `references/phases.md`.
+5. Check each phase's go/no-go gate in `references/checklists.md` before moving on.
+6. Write the plan, then stop for approval. Fill `assets/PLAN_TEMPLATE.md` and follow
+   the plan, approve and implement gate (defined once, under "Set up the project
    documents").
-7. **Revisit** as the build proceeds — update `STATUS.md`, and measure at handover the
+7. Revisit as the build proceeds: update `STATUS.md`, and measure at handover the
    evals you defined in discovery.
 
 ## Existing project (refactor, re-architect, harden)
@@ -54,106 +54,107 @@ fact is unknown, **ask** (see the question bank) rather than assume.
 The framework applies to an existing system, but you start from what's there, not a blank
 page. Read `references/existing-project.md` and follow its steps:
 
-1. **Assess before changing anything.** Map the code (entry points, model calls, tools,
+1. Assess before changing anything. Map the code (entry points, model calls, tools,
    state, side effects, where business rules live) and record the gaps against each phase
    as findings. Change no code during the assessment.
-2. **Measure today's behaviour as the baseline.** Run it on real or held-out cases and
+2. Measure today's behaviour as the baseline. Run it on real or held-out cases and
    record the numbers. A refactor that can't show it's better than the baseline isn't done.
-3. **Pin behaviour down with tests first**, so the refactor can be shown not to break what
+3. Pin behaviour down with tests first, so the refactor can be shown not to break what
    already works.
-4. **Reconstruct missing documents from the code** as drafts the human confirms; never
+4. Reconstruct missing documents from the code as drafts the human confirms; never
    overwrite existing ones.
-5. **Plan the refactor in small, reversible phases**, ordered by risk (security and
+5. Plan the refactor in small, reversible phases, ordered by risk (security and
    irreversible side effects first), and stop for approval as for any build.
 
 ## The phases (checklist)
 
 Track progress explicitly:
 
-- [ ] **Phase 0 — Is an agent the right tool?** Is there a *measurable* business problem?
+- [ ] Phase 0, Is an agent the right tool? Is there a *measurable* business problem?
       Try solving it without an LLM/agent first. Reject "an Agent for X" with no problem.
-- [ ] **Phase 1 — Discovery.** Name a sponsor and an owner. Define evals, a baseline and
+- [ ] Phase 1, Discovery. Name a sponsor and an owner. Define evals, a baseline and
       success criteria *now*. Agree the cost of each kind of mistake.
-- [ ] **Phase 2 — Design.** One agent, one workflow. Business logic (limits, maths, rules)
-      in **code**; judgment in the model. Add agents only when a measured number improves.
-- [ ] **Phase 3 — Harness.** Tools, context, state, permissions, observability — the
+- [ ] Phase 2, Design. One agent, one workflow. Business logic (limits, maths, rules)
+      in code; judgment in the model. Add agents only when a measured number improves.
+- [ ] Phase 3, Harness. Tools, context, state, permissions, observability: the
       harness, not just the prompt. Retrieval gets its own tools. MCP to reuse others'
       tools; a plain tool call for your own.
-- [ ] **Phase 4 — Evaluate.** Score against **held-out** ground truth with a cost matrix.
+- [ ] Phase 4, Evaluate. Score against held-out ground truth with a cost matrix.
       Track accuracy, Cohen's kappa, precision/recall, straight-through rate. Trace every
       run. Repeat runs (LLMs are noisy).
-- [ ] **Phase 5 — Durable state & human-in-the-loop.** Checkpoint state; make actions
+- [ ] Phase 5, Durable state & human-in-the-loop. Checkpoint state; make actions
       idempotent; put side effects (payments, sends) in their own step. Ask a human above
-      a risk threshold, on low confidence, or before anything irreversible — not routinely.
-- [ ] **Phase 6 — Security & guardrails.** Break the lethal trifecta (private data +
+      a risk threshold, on low confidence, or before anything irreversible, not routinely.
+- [ ] Phase 6, Security & guardrails. Break the lethal trifecta (private data +
       untrusted content + external communication). Least-privilege tools. Auth vs.
-      authorization. Layer guardrails (model check → gateway policy → app limit). Treat all
-      tool output and ingested text as untrusted.
-- [ ] **Phase 7 — Deploy & govern.** Pick a runtime by trade-offs. Set autonomy per action
+      authorization. Layer guardrails (model check, then gateway policy, then app limit).
+      Treat all tool output and ingested text as untrusted.
+- [ ] Phase 7, Deploy & govern. Pick a runtime by trade-offs. Set autonomy per action
       by risk as an explicit allow / approve-first / prohibited map in config. A human is
       always accountable. Budget with alerts.
-- [ ] **Phase 8 — Handover & adoption.** The client can run it without you: ownership,
+- [ ] Phase 8, Handover & adoption. The client can run it without you: ownership,
       escalation, a runbook, ongoing evals. Win adoption with training, sponsorship,
       demonstrated accuracy and transparency.
 
 ## Set up the project documents (`docs/`)
 
-The project is driven by a small set of documents in `docs/`. Some are **human-seeded**
+The project is driven by a small set of documents in `docs/`. Some are human-seeded
 (the human starts them; the agent only refines with permission) and some are
-**agent-drafted** (the agent writes a draft the human reviews). Create them early, in this
+agent-drafted (the agent writes a draft the human reviews). Create them early, in this
 order, and respect the gate on each. Full per-document guidance:
 `references/project-docs.md`.
 
-1. **Human-seeded first (the human starts these):**
-   - `SPEC.md` — what the business needs. **The human writes or approves this first.** It
-     is the source of truth; everything else derives from it. If it's missing, **stop and
-     ask the human to provide it** (you may offer a draft from discovery, but they own it).
-   - `BRAND.md` — the look and voice (names, tone, colours). Human-seeded; the agent can
+1. Human-seeded first (the human starts these):
+   - `SPEC.md`, what the business needs. The human writes or approves this first. It
+     is the source of truth; everything else derives from it. If it's missing, stop and
+     ask the human to provide it (you may offer a draft from discovery, but they own it).
+   - `BRAND.md`, the look and voice (names, tone, colours). Human-seeded; the agent can
      draft from any brand assets the human gives, then the human confirms.
-   - Per-build **briefs** (e.g. `HARNESS.md`, `DURABLE.md`, `IMPROVE.md`, `SECURE.md`) —
-     each is the customer's requirements for one build. **Human-provided**; the agent does
+   - Per-build briefs (e.g. `HARNESS.md`, `DURABLE.md`, `IMPROVE.md`, `SECURE.md`),
+     each the customer's requirements for one build. Human-provided; the agent does
      not invent scope. Copy the brief into `docs/` only when the human says to start that
      build.
-2. **Agent-drafted, human-approved:**
-   - `TECH_STACK.md`, `CODE_STANDARDS.md`, `PROCESS.md` — the agent drafts from the human's
+2. Agent-drafted, human-approved:
+   - `TECH_STACK.md`, `CODE_STANDARDS.md`, `PROCESS.md`, the agent drafts from the human's
      stated intent; the human reviews and edits. These set the rules the agent then follows.
-   - `PLAN_<NAME>.md` — the plan for a build (from `assets/PLAN_TEMPLATE.md`). The agent
-     writes it and **stops for the human to approve before implementing** (see below).
-   - `STATUS.md` — what's built and how to run it. The agent keeps this current.
+   - `PLAN_<NAME>.md`, the plan for a build (from `assets/PLAN_TEMPLATE.md`). The agent
+     writes it and stops for the human to approve before implementing (see below).
+   - `STATUS.md`, what's built and how to run it. The agent keeps this current.
 
-**The plan → verify → implement gate (use for every build):**
-- On "plan <the work>", write `docs/PLAN_<NAME>.md` and **write no code**. Split the work
+The plan, verify and implement gate (use for every build):
+
+- On "plan <the work>", write `docs/PLAN_<NAME>.md` and write no code. Split the work
   into phases, each with checkbox success criteria you can verify.
-- **Stop and wait for the human to review and approve the plan.** This is a required human
-  verification gate — do not start building unseen.
+- Stop and wait for the human to review and approve the plan. This is a required human
+  verification gate; do not start building unseen.
 - On "implement the plan", build each phase in order, tick its criteria, update
   `STATUS.md`, and keep the human's checks green.
 
-**Improving a human-seeded doc with an agent:** never silently rewrite `SPEC.md`,
-`BRAND.md` or a brief. Propose changes as a diff, explain why, and let the human accept —
-the human owns intent; the agent sharpens wording, fills gaps it flags, and keeps the docs
+Improving a human-seeded doc with an agent: never silently rewrite `SPEC.md`,
+`BRAND.md` or a brief. Propose changes as a diff, explain why, and let the human accept.
+The human owns intent; the agent sharpens wording, fills gaps it flags, and keeps the docs
 consistent with the build.
 
 ## The committee's three questions (ask on every project)
 
-Before anything ships, have **specific** answers — vague answers ("the data we need")
+Before anything ships, have specific answers. Vague answers ("the data we need")
 don't pass:
 
-1. **Data** — exactly what leaves your systems? Minimised to the task, encrypted, vendor
+1. Data, exactly what leaves your systems? Minimised to the task, encrypted, vendor
    vetted (SOC 2, "not used for training" setting)?
-2. **Autonomy** — what runs unattended, above what threshold, monitored how?
-3. **Accountability** — who owns errors, and what's the plan when they recur?
+2. Autonomy, what runs unattended, above what threshold, monitored how?
+3. Accountability, who owns errors, and what's the plan when they recur?
 
 ## Core principles (apply throughout)
 
-- **Measurable problem first, non-agent baseline first.** Automation (cheaper) →
-  acceleration (faster) → differentiation (new things).
-- **Business logic in code, judgment in the model.** Never let the model do deterministic
+- Measurable problem first, non-agent baseline first. Automation (cheaper), then
+  acceleration (faster), then differentiation (new things).
+- Business logic in code, judgment in the model. Never let the model do deterministic
   maths or enforce limits.
-- **Evals first.** Define them in discovery; measure them at handover; decide on held-out
+- Evals first. Define them in discovery; measure them at handover; decide on held-out
   data so you don't overfit.
-- **A human is always accountable — never the model.**
-- **Start as simple as possible.** Add agents, memory, sub-agents only when a number
+- A human is always accountable, never the model.
+- Start as simple as possible. Add agents, memory, sub-agents only when a number
   justifies it. Expect to redesign within a year.
 
 ## Output: the plan
@@ -165,19 +166,19 @@ build with per-phase success criteria.
 
 ## When to read the reference files
 
-- `references/phases.md` — the depth of any phase (what to decide, how, with worked
+- `references/phases.md`, the depth of any phase (what to decide, how, with worked
   examples). Read the section for the phase you're in.
-- `references/discovery-questions.md` — the full question bank. Read before/while running
+- `references/discovery-questions.md`, the full question bank. Read before or while running
   discovery, and whenever an answer is missing.
-- `references/checklists.md` — the go/no-go gate for each phase. Read before leaving a
+- `references/checklists.md`, the go/no-go gate for each phase. Read before leaving a
   phase.
-- `references/project-docs.md` — how to set up the `docs/` documents: which are
+- `references/project-docs.md`, how to set up the `docs/` documents: which are
   human-seeded vs. agent-drafted, the verification gates, and how to improve each safely.
   Read when creating or changing the project's documents.
-- `references/existing-project.md` — how to assess an existing system, measure its
+- `references/existing-project.md`, how to assess an existing system, measure its
   baseline, pin its behaviour with tests, reconstruct its documents and plan a safe
   refactor. Read before changing an existing project.
-- `references/code-patterns.md` — idiomatic code examples per phase (the agent, tools,
+- `references/code-patterns.md`, idiomatic code examples per phase (the agent, tools,
   structured output, agentic RAG, the eval harness with a cost matrix and kappa, a durable
   LangGraph graph with HITL, guardrails, the autonomy map). Read when writing code for a
   phase.
@@ -185,7 +186,7 @@ build with per-phase success criteria.
 ## Gotchas
 
 - "Build an agent" is not a goal. If there's no measurable problem, or a non-agent
-  solution is cheaper and good enough, say so — don't build the agent.
+  solution is cheaper and good enough, say so; don't build the agent.
 - Plausible output is not accurate output. Never report an LLM result as correct without
   an eval against ground truth.
 - A single wide, data-returning or money-moving tool is two legs of the lethal trifecta by
@@ -193,4 +194,4 @@ build with per-phase success criteria.
 - Rewinding a checkpoint does not undo real-world side effects (a payment already sent).
   Give side effects their own idempotent step.
 - Autonomy lives in config as an explicit map, never as a vibe in the prompt.
-- Secrets go in env/.env (gitignored) or a vault — never in code, prompts, or logs.
+- Secrets go in env/.env (gitignored) or a vault, never in code, prompts, or logs.

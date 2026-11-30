@@ -1,4 +1,4 @@
-# W3D4 — Production Deployment
+# W3D4: Production Deployment
 
 > Deploying the agent to a managed runtime (AWS AgentCore Runtime), preparing it for
 > production, and sending decisions back to a handler.
@@ -16,18 +16,18 @@ By the end of the day you can:
 
 ### Configuring for production
 
-- **Settings from the environment** — the app, Gateway and Memory addresses set on the
+- Settings from the environment: the app, Gateway and Memory addresses set on the
   runtime.
-- **Secrets in a vault** — keys and the database password in AgentCore Identity.
-- **Who may call it** — only the app's IAM role may invoke the agent.
-- **Limits** — a session ends after 60 idle seconds.
-- **Logs and cost** — CloudWatch for logs, `monitor.py` for spend.
+- Secrets in a vault: keys and the database password in AgentCore Identity.
+- Who may call it: only the app's IAM role may invoke the agent.
+- Limits: a session ends after 60 idle seconds.
+- Logs and cost: CloudWatch for logs, `monitor.py` for spend.
 
 ### Where the agent runs (recap)
 
-Your own infrastructure (Lambda, ECS, Cloud Run, K8s, Render) · a managed runtime
-(**AgentCore Runtime**, Google Agent Runtime, Foundry, LangSmith) · the model lab's own
-harness. A managed runtime gives you **a microVM per session**, built-in memory and
+The options are your own infrastructure (Lambda, ECS, Cloud Run, K8s, Render), a managed runtime
+(AgentCore Runtime, Google Agent Runtime, Foundry, LangSmith), or the model lab's own
+harness. A managed runtime gives you a microVM per session, built-in memory and
 identity; idle sessions end and background work can run up to ~8 hours.
 
 ### The AgentCore CLI
@@ -43,20 +43,20 @@ agentcore remove all                                     # tear down
 
 ### Long-running work on Runtime
 
-One session works a whole dispatch: the app's call **returns as soon as the work starts**,
-the session **keeps working** until done, and the app polls (every ~2 s). Durable
-execution means checkpoints live **outside** the process (Supabase), so a new session
-resumes by **thread ID**.
+One session works a whole dispatch: the app's call returns as soon as the work starts,
+the session keeps working until done, and the app polls (every ~2 s). Durable
+execution means checkpoints live outside the process (Supabase), so a new session
+resumes by thread ID.
 
 ### Sending a claim back (human in the loop, across sessions)
 
 A payout over $1,000 pauses and saves its place; the session ends after 60 idle seconds.
-Hours later the handler can **sign off** (the app pays) or **send it back** with a note; a
-**new session** loads its place from Supabase, reads the note, revises and pays.
+Hours later the handler can sign off (the app pays) or send it back with a note; a
+new session loads its place from Supabase, reads the note, revises and pays.
 
 ## Best-practice examples
 
-### Example 1 — A production-ready runtime entry point
+### Example 1: A production-ready runtime entry point
 
 The agent is the same on a laptop and on Runtime; production concerns come from the
 environment and a secrets vault, not hard-coding. This keeps the
@@ -78,11 +78,11 @@ def build_agent():
 ```
 
 Why: identical code locally and in production, configuration from the environment, and
-checkpoints **outside** the process are what make the agent resumable across sessions.
+checkpoints outside the process are what make the agent resumable across sessions.
 
-### Example 2 — Resume a paused claim in a new session with a handler's note
+### Example 2: Resume a paused claim in a new session with a handler's note
 
-The "send back" path from the deck — a second session picks up the same thread:
+This is the "send back" path from the deck, where a second session picks up the same thread:
 
 ```python
 # Session 1 approved $1,180 (> $1,000), paused and ended after 60 idle seconds.
@@ -114,11 +114,11 @@ decision.
 
 ## Pitfalls & best practices
 
-- **Do** keep checkpoints outside the process so sessions can resume by thread ID.
-- **Do** source settings from the environment and secrets from a vault — never hard-code.
-- **Do** restrict who may invoke the runtime to the app's IAM role.
-- **Do** return immediately and poll for long-running work rather than blocking the call.
-- **Remember** idle sessions end (60 s here); design for the wait.
+- Do keep checkpoints outside the process so sessions can resume by thread ID.
+- Do source settings from the environment and secrets from a vault; never hard-code.
+- Do restrict who may invoke the runtime to the app's IAM role.
+- Do return immediately and poll for long-running work rather than blocking the call.
+- Remember idle sessions end (60 s here); design for the wait.
 
 ## References
 

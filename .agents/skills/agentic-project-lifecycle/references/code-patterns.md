@@ -1,8 +1,8 @@
 # Code patterns
 
 Idiomatic snippets for each phase, in the stack the framework uses (OpenRouter/Groq +
-LangChain `create_agent` / LangGraph, Langfuse for evals). They mirror the labs. **Adapt
-the names to the project** — the *shape* is the reusable part, not the claim-handling
+LangChain `create_agent` / LangGraph, Langfuse for evals). They mirror the labs. Adapt
+the names to the project: the *shape* is the reusable part, not the claim-handling
 domain. Read the section for the phase you're implementing.
 
 A note on the model: call any OpenAI-compatible provider through `ChatOpenAI` with a
@@ -29,7 +29,7 @@ def model() -> ChatOpenAI:
     )
 ```
 
-## Phase 2–3 — Business logic in code, judgment in the model
+## Phase 2–3: Business logic in code, judgment in the model
 
 Let the model judge; put deterministic rules in a tool. Never let the model do the maths.
 
@@ -43,9 +43,9 @@ def calculate_payout(benefit: str, covered_lines: list[float], deductible: float
     return round(max(0.0, gross - deductible), 2)   # deterministic, testable, can't hallucinate
 ```
 
-## Phase 2 — Structured output (rationale before the verdict)
+## Phase 2: Structured output (rationale before the verdict)
 
-Constrain the decision with a schema, and put the reasoning field **first** so the model
+Constrain the decision with a schema, and put the reasoning field first so the model
 reasons before it commits.
 
 ```python
@@ -61,7 +61,7 @@ response = client.chat.completions.parse(model=..., messages=messages, response_
 decision = response.choices[0].message.parsed
 ```
 
-## Phase 3 — The agent: tools in a loop
+## Phase 3: The agent: tools in a loop
 
 ```python
 from langchain.agents import create_agent
@@ -80,10 +80,10 @@ agent = create_agent(
 result = agent.invoke({"messages": [{"role": "user", "content": prompt}]})
 ```
 
-## Phase 3 — Agentic RAG / a retrieval tool
+## Phase 3: Agentic RAG / a retrieval tool
 
 Give retrieval its own tool so the agent decides when and what to search. Wrap an external
-search so it **never returns empty content** (some providers reject an empty tool result).
+search so it never returns empty content (some providers reject an empty tool result).
 
 ```python
 @tool
@@ -93,9 +93,9 @@ async def search_memory(query: str) -> str:
     return "\n".join(hits) or "No matching facts found."   # never empty
 ```
 
-## Phase 4 — Evaluate with a cost matrix and a held-out set
+## Phase 4: Evaluate with a cost matrix and a held-out set
 
-Score each version over the **same** dataset; the agent never sees the held-out answers.
+Score each version over the same dataset; the agent never sees the held-out answers.
 
 ```python
 from langfuse import Evaluation
@@ -125,7 +125,7 @@ def kappa(p_o: float, p_e: float) -> float:
     return (p_o - p_e) / (1 - p_e)
 ```
 
-## Phase 5 — Durable state: a LangGraph graph with side effects in their own node
+## Phase 5: Durable state: a LangGraph graph with side effects in their own node
 
 State is a typed schema with a reducer per field; nodes return partial updates (never
 mutate); side effects live in their own node and are idempotent.
@@ -171,10 +171,10 @@ graph.invoke(claim, config, durability="sync")       # write checkpoint before n
 graph.invoke(None, config)                            # resume after a crash
 ```
 
-## Phase 5 — Human-in-the-loop
+## Phase 5: Human-in-the-loop
 
 Pause above a threshold; resume from any process. The node re-runs on resume, so keep the
-payment in its **own** later node.
+payment in its own later node.
 
 ```python
 from langgraph.types import interrupt, Command
@@ -187,7 +187,7 @@ def approval(state: ClaimState):
 graph.invoke(Command(resume={"handler": "the approver's id"}), config)
 ```
 
-## Phase 6 — Security: least-privilege + layered guardrails
+## Phase 6: Security: least-privilege + layered guardrails
 
 ```python
 # Authorization: scope the agent to the acting user's permissions, not the agent's own.
@@ -200,7 +200,7 @@ def enforce_limit(decision: Decision, limit: float) -> Decision:
     return decision
 ```
 
-## Phase 7 — Autonomy as an explicit map in config (not in the prompt)
+## Phase 7: Autonomy as an explicit map in config (not in the prompt)
 
 ```python
 AUTONOMY = {
@@ -214,5 +214,5 @@ AUTONOMY = {
 }
 ```
 
-This map is what the gateway policy and the app limit enforce — the same decision,
+This map is what the gateway policy and the app limit enforce: the same decision,
 everywhere, auditable at a governance review.
