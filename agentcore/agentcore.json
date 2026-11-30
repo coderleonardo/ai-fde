@@ -27,7 +27,7 @@
   "credentials": [
     {
       "authorizerType": "ApiKeyCredentialProvider",
-      "name": "OPENROUTER_API_KEY"
+      "name": "GROQ_API_KEY"
     },
     {
       "authorizerType": "ApiKeyCredentialProvider",

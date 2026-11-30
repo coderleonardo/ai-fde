@@ -72,10 +72,13 @@ These are the gaps between the notebooks and this repo as it stands.
    `src/undercover/backend` and `src/undercover/dashboard/dist`, and puts them at the top of
    the zip as `backend/` and `dashboard/dist`, beside `data/`. The Lambda handler stays
    `backend.main.handler`. The CDK stack copies `src/undercover/agent` (`3b5b166`).
-3. **Model keys.** The notebooks expect `OPENROUTER_API_KEY` and write
-   `AGENTCORE_CREDENTIAL_OPENROUTER_API_KEY`. If the agent runs on Groq, the credential names
-   in `agentcore/agentcore.json` and the `secrets` cell have to use `GROQ_API_KEY` instead, as
-   was done for Day 4 Lab 1.
+3. **Model keys: Groq.** `agentcore/agentcore.json` declares the credential `GROQ_API_KEY`,
+   and both deploy notebooks check for `GROQ_API_KEY` and write
+   `AGENTCORE_CREDENTIAL_GROQ_API_KEY`. Outside these notebooks, the check for hidden
+   instructions runs on OpenRouter. If `MODEL_NAME` is set in `.env`, the notebooks pass it
+   to the runtimes too (the CDK stack lists it in `SETTINGS`), and then every model call,
+   the check included, runs on that Groq model. When you build COPILOT, its brief names
+   `OPENROUTER_API_KEY`, so that build has to adapt the same way.
 4. **`.env` needs** `DATABASE_URL` (Supabase), `VITE_SUPABASE_URL` and `UNDERCOVER_API_KEY`,
    plus the model key. The notebook uses Supabase's transaction pooler (port 6543), which the
    app on Lambda and the runtimes share.
