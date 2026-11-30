@@ -77,6 +77,7 @@ Thumbs.db
 .last-session.txt
 labs/.mcp.json
 aws-emulator-*.sh
+.agents/skills/leonardo-writer/
 
 # Course slide binaries (keep source PDFs/PPTX out of the repo)
 docs/notes/FDE-Slides-and-Handouts/
