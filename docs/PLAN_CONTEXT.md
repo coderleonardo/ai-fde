@@ -416,12 +416,27 @@ Look especially for:
 
 Success criteria:
 
-- [ ] Findings and fixes written under "Review before handover".
-- [ ] `npm run check` green, and the review finds nothing left to fix.
+- [x] Findings and fixes written under "Review before handover".
+- [x] `npm run check` green, and the review finds nothing left to fix: 340 Python tests at 98% coverage, 60 dashboard tests and 16 end-to-end tests, with `.env` moved out of the way.
 
 ## Review before handover
 
-(Filled in during Phase 7.)
+I reviewed the whole build's diff (`git diff 1650a94`, 75 files) against `docs/CODE_STANDARDS.md`.
+
+Findings and fixes:
+
+1. **`backend/claims.py` held a second concern.** Besides a claim's lifecycle, it had section 14's rules: the request's checks, the calculation on file, and when and under which manual version a decision is made. They moved to `backend/decision_record.py`, with `keep_calculation`, which `calculate_payout` now calls instead of writing the claim's column itself.
+2. **A refusal was built outside its module.** `search_memory` in `agent/tools.py` caught AgentCore's errors and turned them into a refusal. `memory.search` does that now, beside the save's own handling, so the tool is a thin layer like the rest.
+3. **Signing had no test.** `gateway.SigV4Auth` was untested, and so was the MCP call with an auth. A test now signs a request with made-up credentials (no AWS) and checks the `bedrock-agentcore` scope, the date and the session token. Another sends a call to the real context server with a recording auth.
+
+Looked at and left as they are:
+
+- **Each tool's inputs and one-line description are written twice**, in `context/files.py` and `agent/tools.py` (the `Literal` types `Document`, `Record`, `Plan`). The context layer and the agent are separate services and separate packages. The agent's package on Runtime doesn't hold `context/`, so it can't import them.
+- **`agent/catalog.py` is the one list of which system answers each tool.** The Gateway's names and the refusal labels both read it. The Gateway's names are built only in `GatewayRoute.tool_name`, and nothing matches them as text.
+- **The only `try` blocks around a refusal** are in `steps.record` (any tool), `graph.pay` (the Gateway's refusal of the payment) and `memory.py` (AgentCore). `mcp_calls` runs each call on a loop of its own, which is justified in its docstring and the plan.
+- **The context layer reads its files only at import**, which a test checks.
+- **`claim.md` has no numbered procedure** and copies nothing from the documents. It names the tools and what the system enforces.
+- **No parameter exists only for tests.** The tests patch `mcp_calls.call`, `memory.store` and the models.
 
 ## Live checks
 

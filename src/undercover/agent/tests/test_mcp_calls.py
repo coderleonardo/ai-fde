@@ -4,6 +4,7 @@ import socket
 import threading
 import time
 
+import httpx
 import pytest
 import uvicorn
 from agent import mcp_calls
@@ -61,3 +62,20 @@ def test_the_calls_leave_the_threads_loop_alone(context_url, monkeypatch):
 
     monkeypatch.setattr(asyncio.events, "set_event_loop", untouched)
     mcp_calls.call(context_url, "get_claim_rules", {}, None)
+
+
+class Recording(httpx.Auth):
+    """An auth that keeps each request it was asked to sign."""
+
+    def __init__(self) -> None:
+        self.signed: list[str] = []
+
+    def auth_flow(self, request: httpx.Request):
+        self.signed.append(request.method)
+        yield request
+
+
+def test_a_call_is_signed_with_the_auth_given(context_url):
+    auth = Recording()
+    mcp_calls.call(context_url, "get_claim_rules", {}, auth)
+    assert "POST" in auth.signed

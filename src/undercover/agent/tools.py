@@ -14,7 +14,6 @@ from langgraph.store.base import BaseStore
 from pydantic import BaseModel, Field
 
 from agent import claims, memory
-from agent.refusals import ToolRefused
 from agent.routes import Route
 
 Document = Literal["wording", "manual"]
@@ -218,10 +217,7 @@ def search_memory(
     """Search what we remember about this claim's customer from their earlier claims."""
     context = runtime.context
     store = cast(BaseStore, runtime.store)  # the tool is there only with a store
-    try:
-        found = memory.search(store, context.customer_id, context.claim_id, query)
-    except memory.UNREACHABLE as error:
-        raise ToolRefused(f"Memory can't be reached: {error}") from error
+    found = memory.search(store, context.customer_id, context.claim_id, query)
     return json.dumps(found), found
 
 

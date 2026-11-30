@@ -17,6 +17,8 @@ from langchain_core.messages import AIMessage, HumanMessage
 from langgraph.store.base import BaseStore
 from langgraph_checkpoint_aws import AgentCoreMemoryStore
 
+from agent.refusals import ToolRefused
+
 # AgentCore can't be reached, or refused the call
 UNREACHABLE = (BotoCoreError, ClientError)
 SEARCH_LIMIT = 5
@@ -64,8 +66,14 @@ def save(memory: BaseStore, claim: dict) -> list[str]:
 
 def search(memory: BaseStore, customer_id: str, claim_id: str, query: str) -> list[str]:
     """What we remember about one customer, leaving out the summary of the claim being
-    worked, which a claim worked again would otherwise find."""
-    found = memory.search(("customers", customer_id), query=query, limit=SEARCH_LIMIT)
+    worked, which a claim worked again would otherwise find. When AgentCore can't be
+    reached, the model gets that as a refusal."""
+    try:
+        found = memory.search(
+            ("customers", customer_id), query=query, limit=SEARCH_LIMIT
+        )
+    except UNREACHABLE as error:
+        raise ToolRefused(f"Memory can't be reached: {error}") from error
     this_claim = f"/claims/{claim_id}/"
     return [
         item.value["content"]
