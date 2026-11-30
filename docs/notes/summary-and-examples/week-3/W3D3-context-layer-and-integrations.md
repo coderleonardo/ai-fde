@@ -61,21 +61,15 @@ agent may see and do, lives in the Gateway from W3D2.
 
 ### How the agent reaches it
 
-In the course the context layer is its own service: an MCP server that serves the seven files
-in `context/` (Example 1). Every tool is read-only, and each answer names the file it came from
-with that file's source system, owner and review date:
+In the course the context layer is its own service, an MCP server that serves the seven files
+in `context/`. It offers one read-only tool for each kind of question: what a term or a field
+means, what a plan covers, what the claim rules are, the facts about outside events, and the
+sections of the policy wording and the claims manual, so the agent reads only the section it
+needs. Every answer names the file it came from, with that file's source system, owner and
+review date, so the agent can say where a rule came from.
 
-- `lookup_term(term)`: a term's definition and the sections of the wording it comes from
-- `describe_fields(record)`: what each field of a claim, a policy or a previous claim means
-- `get_plan(plan)`: a plan's limits, waiting periods and deductible, and which benefits the
-  deductible applies to
-- `get_claim_rules()`: the filing window, the look-back and the repeat-claim rules
-- `search_reference_data(query)`: facts about outside events, places and products
-- `search_documents(query)` and `read_section(document, number)`: the policy wording and the
-  claims manual, split into numbered sections so the agent reads only the one it needs
-
-It runs on Lambda behind the Gateway as the `undercover-context` target. Its Function URL uses
-IAM auth, so only callers allowed to invoke it, the Gateway among them, can reach it.
+It sits behind the Gateway like the app's tools, and only callers allowed to invoke it, the
+Gateway among them, can reach it. Example 2 shows its tools.
 
 ### How it differs from RAG, memory and the database
 
@@ -88,9 +82,8 @@ The context layer is easy to confuse with the other places an agent gets data fr
 - The database is the system of record for the work itself (claims, payments). The context
   layer says what that data means and what the rules are; it holds no claims.
 
-The table below shows each source with its owner.
-
-### Four places data lives, four owners
+Together with the Gateway, that makes four places the agent's data lives, each with its own
+owner:
 
 | Source | Owner | Access |
 |---|---|---|
@@ -99,12 +92,10 @@ The table below shows each source with its owner.
 | Memory (the agent's notes) | the agent | reads/writes with memory tools; separate per customer |
 | Database (system of record) | the app & agent | reads/writes through the app's API |
 
-At a client, the context layer usually already exists in part, in a data catalog. The main
-products, such as Atlan, Collibra, Alation and DataHub (which work across many platforms) and
-Snowflake Horizon Catalog, Databricks Unity Catalog, Google Cloud Knowledge Catalog, Microsoft
-Fabric IQ and the Palantir Ontology (each tied to its own platform), mostly cover all four kinds
-of context, and several serve them over MCP, some still in preview. We check what the client
-has before building one.
+At a client, the context layer often already exists in part, in a data catalog such as Atlan,
+Collibra, Alation or DataHub, or in the platform's own (Snowflake, Databricks, Google Cloud,
+Microsoft Fabric, Palantir). Most cover all four kinds of context, and several serve them over
+MCP. We check what the client has before building one.
 
 ### Long-term memory
 
@@ -116,27 +107,23 @@ Memory offers four:
 
 | Type | What it keeps | What it's for | Example, a support agent | Example, UnderCover |
 |---|---|---|---|---|
-| Semantic | facts extracted from conversations | knowing stable facts about a customer or a subject | the customer's setup | facts about each customer, under `/customers/{actorId}/facts/` |
+| Semantic | facts extracted from conversations | knowing stable facts about a customer or a subject | the customer's setup | facts about each customer |
 | Preference | information about the user: their preferences and choices | adapting how the agent answers each person | the customer prefers a summary first | not used |
-| Summary | a compressed account of what has happened | picking up a past session without replaying it | a summary of each call | a summary of each claim, under `/customers/{actorId}/claims/{sessionId}/` |
+| Summary | a compressed account of what has happened | picking up a past session without replaying it | a summary of each call | a summary of each claim |
 | Episodic | past task episodes: the actions taken and their outcomes | learning from how earlier, similar tasks went | specific issues and their fixes | not used |
 
 Each strategy writes under a namespace, and we partition memory with those namespaces: per
-customer, per session or per concern, e.g. `/actor/{actorId}/preferences/` and
-`/actor/{actorId}/session/{sessionId}/summary/`. The namespace is also the access boundary.
-The agent searches only inside the current customer's namespace (e.g.
-`RetrieveMemoryRecords(namespace="/actor/42/preferences/", query="reporting style")`), so the
-same search for another customer finds nothing.
+customer, per session or per concern. The namespace is also the access boundary. The agent
+searches only inside the current customer's namespace, so the same search for another
+customer finds nothing. Example 3 shows UnderCover's two strategies and its search tool.
 
 We pick the design by experiment: we try the strategies against the business metric and keep
 the one that performs best. Simpler is usually better, which is why UnderCover uses only two
 of the four. We add another kind only when a test shows it helps.
 
-The main memory products differ in what they offer. AgentCore Memory (AWS) and Memory Bank
-(Google Cloud) are managed services, while Zep, Mem0, Letta, Cognee and the LangGraph store
-with LangMem are open source. Their support for facts and preferences, summaries, episodes, a
-knowledge graph and a LangGraph integration varies, and some of it is limited to a paid plan or
-a preview, so we check the current offer before choosing.
+The main memory products are AgentCore Memory (AWS) and Memory Bank (Google Cloud), which are
+managed, and Zep, Mem0, Letta, Cognee and the LangGraph store with LangMem, which are open
+source. What each supports varies, so we check the current offer before choosing.
 
 ### Enterprise MCP architecture
 
@@ -198,31 +185,88 @@ agent guessing. This is what prevents the deductible mistake from the start of t
 agent calls `get_plan` and sees which benefits the deductible applies to, instead of
 inferring it from the records.
 
-### Example 2: Design long-term memory with namespaces and a search tool
+### Example 2: The context layer's tools
 
-Per the deck's AgentCore Memory design, we namespace per customer and let the agent decide
-when to search:
+The context layer serves the files in Example 1 as read-only MCP tools, one for each kind of
+question the agent asks:
+
+| Tool | What it answers |
+|---|---|
+| `lookup_term(term)` | a term's definition and the sections of the wording it comes from |
+| `describe_fields(record)` | what each field of a claim, a policy or a previous claim means |
+| `get_plan(plan)` | a plan's limits, waiting periods and deductible, and which benefits the deductible applies to |
+| `get_claim_rules()` | the filing window, the look-back and the repeat-claim rules |
+| `search_reference_data(query)` | facts about outside events, places and products |
+| `search_documents(query)`, `read_section(document, number)` | the policy wording and the claims manual, by numbered section |
+
+A sketch of one of them with the MCP Python SDK. It returns the plan together with the
+benefits the deductible applies to and the file's source, which is the answer to the
+deductible mistake:
 
 ```python
-# Namespaces keep each customer's facts and each session's summary apart
-RetrieveMemoryRecords(
-    namespace="/actor/CUS-3005/preferences/",
-    query="reporting style",
+from pathlib import Path
+
+import yaml
+from mcp.server.fastmcp import FastMCP
+
+PLANS = yaml.safe_load(Path("context/plans.yaml").read_text())
+mcp = FastMCP("undercover-context", stateless_http=True, json_response=True)
+
+
+@mcp.tool()
+def get_plan(plan: str) -> dict:
+    """One plan's limits, waiting periods and deductible, and the benefits the deductible applies to."""
+    found = next((p for p in PLANS["plans"] if p["plan"] == plan), None)
+    if found is None:
+        return {"error": f"Unknown plan {plan}", "plans": [p["plan"] for p in PLANS["plans"]]}
+    return {
+        **found,
+        "deductible_applies_to": PLANS["deductible_applies_to"],
+        "source": {"file": "plans.yaml", **PLANS["source"]},   # system, owner, review date
+    }
+```
+
+In the course it runs on Lambda behind the Gateway as the `undercover-context` target, with a
+Function URL that uses IAM auth, so only the Gateway (and our own IAM user) can call it. The
+deployment steps are in [`tools/aws-deployment-guide.md`](../../../../tools/aws-deployment-guide.md).
+
+### Example 3: Long-term memory with two strategies and a scoped search
+
+UnderCover's Memory uses two of the four strategies, each with its own namespace (from the
+lab). Each event belongs to an actor, the customer, and a session, the claim:
+
+```python
+agentcore.create_memory(
+    name="undercover_memory",
+    eventExpiryDuration=7,
+    memoryStrategies=[
+        {"semanticMemoryStrategy": {"name": "customer_facts",
+                                    "namespaceTemplates": ["/customers/{actorId}/facts/"]}},
+        {"summaryMemoryStrategy": {"name": "claim_summaries",
+                                   "namespaceTemplates": ["/customers/{actorId}/claims/{sessionId}/"]}},
+    ],
 )
 ```
 
+The agent's search tool is scoped to the current customer, so it can only find that
+customer's facts and claim summaries:
+
 ```python
-@tool
-def recall_customer(customer_id: str, query: str) -> list[str]:
-    """Search this customer's long-term memory for facts relevant to the claim."""
-    return memory.retrieve(namespace=f"/actor/{customer_id}/facts/", query=query)
+def search_memory(customer_id: str, query: str) -> list[str]:
+    """Search one customer's memories: their facts and every claim's summary, nothing else."""
+    response = memory_records.retrieve_memory_records(
+        memoryId=memory_id,
+        namespacePath=f"/customers/{customer_id}",
+        searchCriteria={"searchQuery": query, "topK": 5},
+    )
+    return [record["content"]["text"] for record in response["memoryRecordSummaries"]]
 ```
 
-Why: a namespace per customer keeps memories isolated (a privacy and correctness win), and
-exposing recall as a tool is agentic RAG, since the agent searches only when a claim depends on
-a stored fact. The deck's example is Oliver Grant's coconut claim in August recalling his
-giraffe claim from July. We start with one or two strategies (Summary + Semantic) and add
-more only when tests show it helps.
+Why: a namespace per customer keeps memories apart, which matters for privacy and for
+correctness, and exposing recall as a tool is agentic RAG, since the agent searches only when
+a claim depends on something it learned before. In the lab, Oliver Grant's second claim (a
+coconut in Sri Lanka, in August) recalls his first (a giraffe that ate his passport in
+Nairobi, in July), and the same search for another customer finds nothing.
 
 ## UnderCover connection
 
