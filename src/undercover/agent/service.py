@@ -167,6 +167,10 @@ def run_claim(claim_id: str, tasks: BackgroundTasks) -> dict[str, str]:
 
 @app.post("/claims/{claim_id}/resume", operation_id="resume_claim", status_code=202)
 def resume_claim(claim_id: str, tasks: BackgroundTasks) -> dict[str, str]:
-    """Finish a claim's thread after a handler's sign-off, which paid it."""
+    """Resume a paused claim with the handler's answer on record."""
+    try:
+        harness.resumable(claim_id)
+    except harness.NotPaused as refusal:
+        raise HTTPException(409, str(refusal)) from refusal
     tasks.add_task(harness.resume_claim, claim_id)
     return {"claim_id": claim_id}

@@ -5,10 +5,12 @@ import os
 import time
 from datetime import UTC, datetime
 from threading import Lock
+from typing import NamedTuple
 from uuid import uuid4
 
 from langchain_core.exceptions import ModelRateLimitError, ModelTimeoutError
 from langchain_core.messages import AIMessage, AnyMessage
+from langchain_core.runnables import RunnableConfig
 from langchain_openai import ChatOpenAI
 from langgraph.types import Command
 from pydantic import SecretStr
@@ -106,19 +108,20 @@ def describe(message: AnyMessage) -> str | None:
     return None
 
 
-def advance(
-    claim_id: str,
-    thread_id: str,
-    run_id: str | None,
-    start: graph.ClaimState | Command | None,
-) -> None:
-    """Run the claim's graph on its thread from start, recording each step.
+class ClaimWorker(NamedTuple):
+    """A claim graph built for a run, with its version and its tags in Langfuse."""
 
-    start is the opening for a new thread, a resume after a sign-off, or None to
-    carry on from the last saved step. It runs in a fresh context, so a claim worked
-    by the dispatcher is its own trace, in its own session, and not a child of the
-    dispatch.
-    """
+    graph: graph.ClaimGraph
+    version: dict
+    tags: list[str]
+
+
+class NotPaused(Exception):
+    """A claim has no handler's answer for its paused thread to resume with."""
+
+
+def claim_worker(run_id: str | None) -> ClaimWorker:
+    """Build the claim graph for a run, or for the current version outside any run."""
     version, tags, evaluation = configuration(run_id)
     worker = graph.build(
         model(version),
@@ -127,7 +130,33 @@ def advance(
         checkpoints.saver(),
         None if evaluation else memory.store(),
     )
-    config = tracing.config(claim_id, thread_id, tags)
+    return ClaimWorker(worker, version, tags)
+
+
+def thread_config(thread_id: str) -> RunnableConfig:
+    return RunnableConfig(configurable={"thread_id": thread_id})
+
+
+def paused(worker: ClaimWorker, thread_id: str) -> bool:
+    """Whether a claim's thread has an interrupt waiting for a handler's answer."""
+    return bool(worker.graph.get_state(thread_config(thread_id)).interrupts)
+
+
+def advance(
+    claim_id: str,
+    thread_id: str,
+    run_id: str | None,
+    start: graph.ClaimState | Command | None,
+    worker: ClaimWorker,
+) -> None:
+    """Run the claim's graph on its thread from start, recording each step.
+
+    start is the opening for a new thread, a resume with a handler's answer, or None
+    to carry on from the last saved step. It runs in a fresh context, so a claim
+    worked by the dispatcher is its own trace, in its own session, and not a child of
+    the dispatch.
+    """
+    config = tracing.config(claim_id, thread_id, worker.tags)
     config["configurable"] = {"thread_id": thread_id}
     claim = api.get_claim(claim_id)
     context = ClaimContext(
@@ -135,12 +164,12 @@ def advance(
         run_id,
         claim["policy_id"],
         claim["customer_id"],
-        claims.maker(version["version"]),
+        claims.maker(worker.version["version"]),
         routes.current(),
     )
 
     def steps() -> None:
-        for update in worker.stream(
+        for update in worker.graph.stream(
             start,
             config=config,
             context=context,
@@ -163,6 +192,7 @@ def work(
     thread_id: str,
     run_id: str | None,
     start: graph.ClaimState | Command | None,
+    worker: ClaimWorker | None = None,
 ) -> str:
     """Work a claim in progress and report in one line.
 
@@ -181,7 +211,7 @@ def work(
     started_at = datetime.now(UTC).isoformat(timespec="seconds")
     began = time.monotonic()
     try:
-        advance(claim_id, thread_id, run_id, start)
+        advance(claim_id, thread_id, run_id, start, worker or claim_worker(run_id))
     except PROVIDER_LIMITS:
         raise
     except Exception as failure:  # noqa: BLE001  any failure must leave the claim safe
@@ -198,12 +228,23 @@ def work_claim(claim_id: str, thread_id: str, run_id: str | None) -> str:
     return work(claim_id, thread_id, run_id, graph.opening(claim_id))
 
 
-def resume_claim(claim_id: str) -> str:
-    """Finish a claim's thread after a handler's sign-off, which paid it, and report
-    in one line."""
+def resumable(claim_id: str) -> tuple[dict, ClaimWorker]:
+    """A paused claim with a handler's answer on record, and the graph to resume it
+    on, the current version's; or raise NotPaused with the reason."""
     claim = api.get_claim(claim_id)
-    signed_off = Command(resume={"handler_id": claim["signed_off_by"]})
-    return work(claim_id, claim["thread_id"], None, signed_off)
+    if claim["signed_off_by"] is None:
+        raise NotPaused(f"{claim_id} has no handler's answer to resume with")
+    worker = claim_worker(None)
+    if not paused(worker, claim["thread_id"]):
+        raise NotPaused(f"{claim_id} isn't paused for a handler's answer")
+    return claim, worker
+
+
+def resume_claim(claim_id: str) -> str:
+    """Resume a paused claim with the handler's answer on record, outside any run,
+    and report in one line. Raises NotPaused for a claim it can't resume."""
+    claim, worker = resumable(claim_id)
+    return work(claim_id, claim["thread_id"], None, Command(resume=True), worker)
 
 
 def carry_on(claim: dict, run_id: str | None) -> str:
@@ -239,18 +280,12 @@ def work_in_run(claim_id: str, run_id: str) -> str:
     """Work one claim for a dispatch or evaluation, and report in one line.
 
     The dispatcher's only way into the claim agent: it carries on a claim in
-    progress, or starts a waiting one on a new thread. An evaluation's copy held for
-    a sign-off is finished, so its saved progress is cleared.
+    progress, or starts a waiting one on a new thread.
     """
     api.add_run_claim(run_id, claim_id)
     claim = api.get_claim(claim_id)
     if claim["status"] == "waiting":
         thread_id = str(uuid4())
         api.start_claim(claim_id, thread_id)
-        line = work_claim(claim_id, thread_id, run_id)
-    else:
-        line = carry_on(claim, run_id)
-    worked = api.get_claim(claim_id)
-    if claims.finished_copy(worked):
-        checkpoints.clear(worked["thread_id"])
-    return line
+        return work_claim(claim_id, thread_id, run_id)
+    return carry_on(claim, run_id)

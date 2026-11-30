@@ -4,7 +4,7 @@ The nodes take the place of the worker's middleware: the screen node checks the
 claim for hidden instructions before the model sees it, the agent node counts the
 model calls and retries the model, the tools node records each call and hands any
 refusal to the model, and the graph pays an approval within the limit, or waits for the
-sign-off, which pays one over it.
+sign-off, which pays one over it. The work ends by remembering the decision.
 """
 
 import logging
@@ -79,24 +79,27 @@ def after_screen(state: ClaimState) -> str:
 
 
 def after_agent(state: ClaimState) -> str:
-    """Run the tools the model asked for, remember a decision the agent recorded, or
-    follow the claim as the backend has it."""
+    """Run the tools the model asked for, or follow the claim as the backend has it."""
     last = state["messages"][-1]
     if isinstance(last, AIMessage) and last.tool_calls:
         return "tools"
-    if decided(state["messages"]):
-        return "remember"
     return after_decision(state)
 
 
 def after_decision(state: ClaimState) -> str:
-    """Follow the claim as the backend has it: wait for a sign-off, pay or end."""
+    """Follow the claim as the backend has it: wait for a sign-off, pay, or end the
+    work by remembering the decision.
+
+    An evaluation's copy never waits, since nobody signs off a copy.
+    """
     claim = api.get_claim(state["claim_id"])
+    if claim["decision"] is None:
+        return END
     if claim["status"] == "awaiting_signoff":
-        return "sign_off"
+        return "remember" if claim["evaluation_id"] else "sign_off"
     if claim["decision"] == "approve" and claim["payment"] is None:
         return "pay"
-    return END
+    return "remember"
 
 
 def remember(state: ClaimState, runtime: Runtime[ClaimContext]) -> dict:
@@ -117,10 +120,15 @@ def remember(state: ClaimState, runtime: Runtime[ClaimContext]) -> dict:
     return {}
 
 
-def sign_off(state: ClaimState) -> dict:
-    """Wait for a handler's sign-off, which pays the claim. The resume finishes."""
+def sign_off(state: ClaimState) -> Command:
+    """Wait for a handler's answer, which the backend records. After a sign-off, which
+    paid the claim, the work ends.
+
+    LangGraph runs this node again from the top when it resumes, so nothing goes
+    before the interrupt.
+    """
     interrupt({"claim_id": state["claim_id"]})
-    return {}
+    return Command(goto="remember")
 
 
 def pay(state: ClaimState, runtime: Runtime[ClaimContext]) -> Command:
@@ -136,9 +144,9 @@ def pay(state: ClaimState, runtime: Runtime[ClaimContext]) -> Command:
     except GatewayRefused as refusal:
         steps.refusal(claim_id, "pay_claim", refusal)
         api.hold_payment(claim_id)
-        return Command(goto="sign_off")
-    api.record_note(claim_id, f"Paid ${payout:,.2f}")
-    return Command(goto=END)
+    else:
+        api.record_note(claim_id, f"Paid ${payout:,.2f}")
+    return Command(goto=after_decision(state))
 
 
 def record_usage(reply: AIMessage, context: ClaimContext) -> None:
@@ -216,12 +224,11 @@ def build(
         ToolNode(tools, handle_tool_errors=False, wrap_tool_call=steps.record),
     )
     builder.add_node("remember", remember)
-    builder.add_node("sign_off", sign_off)
-    builder.add_node("pay", pay, destinations=("sign_off", END))
+    builder.add_node("sign_off", sign_off, destinations=("remember",))
+    builder.add_node("pay", pay, destinations=("sign_off", "remember"))
     builder.add_edge(START, "screen")
     builder.add_conditional_edges("screen", after_screen)
     builder.add_conditional_edges("agent", after_agent)
-    builder.add_conditional_edges("remember", after_decision)
     builder.add_edge("tools", "agent")
-    builder.add_edge("sign_off", END)
+    builder.add_edge("remember", END)
     return builder.compile(checkpointer=saver, store=store)

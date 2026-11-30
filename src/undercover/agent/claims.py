@@ -54,14 +54,6 @@ def settle(claim_id: str, error: str) -> str:
     return f"{line}."
 
 
-def finished_copy(claim: dict) -> bool:
-    """Whether an evaluation's copy is held for a sign-off it can never have.
-
-    Nobody signs off a copy, so an approval held for one counts as finished.
-    """
-    return claim["evaluation_id"] is not None and claim["status"] == "awaiting_signoff"
-
-
 def to_dispatch(summaries: list[dict]) -> list[str]:
     """The claims a dispatch works: every one in progress or waiting, oldest first.
 

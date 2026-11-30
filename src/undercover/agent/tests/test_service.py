@@ -39,9 +39,19 @@ def test_running_a_claim(calls):
     assert calls[0][2]
 
 
-def test_resuming_a_claim(calls):
+def test_resuming_a_claim(calls, monkeypatch):
+    monkeypatch.setattr(harness, "resumable", lambda claim_id: None)
     assert client.post("/claims/CLM-1001/resume").status_code == 202
     assert calls == [("resume", "CLM-1001")]
+
+
+def test_a_claim_that_isnt_paused_isnt_resumed(calls):
+    response = client.post("/claims/CLM-1001/resume")
+    assert response.status_code == 409
+    assert response.json()["detail"] == (
+        "CLM-1001 has no handler's answer to resume with"
+    )
+    assert calls == []
 
 
 def test_a_dispatch_is_created_through_the_backend_and_worked(calls):

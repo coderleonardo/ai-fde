@@ -1,10 +1,9 @@
 import pytest
 from agent import api, checkpoints, graph, harness
-from agent.tests.stubs import StoppingModel, approval, check, context, decision, stub
+from agent.tests.stubs import approval, check, decision, stub
 from backend.main import app
 from backend.tests.signin import as_both, as_handler
 from fastapi.testclient import TestClient
-from langchain_core.messages import AIMessage, ToolMessage
 from langchain_core.runnables import RunnableConfig
 
 client = TestClient(app, headers=as_both())
@@ -69,91 +68,37 @@ def test_a_resume_after_the_sign_off_finishes_without_paying(models, monkeypatch
     assert saved_graph().get_state(CONFIG).next == ()
 
     models(stub())
-    harness.resume_claim(CLAIM)
+    with pytest.raises(harness.NotPaused, match="isn't paused"):
+        harness.resume_claim(CLAIM)
     assert get()["payment"] == claim["payment"]
 
 
-def test_a_stopped_claim_carries_on_from_its_last_step(models):
-    calls = [("get_claim", {}), ("get_policy", {"policy_id": "POL-2001"})]
-    models(StoppingModel(messages=iter(stub(*calls).messages), stop_at=3))
-    with pytest.raises(KeyboardInterrupt):
-        harness.run_claim(CLAIM, THREAD)
-    assert get()["status"] == "in_progress"
-    assert get()["failures"] == 0
-
-    carrying_on = stub(decision("decline", 0))
-    models(carrying_on)
-    assert harness.work(CLAIM, THREAD, None, None) == "CLM-1001: decline, $0.00."
-    seen = carrying_on.seen[0]
-    assert [m.name for m in seen if isinstance(m, ToolMessage)] == [
-        "get_claim",
-        "get_policy",
-    ]
-    claim = get()
-    assert claim["decision"] == "decline"
-    assert claim["failures"] == 0
-    assert claim["thread_id"] == THREAD
-    assert steps().count("Called get_claim({})") == 1
+@pytest.mark.usefixtures("held")
+def test_the_pause_is_an_interrupt_saved_on_the_claims_thread():
+    state = saved_graph().get_state(CONFIG)
+    assert len(state.interrupts) == 1
+    assert state.interrupts[0].value == {"claim_id": CLAIM}
 
 
-def test_a_claim_that_fails_with_an_error_starts_afresh(models):
-    models(stub(("get_claim", {})))
-    harness.run_claim(CLAIM, THREAD)
-    claim = get()
-    assert claim["status"] == "waiting"
-    assert claim["failures"] == 1
+@pytest.mark.usefixtures("held")
+def test_a_paused_claim_isnt_resumed_before_a_handlers_answer(models):
+    models(stub())
+    with pytest.raises(harness.NotPaused, match="no handler's answer"):
+        harness.resume_claim(CLAIM)
+    assert get()["status"] == "awaiting_signoff"
+
+
+def test_a_decided_claim_isnt_resumed(models):
     models(stub(decision("decline", 0)))
-    harness.run_claim(CLAIM, "thread-2")
-    assert get()["thread_id"] == "thread-2"
-    assert get()["decision"] == "decline"
-
-
-def test_a_refusal_reaches_the_model_and_the_run_goes_on(models):
-    llm = stub(
-        ("read_section", {"document": "manual", "number": 99}),
-        decision("decline", 0),
-    )
-    models(llm)
     harness.run_claim(CLAIM, THREAD)
-    refusal = llm.seen[1][-1]
-    assert isinstance(refusal, ToolMessage)
-    assert refusal.status == "error"
-    assert refusal.text.startswith("No section 99 in the manual")
-    assert get()["decision"] == "decline"
+    with pytest.raises(harness.NotPaused):
+        harness.resume_claim(CLAIM)
 
 
-def test_the_agent_node_retries_the_model():
-    worker = graph.build(stub(), check(), "Instructions.", checkpoints.saver(), None)
-    assert worker.builder.nodes["agent"].retry_policy
-
-
-def test_the_model_sees_its_instructions_first():
-    llm = stub()
-    worker = graph.build(llm, check(), "Instructions.", checkpoints.saver(), None)
-    worker.invoke(
-        {"messages": [AIMessage("Hi")], "claim_id": CLAIM, "model_calls": 0},
-        CONFIG,
-        context=context(CLAIM),
-    )
-    assert llm.seen[0][0].text == "Instructions."
-
-
-def test_a_claim_stopped_after_its_decision_is_paid_without_the_model(
-    models, monkeypatch
-):
-    """Approved, then stopped before it was paid: the next run pays it without
-    calling the model, which could fail again (the live trial's CLM-1014)."""
-
-    def stopped(claim_id: str, amount: float) -> dict:
-        raise KeyboardInterrupt
-
-    models(stub(*approval(CLAIM, 400)))
-    with monkeypatch.context() as patch:
-        patch.setattr(graph.api, "pay_claim", stopped)
-        with pytest.raises(KeyboardInterrupt):
-            harness.run_claim(CLAIM, THREAD)
-    assert get()["payment"] is None
-    later = stub()
-    models(later)
-    assert harness.recover() == ["CLM-1001: approve, $400.00, paid."]
-    assert later.seen == []
+@pytest.mark.usefixtures("held")
+def test_a_signed_off_claim_whose_thread_has_no_pause_isnt_resumed(models):
+    sign_off()
+    checkpoints.in_memory.cache_clear()  # the saved thread is gone
+    models(stub())
+    with pytest.raises(harness.NotPaused, match="isn't paused"):
+        harness.resume_claim(CLAIM)

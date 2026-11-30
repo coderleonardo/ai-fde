@@ -2,7 +2,7 @@ import time
 from threading import Lock
 
 import pytest
-from agent import api, checkpoints, claims, dispatcher, harness
+from agent import api, claims, dispatcher, harness
 from agent.tests.stubs import LimitedModel, approval, decision, stub
 from backend.main import app
 from backend.tests.decisions import decide
@@ -227,18 +227,19 @@ def test_an_evaluation_leaves_the_queue_as_it_was(monkeypatch):
     assert all(c["status"] == "waiting" for c in api.list_claims())
 
 
-def test_a_held_copy_is_finished_and_its_progress_cleared(models):
+def test_a_held_copy_ends_its_work_without_pausing(models):
     run = new_evaluation("evaluation", True)
     copy_id = run["claims"][0]["claim_id"]
     models(stub(*approval(copy_id, 1250)))
-    harness.work_in_run(copy_id, run["run_id"])
+    line = harness.work_in_run(copy_id, run["run_id"])
+    assert line.endswith("waiting for a handler's sign-off.")
     copy = get(copy_id)
     assert copy["status"] == "awaiting_signoff"
     assert copy["payment"] is None
-    saved = checkpoints.saver().get_tuple(
-        {"configurable": {"thread_id": copy["thread_id"]}}
-    )
-    assert saved is None
+    models(stub())
+    worker = harness.claim_worker(run["run_id"])
+    assert not harness.paused(worker, copy["thread_id"])
+    assert worker.graph.get_state(harness.thread_config(copy["thread_id"])).next == ()
 
 
 def test_a_dispatch_never_carries_on_a_copy(models):

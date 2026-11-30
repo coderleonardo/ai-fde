@@ -1,5 +1,5 @@
 import pytest
-from backend import agent_service
+from backend import agent_service, main
 from backend.db import engine
 from backend.main import app
 from backend.tables import claims, payments
@@ -77,13 +77,34 @@ def test_a_payout_over_the_limit_is_paid_once_by_the_sign_off(agent_calls):
 
 
 @pytest.mark.usefixtures("started")
-def test_a_sign_off_stands_if_the_agent_cant_be_reached(monkeypatch):
+def test_a_sign_off_stands_if_the_agent_cant_be_reached(monkeypatch, caplog):
     monkeypatch.setattr(agent_service, "send", REAL_SEND)
     monkeypatch.setenv("UNDERCOVER_AGENT", "http://127.0.0.1:9")
     decide("approve", 1250)
     response = client.post(f"{CLAIM}/sign-off", headers=as_handler())
     assert response.status_code == 200
+    assert response.json()["payment"]["amount"] == 1250
     assert client.get(CLAIM).json()["signed_off_by"] == "HND-01"
+    assert "didn't take" in caplog.text
+
+
+@pytest.mark.usefixtures("started")
+def test_a_sign_off_goes_through_only_while_the_claim_waits_for_it(monkeypatch):
+    """Two answers at the same moment both read the claim as waiting; the update
+    that changes it lets only the first through."""
+    decide("approve", 1250)
+    monkeypatch.setattr(main.claims, "require_status", lambda claim, status: None)
+    with engine().begin() as conn:  # another answer got there first
+        conn.execute(
+            update(claims)
+            .where(claims.c.claim_id == "CLM-1001")
+            .values(status="decided")
+        )
+    response = client.post(f"{CLAIM}/sign-off", headers=as_handler())
+    assert response.status_code == 409
+    assert response.json()["detail"] == "CLM-1001 is no longer waiting for sign-off"
+    with engine().connect() as db:
+        assert db.execute(select(func.count()).select_from(payments)).scalar() == 0
 
 
 @pytest.mark.usefixtures("started")

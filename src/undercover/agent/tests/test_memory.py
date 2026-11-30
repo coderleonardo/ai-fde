@@ -5,7 +5,7 @@ from agent import api, graph, harness, memory
 from agent.tests.memory_stub import StandInMemory
 from agent.tests.stubs import FLAGGED, approval, decision, stub
 from backend.main import app
-from backend.tests.signin import as_both
+from backend.tests.signin import as_both, as_handler
 from botocore.exceptions import EndpointConnectionError
 from fastapi.testclient import TestClient
 from langchain_core.messages import ToolMessage
@@ -121,9 +121,7 @@ def test_a_search_that_fails_is_a_refusal(remembered, models):
     assert get("CLM-1006")["decision"] == "decline"
 
 
-def test_a_claim_carried_on_after_its_save_isnt_saved_again(
-    remembered, models, monkeypatch
-):
+def test_a_claim_is_saved_once_when_its_work_ends(remembered, models, monkeypatch):
     def stopped(claim_id: str, amount: float) -> dict:
         raise KeyboardInterrupt
 
@@ -132,7 +130,20 @@ def test_a_claim_carried_on_after_its_save_isnt_saved_again(
         patch.setattr(api, "pay_claim", stopped)
         with pytest.raises(KeyboardInterrupt):
             harness.run_claim("CLM-1005", "t1")
-    assert len(remembered.events) == 2
+    assert remembered.events == [], "the work hadn't ended"
     models(stub())
     assert harness.recover() == ["CLM-1005: approve, $100.00, paid."]
+    assert len(remembered.events) == 2
+    models(stub())
+    harness.recover()
+    assert len(remembered.events) == 2
+
+
+def test_a_held_claim_is_saved_only_after_its_sign_off(remembered, models):
+    models(stub(*approval("CLM-1005", 1250)))
+    harness.run_claim("CLM-1005", "t1")
+    assert remembered.events == []
+    client.post("/api/claims/CLM-1005/sign-off", headers=as_handler())
+    models(stub())
+    assert harness.resume_claim("CLM-1005") == "CLM-1005: approve, $1,250.00, paid."
     assert len(remembered.events) == 2

@@ -135,6 +135,8 @@ def test_a_payment_the_gateway_refuses_waits_for_a_sign_off(gateway, models):
     assert claim["payment_refused_by_gateway"] is True
     assert claim["payment"] is None
     assert refused_by() == ["gateway"]
+    models(stub())
+    assert harness.paused(harness.claim_worker(None), "thread-1")
 
     signed = client.post(f"/api/claims/{CLAIM}/sign-off", headers=as_handler())
     assert signed.status_code == 200

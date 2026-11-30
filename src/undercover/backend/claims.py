@@ -304,7 +304,13 @@ def sign_off_claim(
         raise HTTPException(
             403, f"{handler.name} can't sign off payouts over the approval limit"
         )
-    set_claim(db, claim_id, signed_off_by=handler.handler_id, signed_off_at=now())
+    signed = db.execute(
+        update(claims)
+        .where(claims.c.claim_id == claim_id, claims.c.status == "awaiting_signoff")
+        .values(signed_off_by=handler.handler_id, signed_off_at=now())
+    )
+    if signed.rowcount != 1:
+        raise HTTPException(409, f"{claim_id} is no longer waiting for sign-off")
     pay(db, load_claim(db, claim_id))
     add_note(
         db, claim_id, f"Signed off by {handler.name} and paid ${claim.payout:,.2f}"

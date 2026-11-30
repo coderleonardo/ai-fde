@@ -52,8 +52,3 @@ def saver() -> BaseCheckpointSaver:
     """
     url = os.getenv("DATABASE_URL")
     return PostgresSaver(pool(url)) if url else in_memory()
-
-
-def clear(thread_id: str) -> None:
-    """Delete everything saved on a claim's thread."""
-    saver().delete_thread(thread_id)
