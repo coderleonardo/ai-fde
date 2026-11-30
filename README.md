@@ -123,6 +123,91 @@ Full checklist in [W3D1](docs/notes/summary-and-examples/week-3/W3D1-ai-solution
 
 ---
 
+## A reference architecture
+
+The diagram shows the architecture UnderCover ended the course with. It's one concrete
+answer to the framework above, so we use it as an illustrative template: the layers are the
+ones most agentic systems need, and the boxes inside them are the choices we made. A different
+project can swap any box for an equivalent (see the table below) and keep the shape.
+
+```mermaid
+flowchart LR
+  user(["Claims handler"])
+
+  subgraph app_layer["Application, on AWS Lambda"]
+    ui["Dashboard<br/>React"]
+    api["Backend API<br/>business rules, approval limit,<br/>sign-off that pays"]
+  end
+
+  subgraph data_layer["System of record"]
+    db[("Supabase Postgres<br/>records and checkpoints")]
+    auth["Supabase Auth<br/>handler sign-in"]
+  end
+
+  subgraph runtime_layer["Agents, on AgentCore Runtime"]
+    disp["Dispatcher<br/>no model, fans out claims"]
+    check["Model check<br/>hidden instructions"]
+    claim["Claim agents<br/>LangGraph"]
+    copilot["Copilot<br/>LangGraph"]
+  end
+
+  subgraph gateway_layer["AgentCore Gateway, MCP"]
+    policy{"Policy<br/>Cedar rules"}
+    identity["Identity<br/>keys and secrets"]
+  end
+
+  subgraph knowledge_layer["Context and memory"]
+    ctx["Context layer<br/>MCP server on Lambda"]
+    mem_c[("Memory<br/>per customer")]
+    mem_h[("Memory<br/>per handler")]
+  end
+
+  llm["Model provider<br/>OpenRouter or Groq"]
+  obs["Observability<br/>Langfuse and CloudWatch"]
+
+  user --> ui
+  ui --> api
+  ui -.-> auth
+  api --> db
+  api -->|start a dispatch| disp
+  api -->|a chat turn| copilot
+  disp --> check
+  check --> claim
+  claim -->|tool calls| policy
+  copilot -->|context lookups| policy
+  copilot -->|as the handler| api
+  policy --> identity
+  identity -->|agent API, with key| api
+  policy --> ctx
+  claim -.-> mem_c
+  copilot -.-> mem_h
+  claim -.->|checkpoints| db
+  check --> llm
+  claim --> llm
+  copilot --> llm
+  claim -.-> obs
+```
+
+How each layer maps to the framework, and what could replace it:
+
+| Layer | In the course | What it does | Phase | Alternatives |
+|---|---|---|---|---|
+| Application | React dashboard and a FastAPI backend on AWS Lambda | the people's interface, and the business rules in code (the approval limit, the payment) | 2, 7 | any web stack; a container service such as ECS, Cloud Run or Render |
+| System of record | Supabase Postgres and Supabase Auth | the claims and payments, the agents' checkpoints, and who is signed in | 5, 6 | any Postgres; Cognito, Auth0 or Entra for sign-in |
+| Agents | the dispatcher, the model check, the claim agents and the Copilot, as LangGraph graphs on AgentCore Runtime | the work itself: a check on untrusted input, then the agent loop, with a human sign-off above the limit | 3, 5, 6, 7 | other frameworks such as the OpenAI Agents SDK; another managed runtime, or your own containers |
+| Gateway | AgentCore Gateway with a Cedar Policy and AgentCore Identity | one list of tools for the agents, a rule check on every call, and the credentials kept out of the agents | 6 | an API or MCP gateway such as Kong, Azure API Management or MuleSoft; at small scale, checks in the app |
+| Context layer | an MCP server on Lambda serving the files in `context/` | the business's definitions, rules and procedures, read-only, with their sources | 3 | a data catalog such as Atlan, Collibra or Databricks Unity Catalog |
+| Memory | AgentCore Memory, a namespace per customer and per handler | what the agents learn about each customer and each handler, across sessions | 3 | Zep, Mem0, Letta, or a LangGraph store |
+| Models | OpenRouter or Groq | the LLM calls, through an OpenAI-compatible API | 1, 2 | any provider, or a local model through Ollama |
+| Observability | Langfuse traces, CloudWatch logs and metrics | what each run did, what it cost, and how the evals score it | 4 | LangSmith, or another tracing tool |
+
+Dashed lines are reads and writes to state (sign-in, memory, checkpoints, traces); solid lines
+are requests. Two paths matter for security. The claim agents reach the app's tools only
+through the Gateway, so the Policy sees every payment. The sign-off above the limit is not a
+tool at all: only a signed-in handler can make it, from the dashboard.
+
+---
+
 ## Use this repo as a template
 
 The repo is a template by convention, not a generator: you copy it, keep the parts that
