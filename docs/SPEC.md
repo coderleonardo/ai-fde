@@ -10,7 +10,7 @@ UnderCover sells travel insurance on three plans: Economy, Premium and First. Ou
 
 We want an AI agent, the UnderCover Agent, to work the queue the way a handler does. For each claim it should:
 
-- read the claim, the customer's policy and claim history, and the sections of the policy wording and the claims manual it needs
+- read the claim, the customer's policy and claim history, the sections of the policy wording and the claims manual it needs, and what else the business knows from our context layer
 - approve, decline or refer the claim
 - work out the payout when it approves
 - explain the decision in two or three sentences, along with the relevant section of the policy
@@ -36,8 +36,8 @@ Each evaluation records its set, N, the model and the reasoning effort, and for 
 ## What the team needs to see
 
 - The queue, with where each claim stands: waiting, in progress, waiting for sign-off or decided.
-- Each claim in full, with the agent's decision and its reasons.
-- What the agent is doing on a claim while it works, step by step, and the sections of the wording and the manual it read.
+- Each claim in full, with its whole decision record: the decision, the payout with its calculation, the section, the reasons, who or what made the decision and when, and the claims manual's version.
+- What the agent is doing on a claim while it works, step by step: each tool call, each lookup in the context layer with where it came from, each search of its memory and save to it, and each refusal, with whose it was. And the context it used, once each, grouped by file with each file's source.
 - The latest dispatch: each of its claims and where it stands, its model cost and time, and, when it finishes, a summary built from our records with no model writing it.
 - The scoreboard: every evaluation, newest first, with its measures (the judge's average grade among them), and each one's claims with the handler's decision and payout beside the agent's, the judge's grade and its two checks, the misses easy to spot.
 - The configuration: the current version, every version with its held-out scores, and what any version changed, as a diff.
@@ -67,11 +67,15 @@ A judge grades each evaluated claim's explanation against the handler's reason a
 - Our handlers' own decisions on these claims are in `data/evals/`. We use them to check the agent's work. The claim agent must never see them. The improver reads the evaluation set's decisions and reasons, to learn from the claim agent's mistakes; nothing in the agent reads the held-out set's, so the held-out scores stay a fair test. The dashboard shows both sets' decisions on the scoreboard.
 - The agent's side identifies itself to the backend with an API key. Only the agent's side, with the key, records decisions, payments, steps, model calls, work times, runs and rounds; the reads the dashboard and the agent share take the key or a signed-in handler; everything else needs a signed-in handler, and the key never stands in for one.
 - Customers write the claims, so a claim can carry instructions aimed at the AI. Before the claim agent's model sees a claim, a second model checks what the customer wrote for such instructions. A claim it flags is referred to a handler with the check's reason, with a payout of zero, and the claim agent's model never sees it. The check counts in the claim's cost, shows as the claim's first step, and sits outside the agent's configuration, so the improver can't change it or turn it off.
+- The agent works from three sources of data, each with its own owner. The context layer is the business's data from other systems: what the data means, the plans, the claim rules, outside facts such as storms, strikes and prices, and the policy wording and the claims manual, each naming the system it comes from, its owner and when it was last reviewed. Data governance owns it in `context/`, and the agent only reads it. The agent's memory holds its own notes on each customer, used only for that customer's claims (claims manual section 11). The database is the system of record, which the agent reaches only through the app.
+- The agent's tools and its payments go through the AgentCore Gateway when it is set, so the Gateway's Policy covers what the agent does. A payment the Gateway refuses waits for a handler's sign-off, as an approval over the limit does.
+- Every decision record holds what claims manual section 14 asks: the decision, the payout, the calculation for an approval, the section relied on, a reason, who or what made the decision and when, and the manual's version in force (section 13). The system refuses a record that falls short and says what is missing.
+- After the agent decides a claim, it saves the claim and its decision to its memory of the customer, never the story or the documents, and nothing for a claim the security check referred or an evaluation's copy. Evaluations work without memory, so their scores never depend on it. The claim history in our records still decides repeat claims (section 9).
 - Amounts are in US dollars.
 
 ## Our records
 
-Everything is in `data/`, described in `data/README.md`: the claims queue, the policies, the customers, the plans, the handlers, the policy wording and the claims manual. The held-out claims in `data/evals/` are for checking the agent later and stay out of the queue.
+Everything is in `data/`, described in `data/README.md`: the claims queue, the policies, the customers and the handlers. The plans, the policy wording and the claims manual come from data governance's context layer in `context/`. The held-out claims in `data/evals/` are for checking the agent later and stay out of the queue.
 
 ## Not for now
 
