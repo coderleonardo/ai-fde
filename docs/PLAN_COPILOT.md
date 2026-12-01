@@ -252,22 +252,26 @@ Each operation answers `{"accepted": true}` at once, runs as an async task, and 
 
 Success criteria:
 
-- [ ] `test_copilot_entrypoint.py` (Starlette `TestClient`, stand-ins for the turn and for Identity):
+- [x] `test_copilot_entrypoint.py` (Starlette `TestClient`, stand-ins for the turn and for Identity):
   - health
   - a turn and an answer accepted, with the ping busy until they end
   - a wrong payload gets a 400
   - importing opens nothing
   - on Runtime every credential but `UNDERCOVER_API_KEY` is fetched once
   - no key is asked for
-- [ ] A turn whose sign-in the app refuses fails before any model call: the stub model is never called.
-- [ ] `test_copilot_memory.py` (stand-in store):
+- [x] A turn whose sign-in the app refuses fails before any model call: the stub model is never called.
+- [x] `test_copilot_memory.py` (stand-in store):
   - the recall searches only the signed-in handler's namespace, never a name from the message
   - it shows as a card with what it found
   - the saves hold the message and the answer only, no tool output and no token
   - no memory without the setting
-- [ ] `npm run check:runtime` imports `runtime.main` and `runtime.copilot`. `PYTHONPATH=src/undercover uv run --env-file .env --isolated --only-group runtime python -m runtime.copilot` answers `{"healthy": true}` on 8080.
-- [ ] `git diff` on `agentcore/` and `runtime/` shows only the `copilot` runtime, its policy file, its start file and the one setting.
-- [ ] `npm run check` is green. Commit.
+- [x] `npm run check:runtime` imports `runtime.main` and `runtime.copilot`. `PYTHONPATH=src/undercover uv run --env-file .env --isolated --only-group runtime python -m runtime.copilot` answers `{"healthy": true}` on 8080.
+- [x] `git diff` on `agentcore/` and `runtime/` shows only the `copilot` runtime, its policy file, its start file and the one setting.
+- [x] `npm run check` is green. Commit.
+
+Built with two changes from the plan, kept here:
+- **Getting ready is split.** `readiness.py` has `prepare(skip)`, shared by both apps (reseeding, fetching the credentials but those skipped, opening the pool), and the claim agent's own `ready()`, which also checks for its key. The Copilot's app gets ready with the agent's key skipped.
+- **`in_background` is shared.** It moved to `agent/background.py` and takes the app, so both AgentCore apps use one copy.
 
 ### Phase 4: The sidebar
 

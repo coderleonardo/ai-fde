@@ -49,20 +49,27 @@ def fetch(setting: str, provider: str) -> None:
     os.environ[setting] = value()  # pyright: ignore[reportCallIssue]  the decorator gives api_key
 
 
+def prepare(skip: frozenset[str]) -> None:
+    """What every AgentCore app here does first: reseed the random numbers, which
+    every session's snapshot shares; fetch the credentials on Runtime, except those
+    to skip; and open the checkpoint pool."""
+    random.seed()
+    for setting, provider in credentials().items():
+        if setting not in skip:
+            fetch(setting, provider)
+    checkpoints.saver()
+
+
 def ready() -> None:
-    """Get ready once, before the first answer. A failure raises, and the next
-    request tries again."""
+    """Get the claim agent ready once, before its first answer. A failure raises,
+    and the next request tries again."""
     with getting_ready:
         get_ready()
 
 
 @cache
 def get_ready() -> None:
-    """Reseed the random numbers, which every session's snapshot shares; fetch the
-    credentials on Runtime; check the agent's key; and open the checkpoint pool."""
-    random.seed()
-    for setting, provider in credentials().items():
-        fetch(setting, provider)
+    """Prepare, then check the agent has its key."""
+    prepare(frozenset())
     if not api.api_key():
         raise RuntimeError("UNDERCOVER_API_KEY is missing from the environment")
-    checkpoints.saver()

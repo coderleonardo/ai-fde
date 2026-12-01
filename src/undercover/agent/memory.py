@@ -25,9 +25,10 @@ SEARCH_LIMIT = 5
 log = logging.getLogger(__name__)
 
 
-def store() -> BaseStore | None:
-    """The memory in UNDERCOVER_MEMORY_ID, in the AWS CLI's region, or none."""
-    memory_id = os.getenv("UNDERCOVER_MEMORY_ID")
+def store(setting: str = "UNDERCOVER_MEMORY_ID") -> BaseStore | None:
+    """The memory whose id is in a setting, the claim agent's by default, in the AWS
+    CLI's region, or none."""
+    memory_id = os.getenv(setting)
     if not memory_id:
         return None
     region = boto3.Session().region_name

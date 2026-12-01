@@ -13,7 +13,7 @@ from langchain_openai import ChatOpenAI
 from langgraph.types import Command
 
 from agent import api, checkpoints, harness, routes
-from agent.copilot import app_api, graph
+from agent.copilot import app_api, graph, memory
 from agent.copilot.tools import CopilotContext
 
 COPILOT_MODEL = "openai/gpt-6-luna"
@@ -65,6 +65,23 @@ def answer_of(worker: graph.CopilotGraph, conversation_id: str) -> str:
     return messages[-1].text
 
 
+def remember(handler: dict, conversation_id: str, question: str, answer: str) -> None:
+    """Save the turn's message and answer to the handler's memory, when there is one.
+    A memory that can't be reached leaves the turn's answer as it is."""
+    memories = memory.store()
+    if memories is None:
+        return
+    try:
+        memory.save(memories, handler["handler_id"], conversation_id, question, answer)
+    except memory.UNREACHABLE as error:
+        log.warning("Couldn't save the turn to memory: %s", error)
+
+
+def question_of(sign_in: str, conversation_id: str, turn_id: str) -> str:
+    conversation = app_api.get_conversation(sign_in, conversation_id)
+    return next(t for t in conversation["turns"] if t["turn_id"] == turn_id)["question"]
+
+
 def run(
     conversation_id: str,
     turn_id: str,
@@ -86,7 +103,9 @@ def run(
         sign_in, handler, conversation_id, turn_id, routes.current()
     )
     try:
-        worker = graph.build(model(), instructions(), checkpoints.saver(), None)
+        worker = graph.build(
+            model(), instructions(), checkpoints.saver(), memory.store()
+        )
         if not isinstance(start, Command):
             close_open_calls(worker, conversation_id)
         for update in worker.stream(
@@ -106,13 +125,14 @@ def run(
         app_api.fail_turn(sign_in, conversation_id, turn_id, error)
         return
     app_api.finish_turn(sign_in, conversation_id, turn_id, answer)
+    question = question_of(sign_in, conversation_id, turn_id)
+    remember(handler, conversation_id, question, answer)
 
 
 def take_turn(conversation_id: str, turn_id: str, sign_in: str) -> None:
     """Work a turn the handler started with a message."""
-    conversation = app_api.get_conversation(sign_in, conversation_id)
-    question = next(t for t in conversation["turns"] if t["turn_id"] == turn_id)
-    run(conversation_id, turn_id, sign_in, graph.opening(question["question"]))
+    question = question_of(sign_in, conversation_id, turn_id)
+    run(conversation_id, turn_id, sign_in, graph.opening(question))
 
 
 def answer(conversation_id: str, turn_id: str, choice: str, sign_in: str) -> None:

@@ -9,13 +9,13 @@ any work is going. Nothing happens at import or as the app starts.
 import secrets
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from threading import Thread
 
 from bedrock_agentcore import BedrockAgentCoreApp, RequestContext
 from pydantic import ValidationError
 from starlette.exceptions import HTTPException
 
 from agent import api, operations, readiness, tracing
+from agent.background import in_background
 
 
 @asynccontextmanager
@@ -39,20 +39,6 @@ def require_key(context: RequestContext) -> None:
         raise HTTPException(401, "The agent's key is missing or wrong")
 
 
-def in_background(name: str, work: operations.Work) -> None:
-    """Run some work on a thread of its own, registered with the app until it ends,
-    however it ends."""
-    task = app.add_async_task(name)
-
-    def run() -> None:
-        try:
-            work()
-        finally:
-            app.complete_async_task(task)
-
-    Thread(target=run, name=name).start()
-
-
 @app.entrypoint
 def invoke(payload: dict, context: RequestContext) -> dict:
     """Take a payload naming an operation: answer a health check, or take the work
@@ -70,5 +56,5 @@ def invoke(payload: dict, context: RequestContext) -> dict:
         work = operations.take(operation)
     except operations.Refused as refusal:
         return {"refused": str(refusal)}
-    in_background(operation.operation, work)
+    in_background(app, operation.operation, work)
     return {"accepted": True}

@@ -19,7 +19,7 @@ from langgraph.store.base import BaseStore
 from langgraph.types import interrupt
 
 from agent import api
-from agent.copilot import app_api, cards
+from agent.copilot import app_api, cards, memory
 from agent.copilot.tools import COPILOT_TOOLS, CopilotContext
 
 CALL_LIMIT = 25  # model calls in one turn
@@ -32,6 +32,7 @@ class CopilotState(TypedDict):
     messages: Annotated[list[AnyMessage], add_messages]
     model_calls: int
     confirmation: dict | None
+    remembered: list[str]
 
 
 CopilotGraph = CompiledStateGraph[
@@ -46,7 +47,10 @@ class CallLimitReached(RuntimeError):
 def opening(question: str) -> CopilotState:
     """A turn's input: the handler's message, with the turn's calls counted afresh."""
     return CopilotState(
-        messages=[HumanMessage(question)], model_calls=0, confirmation=None
+        messages=[HumanMessage(question)],
+        model_calls=0,
+        confirmation=None,
+        remembered=[],
     )
 
 
@@ -58,6 +62,38 @@ def who(handler: dict) -> str:
         f"You work for {handler['name']} ({handler['role']}, {handler['handler_id']}), "
         f"who {can} sign off payouts over the approval limit."
     )
+
+
+def recall(state: CopilotState, runtime: Runtime[CopilotContext]) -> dict:
+    """Look up what the Copilot remembers about the handler that bears on their
+    message, as a card like any other. Without a memory there's nothing to do."""
+    if runtime.store is None:
+        return {}
+    context = runtime.context
+    message = state["messages"][-1].text
+    step_id = cards.start(context, "memory", "recall", message[:80], "Asked memory")
+    try:
+        found = memory.recall(runtime.store, context.handler["handler_id"], message)
+    except memory.UNREACHABLE as error:
+        cards.end(
+            context,
+            step_id,
+            "failed",
+            "Asked memory",
+            f"Memory can't be reached: {error}",
+        )
+        return {}
+    detail = "\n".join(found) or "Nothing remembered that bears on this"
+    cards.end(context, step_id, "done", detail, None)
+    return {"remembered": found}
+
+
+def system_prompt(instructions: str, state: CopilotState, handler: dict) -> str:
+    """The instructions, who the Copilot works for, and what it remembers of them."""
+    remembered = state.get("remembered") or []
+    notes = "\n".join(f"- {note}" for note in remembered)
+    memory_part = f"\n\nWhat you remember about them:\n{notes}" if notes else ""
+    return f"{instructions}\n\n{who(handler)}{memory_part}"
 
 
 def after_model(state: CopilotState) -> str:
@@ -111,7 +147,7 @@ def build(
         if state["model_calls"] >= CALL_LIMIT:
             raise CallLimitReached(f"Stopped at {CALL_LIMIT} model calls")
         context = runtime.context
-        system = SystemMessage(f"{instructions}\n\n{who(context.handler)}")
+        system = SystemMessage(system_prompt(instructions, state, context.handler))
         reply = bound.invoke([system, *state["messages"]])
         usage = reply.usage_metadata
         app_api.record_usage(
@@ -127,13 +163,15 @@ def build(
         return {"messages": [reply], "model_calls": state["model_calls"] + 1}
 
     builder = StateGraph(CopilotState, context_schema=CopilotContext)
+    builder.add_node("recall", recall)
     builder.add_node("model", call_model)
     builder.add_node(
         "tools",
         ToolNode(COPILOT_TOOLS, handle_tool_errors=False, wrap_tool_call=cards.record),
     )
     builder.add_node("confirm", confirm)
-    builder.add_edge(START, "model")
+    builder.add_edge(START, "recall")
+    builder.add_edge("recall", "model")
     builder.add_conditional_edges("model", after_model)
     builder.add_conditional_edges("tools", after_tools)
     builder.add_edge("confirm", "model")
