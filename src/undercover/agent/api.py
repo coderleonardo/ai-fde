@@ -43,13 +43,19 @@ def client() -> httpx.Client:
     return httpx.Client(base_url=base_url(), timeout=30, transport=transport)
 
 
-def request(method: str, path: str, body: dict | None = None) -> Any:
-    """Call the backend and return its JSON reply, or raise Refused."""
+def send(method: str, path: str, headers: dict[str, str], body: dict | None) -> Any:
+    """Call the backend with some headers and return its JSON reply, or raise
+    Refused."""
     with client() as http:
-        response = http.request(method, path, json=body, headers=key_header())
+        response = http.request(method, path, json=body, headers=headers)
     if response.is_error:
         raise Refused(response.status_code, str(response.json()["detail"]))
     return response.json()
+
+
+def request(method: str, path: str, body: dict | None = None) -> Any:
+    """Call the backend as the agent, with its key."""
+    return send(method, path, key_header(), body)
 
 
 def get_current_configuration() -> dict:

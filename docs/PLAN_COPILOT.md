@@ -203,25 +203,30 @@ Actions:
 
 Success criteria:
 
-- [ ] `test_copilot_graph.py` (stub model, in-process app):
+- [x] `test_copilot_graph.py` (stub model, in-process app):
   - the loop: a lookup, then an answer
   - every request to the app carries the handler's sign-in and none carries `X-API-Key`
   - a refusal reaches the model with the app's reason
   - the call limit stops at 25
   - `tidy` closes a stopped turn's open tool call
-- [ ] The pause:
+- [x] The pause:
   - a sign-off pauses with a card read from the records, not from the model's arguments
   - a graph built afresh on the same saved thread, answered `sign_off`, pays once and makes no earlier call again
   - `cancel` pays nothing, and the model is told
   - Marcus's request is refused before any pause
-- [ ] The sign-in is never saved: after a turn and a pause, no checkpoint (the in-memory saver's storage, serialized) contains the token.
-- [ ] `wait_for_run` (time patched) reports a finished dispatch, and stops at 15 minutes with where to follow the run, with no model call while it waits. A refused start passes on the app's reason.
-- [ ] `check_success_criteria`:
+- [x] The sign-in is never saved: after a turn and a pause, no checkpoint (the in-memory saver's storage, serialized) contains the token.
+- [x] `wait_for_run` (time patched) reports a finished dispatch, and stops at 15 minutes with where to follow the run, with no model call while it waits. A refused start passes on the app's reason.
+- [x] `check_success_criteria`:
   - from an evaluation's measures, the settings and the count
   - with none paid over the limit (met, with why)
   - with a failed evaluation (no figures for the first two, the third still there)
-- [ ] `grep -rn "evaluations/{" src/undercover/agent/copilot` finds nothing, and no tool reaches the handlers' decisions.
-- [ ] `npm run check` is green. Commit.
+- [x] `grep -rn "evaluations/{" src/undercover/agent/copilot` finds nothing, and no tool reaches the handlers' decisions.
+- [x] `npm run check` is green. Commit.
+
+Built with three changes from the plan, kept here:
+- **Closing open tool calls.** A stopped turn's open tool calls are closed in `turns.close_open_calls`, before the new message goes in, rather than in a `tidy` node. A node runs after the new message is already added, which would put the answers out of order.
+- **Two more modules.** `waiting.py` holds the wait, which the tools and the success criteria share, and `cards.py` records the cards.
+- **Starting the evaluation is an action card.** `check_success_criteria` starts an evaluation, which changes something, so its card is an action.
 
 ### Phase 3: The Copilot as an AgentCore app, with its memory
 

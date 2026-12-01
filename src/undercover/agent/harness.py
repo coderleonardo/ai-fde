@@ -74,20 +74,25 @@ def model(config: dict) -> ChatOpenAI:
     return on_groq(name, None if effort == DEFAULT_EFFORT else effort)
 
 
+def on_openrouter(name: str, effort: str) -> ChatOpenAI:
+    """A model on OpenRouter at a reasoning effort."""
+    return ChatOpenAI(
+        model=name,
+        base_url=f"{os.getenv('OPENROUTER_URL', OPENROUTER_URL)}/api/v1",
+        api_key=SecretStr(os.environ["OPENROUTER_API_KEY"]),
+        reasoning_effort=effort,
+        timeout=120,
+        max_retries=5,
+    )
+
+
 def check_model() -> ChatOpenAI:
     """The model of the check for hidden instructions: GPT-6 Luna on OpenRouter with
     no reasoning, or with MODEL_NAME set, that model with no reasoning effort set."""
     free = free_model()
     if free:
         return on_groq(free, None)
-    return ChatOpenAI(
-        model=CHECK_MODEL,
-        base_url=f"{os.getenv('OPENROUTER_URL', OPENROUTER_URL)}/api/v1",
-        api_key=SecretStr(os.environ["OPENROUTER_API_KEY"]),
-        reasoning_effort=CHECK_EFFORT,
-        timeout=120,
-        max_retries=5,
-    )
+    return on_openrouter(CHECK_MODEL, CHECK_EFFORT)
 
 
 def configuration(run_id: str | None) -> tuple[dict, list[str], bool]:
