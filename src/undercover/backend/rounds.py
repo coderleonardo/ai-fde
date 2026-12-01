@@ -36,7 +36,7 @@ from backend.models import (
 )
 from backend.records import INSTRUCTIONS
 from backend.rule import keep_or_roll_back
-from backend.runs import handing_to_the_agent, load_run
+from backend.runs import load_run
 from backend.settings import models_allowed, price, read_settings
 from backend.spending import estimate, spent
 from backend.tables import (
@@ -175,7 +175,7 @@ def start_round(handler: Senior, db: Db) -> Round:
         work.stop_round(db, round_id, reason)
         db.commit()
 
-    with handing_to_the_agent(undo):
+    with work.handing_to_the_agent(undo):
         agent_service.work_round(round_id)
     return load_round(db, round_id)
 
@@ -233,7 +233,7 @@ def answer_proposal(
         set_round(db, round_id, stage=f"awaiting_{proposal.kind}", progress=0)
         db.commit()
 
-    with handing_to_the_agent(undo):
+    with work.handing_to_the_agent(undo):
         agent_service.carry_round_on(round_id, proposal_id)
     return load_round(db, round_id)
 

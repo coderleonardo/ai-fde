@@ -148,9 +148,10 @@ def carrying_on(
 ) -> graph.ClaimState | Command | None:
     """Where a claim in progress carries on: a resume with the handler's answer if
     it's paused, its last saved step, or the opening when nothing was saved."""
-    if paused(worker, thread_id):
+    saved = worker.graph.get_state(thread_config(thread_id))
+    if saved.interrupts:
         return Command(resume=True)
-    if checkpoints.saver().get_tuple(thread_config(thread_id)):
+    if saved.values:
         return None
     return graph.opening(claim_id)
 

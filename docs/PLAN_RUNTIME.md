@@ -196,14 +196,29 @@ Then the live checks, after one `npm run seed`, with `npm run dev`, on the direc
 
 ### Phase 6: Review before handover
 
-- [ ] Review `git diff <Phase 1's first commit>^` against `docs/CODE_STANDARDS.md` and the list in `docs/PROCESS.md`: the agent reached two ways, settings named twice, a module holding two concerns (watch `operations.py` and `work.py`), hand-written machinery where LangGraph or the AgentCore app has a built-in, claim rules in the harness, matching on another service's text (the 409s are read by status, never by text), dead operations and test-only parameters.
-- [ ] Write each finding and its fix below, under "Review before handover".
-- [ ] `npm run check` is green with `.env` moved out of the way, and the results are reported.
-- [ ] Commit.
+- [x] Review `git diff <Phase 1's first commit>^` against `docs/CODE_STANDARDS.md` and the list in `docs/PROCESS.md`: the agent reached two ways, settings named twice, a module holding two concerns (watch `operations.py` and `work.py`), hand-written machinery where LangGraph or the AgentCore app has a built-in, claim rules in the harness, matching on another service's text (the 409s are read by status, never by text), dead operations and test-only parameters.
+- [x] Write each finding and its fix below, under "Review before handover".
+- [x] `npm run check` is green with `.env` moved out of the way: 404 Python tests at 98% coverage, the server, context and runtime groups' imports, 63 dashboard tests and 17 end-to-end tests.
+- [x] Commit.
 
 ## Review before handover
 
-(Filled in during Phase 6.)
+I reviewed `git diff b306869^` against `docs/CODE_STANDARDS.md` and the list in `docs/PROCESS.md`.
+
+- **Saved progress read two ways.** `harness.carrying_on` asked the graph for its interrupts and then opened a second saver to look for saved progress. Fixed: one `get_state` on the claim's own graph gives both.
+- **The hand-over to the agent lived with runs.** `handing_to_the_agent`, which undoes work the agent didn't take, sat in `backend/runs.py`, yet the rounds used it too. Fixed: it moved to `backend/work.py`, beside `starting`, so one module holds the starting and the handing over of the agent's work.
+- **The stand-in's calls read two ways.** `pilot.spec.ts` fetched the stand-in's calls itself while the other specs used the new `agentCalls` helper. Fixed: every spec uses the helper.
+- **Found earlier and fixed during the build:**
+  - `recover()` lost its last caller once `run_claim` stopped carrying other claims on, so it went; the tests carry claims on with a helper.
+  - `RoundIn` and `ProposalDecisionIn` went with the routes they served.
+  - A circular import was broken by `backend/versions.py`.
+  - `improver_api.create_evaluation` was renamed `create_round_evaluation`, after the operation it calls.
+- **Kept, with the reason:**
+  - `agent/operations.py` names a round's ended stages (`finished`, `stopped`) that `backend/models.py` also names, because the agent never imports the backend.
+  - `harness.work` takes an optional graph that only the resume passes, since the resume has to build the graph before it answers, to check the claim is paused.
+  - The heartbeat is a small thread of our own, since neither LangGraph nor the AgentCore app tells the app anything.
+
+Nothing else turned up: no backend paths outside the clients, no matching on another service's text (a refusal is read from the agent's `refused` field and from status codes), and no claim rules in the harness (the note's framing is in `agent/claims.py`).
 
 ## Live checks
 

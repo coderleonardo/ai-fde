@@ -1,5 +1,5 @@
 import { type APIRequestContext } from "@playwright/test";
-import { expect, recordDecision, test } from "./agent";
+import { agentCalls, expect, recordDecision, test } from "./agent";
 import { signIn } from "./signin";
 
 async function decide(
@@ -74,10 +74,7 @@ test("a sign-off on the dashboard pays the claim, and the agent is told", async 
     ),
   ).toBeVisible();
   await expect
-    .poll(async () => {
-      const calls = await request.get("http://127.0.0.1:8003/calls");
-      return (await calls.json()) as unknown[];
-    })
+    .poll(async () => agentCalls(request))
     .toContainEqual({ operation: "resume_claim", claim_id: "CLM-1003" });
 });
 
@@ -108,10 +105,7 @@ test("a payout sent back with a note keeps the decision, and the agent is told",
     page.getByText("Sent back to the agent and waiting for the next dispatch."),
   ).toBeVisible();
   await expect
-    .poll(async () => {
-      const calls = await request.get("http://127.0.0.1:8003/calls");
-      return (await calls.json()) as unknown[];
-    })
+    .poll(async () => agentCalls(request))
     .toContainEqual({ operation: "resume_claim", claim_id: "CLM-1004" });
 });
 

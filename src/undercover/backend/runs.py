@@ -1,14 +1,11 @@
 """Runs of the dispatcher: dispatches of the queue and evaluations, and their claims."""
 
-from collections.abc import Callable, Iterator
-from contextlib import contextmanager
 from uuid import uuid4
 
 from fastapi import APIRouter, HTTPException
 from sqlalchemy import Connection, func, insert, select, update
 
 from backend import agent_service, grading, work
-from backend.agent_runtime import AgentMayHaveIt, AgentNotTaken
 from backend.auth import AGENT, SIGNED_IN
 from backend.claims import MAX_FAILURES, load_claim
 from backend.db import Db, now
@@ -144,27 +141,6 @@ def add_claim(db: Connection, run_id: str, claim_id: str, source_claim_id: str) 
     )
 
 
-@contextmanager
-def handing_to_the_agent(undo: Callable[[str], None]) -> Iterator[None]:
-    """Hand work the app has started to the agent, and turn the agent refusing it,
-    not taking it or maybe taking it into a reply for the handler. Work the agent
-    didn't take is undone with the reason; work it may have taken is left as it is."""
-    try:
-        yield
-    except agent_service.AgentRefused as refused:
-        undo(str(refused))
-        raise HTTPException(409, str(refused)) from refused
-    except AgentNotTaken as down:
-        undo(f"The agent didn't take it: {down}")
-        raise HTTPException(503, "The agent isn't answering") from down
-    except AgentMayHaveIt as unsure:
-        raise HTTPException(
-            504,
-            "The agent may have started it. Reload the page to see whether it went "
-            "through.",
-        ) from unsure
-
-
 def version_settings(db: Connection) -> dict:
     """The current version of the configuration, as a new run records it. The agent
     records the model it works with once it starts."""
@@ -184,7 +160,7 @@ def hand_run_to_the_agent(db: Connection, run_id: str) -> None:
         work.stop_run(db, run_id, reason)
         db.commit()
 
-    with handing_to_the_agent(undo):
+    with work.handing_to_the_agent(undo):
         agent_service.work_run(run_id)
 
 
