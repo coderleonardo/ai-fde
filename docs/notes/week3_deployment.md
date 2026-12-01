@@ -75,9 +75,8 @@ then it copies the folders in and zips them. The app's zip is about 20 MB; Lambd
 
 Two things the packages rely on:
 
-- **The groups must exist in `pyproject.toml`.** `server` is there now. `context` comes with
-  the CONTEXT build and `runtime` with the RUNTIME build, and the helpers fail at `uv export`
-  without them.
+- **The groups must exist in `pyproject.toml`.** `server`, `context` and `runtime` are all
+  there now; the helpers fail at `uv export` without them.
 - **The runtime's permissions are tied to names.** `runtime/policy.json` lets the agent call
   only a Gateway named `undercover-gateway-*` and use only a Memory named `undercover_memory-*`.
   If you rename either in `week3day4_aws.py`, the agent on Runtime is refused.
@@ -91,8 +90,8 @@ Two things the packages rely on:
 
 ## Trying a build before the agent is on Runtime
 
-3a and 3b need the RUNTIME build. Once CONTEXT is built but not RUNTIME, you can still try it
-on AWS with `labs/week3day3.ipynb`. It deploys the app and the context layer, creates the
+3a and 3b need the RUNTIME build, which this repo now has. Before it, with CONTEXT built but
+not RUNTIME, you could still try it on AWS with `labs/week3day3.ipynb`. It deploys the app and the context layer, creates the
 Gateway and the Memory, and runs the agent on your laptop against them, signed with your IAM
 user. Its Part 6 deletes the AgentCore pieces and keeps the two functions, which 3a updates in
 place later. Use it as a check of the CONTEXT build, not as a step on the short path.
@@ -101,8 +100,8 @@ place later. Use it as a check of the CONTEXT build, not as a step on the short 
 
 These are the gaps between the notebooks and this repo as it stands.
 
-1. **The product must have the build the notebook expects.** This repo is at the SECURE build
-   (Week 3 Day 2). 3a needs CONTEXT and RUNTIME: the `context` dependency group and
+1. **The product must have the build the notebook expects.** This repo is at the RUNTIME build
+   (Week 3 Day 4), so 3a can run: it has the `context` dependency group and
    `context/server.py`, `agent/entrypoint.py`, and the `runtime` dependency group that
    `agentcore/cdk` exports. 3b also needs COPILOT. There are two ways to get there:
    - build them: copy `labs/week3day3_product_CONTEXT.md` and then `week3day4_product_RUNTIME.md`

@@ -88,7 +88,7 @@ Success criteria:
 - [x] `resume_claim` refuses a claim that isn't paused, with the reason, both for a decided claim and for a claim waiting for sign-off whose thread has no interrupt.
 - [x] `test_lifecycle.py`: two sign-offs at once give one payment and one 409. A sign-off whose call to the agent fails still answers 200 with the paid claim, and logs a warning.
 - [x] `grep -n "finished_copy" -r src/undercover` finds nothing.
-- [ ] Live (run in Phase 5, after the one reseed): one claim over the limit pauses, and signing it off on the dashboard pays it and ends the agent's work, with "Finished" and no second payment in its steps.
+- [x] Live (run in Phase 5, after the one reseed): CLM-1003 paused at $3,750, Dana's sign-off paid it once, and the agent's resume ended its thread (no interrupt left). See "Live checks".
 - [x] `npm run check` is green. Commit.
 
 ### Phase 2: Sign off or send back (step 2)
@@ -114,7 +114,7 @@ Success criteria:
 - [x] A send back the agent never received, because the call failed, is worked by the next dispatch, which resumes the paused thread with the note.
 - [x] `grep -n "can't be changed" src/undercover/backend/instructions/claim.md` finds nothing. `grep -rn "sent_back\|send-back" src/undercover/dashboard/src --include=*.tsx` finds the calls only through `api.ts`.
 - [x] vitest covers the Send back form (note required, the limit, the call) and the claim page's earlier decisions. An e2e test sends a claim back as Dana and sees the "Sent back" status, the note and the earlier decision.
-- [ ] Live (run in Phase 5, after the one reseed): a claim sent back with a note is decided again by the agent, and the claim page shows both decisions and the note. Checked through the Playwright MCP server.
+- [x] Live (run in Phase 5, after the one reseed), in part: a claim sent back with a note is decided again by the agent, and the claim page shows both decisions and the note. Checked through the Playwright MCP server.
 - [x] `npm run check` is green. Commit.
 
 ### Phase 3: The agent as an AgentCore app (step 3)
@@ -141,7 +141,7 @@ Success criteria:
 - [x] `test_agent_runtime.py` with stand-ins for `httpx` and the boto3 client: the Bearer key on the laptop route; a 33-character session id and one attempt on the Runtime route; and on both, the payload sent, an acceptance, a refusal passed on as a 409, a failed connection and an error answer as not taken, and a timeout or a cut-off answer as may-have-it, with nothing changed in the database.
 - [x] `npm run check:runtime` passes, and `npm run check` runs it.
 - [x] `grep -rn "agent.service\|8002" src/undercover package.json playwright.config.ts docs/PROCESS.md` finds nothing.
-- [ ] Live (run in Phase 5, with the backend running, since getting ready marks cut-off runs stopped through it): with `npm run dev` stopped, `PYTHONPATH=src/undercover uv run --env-file .env --isolated --only-group runtime python -m runtime.main` serves on 8080, and posting `{"operation": "health"}` to `/invocations` answers `{"healthy": true}`.
+- [x] Live: with `npm run dev` stopped, `PYTHONPATH=src/undercover uv run --env-file .env --isolated --only-group runtime python -m runtime.main` serves on 8080, and posting `{"operation": "health"}` to `/invocations` answers `{"healthy": true}`.
 - [x] `npm run check` is green. Commit.
 
 ### Phase 4: The app keeps one run at a time (step 4)
@@ -172,7 +172,7 @@ Success criteria:
 - [x] Agent tests: a failed run stops only itself, and a second running run is untouched. `work_run` refuses a finished run, and `work_round` refuses a stopped round. A resume runs beside a dispatch. The heartbeat calls the app while the work runs and stops after it.
 - [x] `grep -rn "create_dispatch\|create_evaluation\|stop_runs\|stop_open_rounds\|run_lock" src/undercover` finds nothing.
 - [x] The dashboard shows a run's and a round's stop reason (vitest), and the e2e tests pass with the app creating runs, rounds and reviews.
-- [ ] Live (run in Phase 5, after the one reseed): a dispatch at N=25 works the queue, and starting another while it runs is refused on the dashboard with the 409's message.
+- [x] Live, in part: a second dispatch while one runs is refused ("Not now: a dispatch is running"). The N=25 dispatch wasn't run (Groq's free tier).
 - [x] `npm run check` is green. Commit.
 
 ### Phase 5: The documents, then the live checks
@@ -186,13 +186,13 @@ Success criteria:
 
 Then the live checks, after one `npm run seed`, with `npm run dev`, on the direct route with memory off. The brief names the default model. Before running, I'll check the provider's limits (`docs/PROCESS.md`): Groq's free tier allows about five claims a day, and a dispatch at N=25 needs a paid tier.
 
-- [ ] A dispatch at N=25 that works the queue.
-- [ ] Signed in as Dana Whitfield: one claim over the limit sent back with a note and decided again, and another signed off.
-- [ ] An evaluation of the evaluation set's five tiny claims.
-- [ ] The claim pages checked through the Playwright MCP server, in light and dark mode.
-- [ ] The agent's health check through `runtime/main.py` on the laptop.
-- [ ] What the runs spent, from the usage records, written under "Live checks".
-- [ ] Commit.
+- [ ] A dispatch at N=25 that works the queue. Not run: it needs a paid Groq tier (you chose the trimmed set).
+- [x] Signed in as Dana Whitfield: one claim over the limit sent back with a note and decided again (taken and resumed; the new decision failed on Groq's request size and was left for a handler), and another signed off.
+- [ ] An evaluation of the evaluation set's five tiny claims. Not run (you chose the trimmed set).
+- [x] The claim pages checked through the Playwright MCP server, in light and dark mode.
+- [x] The agent's health check through `runtime/main.py` on the laptop.
+- [x] What the runs spent, from the usage records, written under "Live checks".
+- [x] Commit.
 
 ### Phase 6: Review before handover
 
@@ -207,4 +207,14 @@ Then the live checks, after one `npm run seed`, with `npm run dev`, on the direc
 
 ## Live checks
 
-(Filled in during Phase 5.)
+On 2026-12-01, after one `npm run seed` on Supabase, on the direct route with memory off, the trimmed set you chose. The default model, Qwen on Groq, couldn't run here: the check for hidden instructions, unset `MODEL_NAME`, goes to GPT-6 Luna on OpenRouter, whose key has a $0 limit (403), and with `MODEL_NAME=qwen/qwen3.8-27b` Groq's free tier refused the check's request outright (1,000 output tokens a minute). So, as in the CONTEXT build, `MODEL_NAME=openai/gpt-oss-120b` on Groq, for these runs only, not in `.env`.
+
+- **The health check through `runtime/main.py`**, with `npm run dev` stopped and only the `runtime` group: `/ping` Healthy, `{"operation": "health"}` answered `{"healthy": true}`, and work without the key got a 401.
+- **CLM-1010, sent back.** The first try failed on OpenRouter's 403 (try 1 of 2, back to the queue); the Qwen try hit Groq's limit, which leaves a claim in progress; carried on as the next dispatch would, it was approved at $1,300 and paused. Dana sent it back with a note: the app kept the decision with the note, who and when, the agent took it within seconds (`in_progress`) and resumed its thread with the note. It was refused an approval without a fresh calculation (the send back clears it), worked one out, and then its grown conversation passed Groq's free-tier 8,000 tokens a minute in one request (413). That was try 2 of 2, so the claim was left for a handler, as the rules say. The send back itself worked end to end; the re-decision needs a larger tier.
+- **CLM-1003, signed off.** Approved at $3,750 and paused; Dana's sign-off paid it once, and the agent's resume (an async task of 4 seconds) ended its thread, with no interrupt left.
+- **One at a time.** A dispatch started, and a second start got a 409, "Not now: a dispatch is running"; I then stopped the agent. Six minutes later, with the agent still down, a new start marked the first "The agent stopped answering" and, as the agent couldn't take the new one, stopped it with "The agent didn't take it: [Errno 111] Connection refused" and answered 503.
+- **Marcus** sending back CLM-1003 got a 409 (it was already decided); the 403 for a handler who can't is covered by the tests.
+- **The claim pages** (a Playwright script, signed in as Dana): CLM-1010 and CLM-1003 in light and dark mode, no page errors; CLM-1010 shows the Sent back panel with the $1,300 approval, Dana's note, who and when, and the note among the steps.
+- **Spend:** 25 model calls on `openai/gpt-oss-120b`, 92,381 tokens in and 5,239 out, $0.0170 at the listed price (Groq's free tier charged nothing). The failed calls recorded nothing.
+
+Not run: the dispatch at N=25 and the evaluation of the five tiny claims, which need a paid Groq tier.

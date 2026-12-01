@@ -1,6 +1,6 @@
 # Process
 
-`uv sync` and `npm install` at the repo root install everything, including a git pre-commit hook. `npm run dev` starts the backend (port 8000), the agent's service (port 8002), the context layer (port 8006, `uv run -m context`) and the dashboard (port 5173), with `.env`. `npm run seed` reseeds the database: Supabase when `DATABASE_URL` is in `.env`, otherwise the SQLite file.
+`uv sync` and `npm install` at the repo root install everything, including a git pre-commit hook. `npm run dev` starts the backend (port 8000), the agent's AgentCore app (127.0.0.1:8080, `uvicorn agent.entrypoint:app` with reload), the context layer (port 8006, `uv run -m context`) and the dashboard (port 5173), with `.env`. AgentCore's own `agentcore dev` also serves on port 8080, so stop it first. `npm run seed` reseeds the database: Supabase when `DATABASE_URL` is in `.env`, otherwise the SQLite file.
 
 `npm run build` builds the dashboard into `src/undercover/dashboard/dist`, which the backend then serves at `/` (see Deployment in `docs/TECH_STACK.md`).
 
@@ -9,8 +9,9 @@
 - Python: ruff (lint and format), pyright, and pytest with 80% coverage, over `src/undercover/` and `context/`
 - The server group: `backend.main` imports with only the `server` dependency group, in a temporary environment that leaves `.venv` alone
 - The context group: `context.server` imports with only the `context` dependency group, in the same way
+- The runtime group: `runtime.main` imports with only the `runtime` dependency group, in the same way, with `src/undercover` on the path as the deployment puts `agent/` beside `runtime/`
 - TypeScript: ESLint, Prettier, tsc, and vitest with 80% coverage
-- Playwright end-to-end tests
+- Playwright end-to-end tests, one at a time, since they share one database and the app keeps one piece of the agent's work going at a time
 
 The pre-commit hook runs the format, lint, type and unit test checks on every commit.
 
