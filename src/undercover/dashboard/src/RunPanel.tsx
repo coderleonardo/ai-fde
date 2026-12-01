@@ -94,6 +94,9 @@ function LatestDispatch({ run }: Readonly<{ run: Run }>) {
         {run.concurrency} at once, {run.claims.length} claims
       </p>
       {run.error && <p className="run-error">{run.error}</p>}
+      {run.stop_reason && (
+        <p className="run-error">Stopped: {run.stop_reason}</p>
+      )}
       <RunTotals run={run} />
       {run.claims.length > 0 && (
         <table aria-label="Dispatch claims">

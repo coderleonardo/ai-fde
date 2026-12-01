@@ -221,8 +221,10 @@ export const run: Run = {
   eval_set: null,
   tiny: null,
   error: null,
+  stop_reason: null,
   started_at: "2026-11-07T10:00:00+00:00",
   ended_at: null,
+  heard_at: null,
   claims: [
     {
       claim_id: "CLM-1001",
@@ -283,6 +285,7 @@ export const summary: EvaluationSummary = {
   reasoning_effort: "none",
   started_at: "2026-11-28T10:00:00+00:00",
   ended_at: "2026-11-28T10:02:10+00:00",
+  stop_reason: null,
   claims: 5,
   measures,
   judge_cost: 0.0001,

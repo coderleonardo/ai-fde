@@ -54,6 +54,8 @@ function round(stage: RoundStage, extra: Partial<Round> = {}): Round {
     started_at: "2026-11-28T10:00:00+00:00",
     ended_at: null,
     stopped_by: null,
+    stop_reason: null,
+    heard_at: null,
     cost: 0.12,
     spending_left: 0.38,
     proposals: [],
@@ -279,6 +281,17 @@ it("lists the rounds newest first, with the scores, verdict and cost", async () 
     "Accuracy: version 1 60%, version 3 50%, version 2 80%",
   );
   expect(accuracy.querySelectorAll("circle")).toHaveLength(3);
+});
+
+it("shows why a round stopped", async () => {
+  const stopped = round("stopped", {
+    stop_reason: "The agent stopped answering",
+  });
+  stubFetch(routes([stopped]));
+  renderSignedIn(<Improvement />);
+  const table = await screen.findByRole("table", { name: "Rounds" });
+  expect(within(table).getByText("Stopped")).toBeDefined();
+  expect(within(table).getByText("The agent stopped answering")).toBeDefined();
 });
 
 it("draws one point for the version before the rounds and one for each tried", () => {

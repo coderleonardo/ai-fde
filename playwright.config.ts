@@ -14,6 +14,9 @@ export default defineConfig({
   testDir: "src/undercover/e2e",
   outputDir: "src/undercover/e2e/test-results",
   reporter: "list",
+  // The tests share one database, where the app keeps one piece of the agent's
+  // work going at a time, so they run one after another.
+  workers: 1,
   use: { baseURL: "http://localhost:5174" },
   webServer: [
     {

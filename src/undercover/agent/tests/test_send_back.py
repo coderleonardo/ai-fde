@@ -2,6 +2,7 @@ import pytest
 from agent import api, claims, harness
 from agent.tests.stubs import approval, decision, stub
 from backend.main import app
+from backend.tests import runs_helpers
 from backend.tests.signin import as_both, as_handler
 from fastapi.testclient import TestClient
 from langchain_core.messages import HumanMessage
@@ -23,8 +24,7 @@ def send_back() -> None:
 
 
 def new_dispatch() -> str:
-    settings = harness.run_settings(api.get_current_configuration())
-    return api.create_dispatch(1, settings)["run_id"]
+    return runs_helpers.new_dispatch()["run_id"]
 
 
 @pytest.fixture
@@ -101,9 +101,7 @@ def test_a_send_back_the_agent_never_received_is_worked_by_the_next_dispatch(mod
     assert CLAIM in claims.to_dispatch(api.list_claims())
     llm = stub(decision("decline", 0))
     models(llm)
-    run_id = api.create_dispatch(
-        1, harness.run_settings(api.get_current_configuration())
-    )["run_id"]
+    run_id = new_dispatch()
     assert harness.work_in_run(CLAIM, run_id) == "CLM-1001: decline, $0.00."
     assert any(NOTE in m.text for m in llm.seen[0] if isinstance(m, HumanMessage))
     assert get()["thread_id"] == "thread-1"

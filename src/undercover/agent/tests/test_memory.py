@@ -5,6 +5,7 @@ from agent import api, graph, harness, memory
 from agent.tests.memory_stub import StandInMemory
 from agent.tests.stubs import FLAGGED, approval, carry_on_in_progress, decision, stub
 from backend.main import app
+from backend.tests import runs_helpers
 from backend.tests.signin import as_both, as_handler
 from botocore.exceptions import EndpointConnectionError
 from fastapi.testclient import TestClient
@@ -78,7 +79,7 @@ def test_nothing_is_saved_for_a_claim_the_check_referred(remembered, models, che
 
 
 def test_an_evaluation_works_without_memory(remembered, models):
-    run = api.create_evaluation(1, SETTINGS, "evaluation", True)
+    run = runs_helpers.new_evaluation("evaluation", True)
     copy_id = run["claims"][0]["claim_id"]
     llm = stub(decision("decline", 0))
     models(llm)

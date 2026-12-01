@@ -65,6 +65,9 @@ export function RoundsTable({ rounds }: Readonly<{ rounds: Round[] }>) {
                     {verdict(round)}
                   </span>
                   {round.why && <div className="note">{round.why}</div>}
+                  {round.stop_reason && (
+                    <div className="note">{round.stop_reason}</div>
+                  )}
                 </td>
                 <td className="amount mono">{modelCost(round.cost)}</td>
                 <td className="answers">

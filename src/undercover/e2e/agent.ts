@@ -17,6 +17,26 @@ export const test = base.extend({
 
 export { expect } from "@playwright/test";
 
+/** The payloads the backend has sent the agent's stand-in, in order. */
+export async function agentCalls(
+  request: APIRequestContext,
+): Promise<Record<string, unknown>[]> {
+  const calls = await request.get("http://127.0.0.1:8003/calls");
+  return (await calls.json()) as Record<string, unknown>[];
+}
+
+/**
+ * Finish the runs the backend has handed the agent's stand-in, as the agent does
+ * once it has worked them, so the next start isn't refused while they run.
+ */
+export async function finishRuns(request: APIRequestContext) {
+  for (const call of await agentCalls(request)) {
+    if (call.operation === "work_run") {
+      await request.post(`/api/runs/${String(call.run_id)}/finish`);
+    }
+  }
+}
+
 // Who the tests' decisions are recorded as made by (claims manual section 14).
 export const MAKER = "UnderCover Agent, configuration version 1";
 

@@ -4,20 +4,17 @@ import time
 from threading import Event
 
 import pytest
-from agent import api, dispatcher, entrypoint, harness, improver, operations, readiness
+from agent import dispatcher, entrypoint, harness, improver, improver_api, readiness
+from agent import heartbeat as operations_heartbeat
 from backend.main import app as backend
-from backend.tests.signin import API_KEY, as_both
+from backend.tests import runs_helpers
+from backend.tests.signin import API_KEY, as_both, as_handler
 from fastapi.testclient import TestClient
 from starlette.testclient import TestClient as AgentClient
 
 KEY = {"Authorization": f"Bearer {API_KEY}"}
 agent = AgentClient(entrypoint.app, headers=KEY)
 db = TestClient(backend, headers=as_both())
-SETTINGS = {
-    "config_version": 1,
-    "model": "qwen/qwen3.8-27b",
-    "reasoning_effort": "default",
-}
 
 
 @pytest.fixture(autouse=True)
@@ -113,79 +110,138 @@ def test_a_claim_that_isnt_paused_is_refused(calls):
     assert calls == []
 
 
-def test_a_dispatch_is_created_through_the_backend_and_worked(calls):
-    assert send({"operation": "start_dispatch", "agents": 3}).json() == {
-        "accepted": True
-    }
-    settle()
-    run = latest()
-    assert calls == [("dispatch", run["run_id"], 3)]
-    assert run["kind"] == "dispatch"
-    assert run["concurrency"] == 3
-    assert run["config_version"] == 1
-    assert run["status"] == "finished"
-    assert not operations.run_lock.locked()
-
-
-def test_an_evaluation_is_created_with_its_set_and_worked(calls):
-    payload = {
-        "operation": "start_evaluation",
-        "agents": 5,
-        "eval_set": "held_out",
-        "tiny": True,
-    }
+def test_a_run_the_app_created_is_worked_and_finished(calls):
+    run = runs_helpers.new_dispatch(3)
+    payload = {"operation": "work_run", "run_id": run["run_id"]}
     assert send(payload).json() == {"accepted": True}
     settle()
-    (_, run_id, agents) = calls[0]
-    run = db.get(f"/api/runs/{run_id}").json()
-    assert agents == 5
-    assert (run["kind"], run["eval_set"], run["tiny"]) == (
-        "evaluation",
-        "held_out",
-        True,
+    assert calls == [("dispatch", run["run_id"], 3)]
+    worked = db.get(f"/api/runs/{run['run_id']}").json()
+    assert worked["status"] == "finished"
+    assert (worked["model"], worked["reasoning_effort"]) == (
+        "qwen/qwen3.8-27b",
+        "default",
     )
-    assert len(run["claims"]) == 5
 
 
-@pytest.mark.parametrize(
-    "payload",
-    [
-        {"operation": "start_dispatch", "agents": 3},
-        {
-            "operation": "start_evaluation",
-            "agents": 3,
-            "eval_set": "evaluation",
-            "tiny": False,
-        },
-        {"operation": "start_round", "handler_id": "HND-01"},
-    ],
-)
-def test_a_second_start_is_refused_while_a_run_is_going(calls, payload):
-    operations.take_run_lock("something")
-    try:
-        response = send(payload)
-    finally:
-        operations.release_run_lock()
-    assert response.json() == {"refused": "Not now: something is running"}
+def test_the_run_records_the_model_the_agent_works_with(calls, monkeypatch):
+    monkeypatch.setenv("MODEL_NAME", "openai/gpt-oss-20b")
+    run = runs_helpers.new_dispatch(1)
+    send({"operation": "work_run", "run_id": run["run_id"]})
+    settle()
+    worked = db.get(f"/api/runs/{run['run_id']}").json()
+    assert (worked["model"], worked["reasoning_effort"]) == (
+        "openai/gpt-oss-20b",
+        "default",
+    )
+
+
+def test_a_run_that_isnt_running_is_refused(calls):
+    run = runs_helpers.new_dispatch(1)
+    runs_helpers.finish(run["run_id"])
+    payload = {"operation": "work_run", "run_id": run["run_id"]}
+    assert send(payload).json() == {"refused": f"Run {run['run_id']} is finished"}
     assert calls == []
 
 
-def test_a_round_is_started_for_the_handler_who_asked(monkeypatch):
+def test_a_failed_run_stops_only_itself(monkeypatch):
+    def broken(run_id: str, agents: int) -> None:
+        raise RuntimeError("The backend went away")
+
+    monkeypatch.setattr(dispatcher, "dispatch", broken)
+    monkeypatch.setattr(improver, "start_round", lambda round_id: None)
+    round_id = start_a_round()
+    change = {"instructions": "x", "model": "qwen/qwen3.8-27b"}
+    change |= {"reasoning_effort": "default", "reason": "r"}
+    db.post(f"/api/rounds/{round_id}/changes", json=change)  # the round waits
+    run = runs_helpers.new_dispatch(2)
+    send({"operation": "work_run", "run_id": run["run_id"]})
+    settle()
+    failed = db.get(f"/api/runs/{run['run_id']}").json()
+    assert failed["status"] == "failed"
+    assert failed["error"] == "RuntimeError: The backend went away"
+    assert improver_api.get_round(round_id)["stage"] == "awaiting_change"
+
+
+def start_a_round() -> str:
+    response = db.post("/api/rounds/start", headers=as_handler())
+    assert response.status_code == 202, response.json()
+    return response.json()["round_id"]
+
+
+def test_a_round_the_app_started_is_worked(monkeypatch):
     started = []
     monkeypatch.setattr(improver, "start_round", started.append)
-    payload = {"operation": "start_round", "handler_id": "HND-01"}
+    round_id = start_a_round()
+    assert send({"operation": "work_round", "round_id": round_id}).json() == {
+        "accepted": True
+    }
+    settle()
+    assert started == [round_id]
+
+
+def test_a_round_that_isnt_open_is_refused(monkeypatch):
+    monkeypatch.setattr(improver, "start_round", lambda round_id: None)
+    round_id = start_a_round()
+    db.post(f"/api/rounds/{round_id}/stop", headers=as_handler())
+    response = send({"operation": "work_round", "round_id": round_id})
+    assert response.json() == {"refused": "Round 1 is stopped"}
+
+
+def test_a_round_whose_work_fails_is_stopped_with_its_evaluation(monkeypatch):
+    def broken(round_id: str) -> None:
+        raise RuntimeError("The improver broke")
+
+    monkeypatch.setattr(improver, "start_round", broken)
+    round_id = start_a_round()
+    send({"operation": "work_round", "round_id": round_id})
+    settle()
+    round_ = improver_api.get_round(round_id)
+    assert round_["stage"] == "stopped"
+    assert round_["stop_reason"] == "RuntimeError: The improver broke"
+
+
+def test_a_round_is_carried_on_only_with_a_review(monkeypatch):
+    carried = []
+    monkeypatch.setattr(improver, "carry_on", lambda *args: carried.append(args))
+    round_id = start_a_round()
+    payload = {"operation": "carry_round_on", "round_id": round_id, "proposal_id": 1}
+    assert send(payload).json() == {
+        "refused": "Proposal 1 has no review to carry on with"
+    }
+    assert carried == []
+
+
+def test_a_resume_runs_beside_a_dispatch(monkeypatch):
+    resumed = []
+    monkeypatch.setattr(harness, "take_paused", lambda claim_id: (claim_id, "worker"))
+    monkeypatch.setattr(harness, "resume", lambda *args: resumed.append(args))
+    runs_helpers.new_dispatch(1)
+    payload = {"operation": "resume_claim", "claim_id": "CLM-1001"}
     assert send(payload).json() == {"accepted": True}
     settle()
-    assert started == ["HND-01"]
-    assert not operations.run_lock.locked()
+    assert resumed == [("CLM-1001", "worker")]
+
+
+def test_the_heartbeat_tells_the_app_while_a_run_is_worked(monkeypatch):
+    monkeypatch.setattr(operations_heartbeat, "EVERY", 0.01)
+    release = Event()
+    monkeypatch.setattr(dispatcher, "dispatch", lambda *args: release.wait(5))
+    run = runs_helpers.new_dispatch(1)
+    send({"operation": "work_run", "run_id": run["run_id"]})
+    deadline = time.monotonic() + 5
+    while db.get(f"/api/runs/{run['run_id']}").json()["heard_at"] is None:
+        assert time.monotonic() < deadline, "the agent never spoke"
+        time.sleep(0.01)
+    release.set()
 
 
 @pytest.mark.parametrize(
     ("payload", "wrong"),
     [
-        ({"operation": "start_dispatch"}, "agents"),
-        ({"operation": "start_dispatch", "agents": 26}, "agents"),
-        ({"operation": "start_dispatch", "agents": 3, "extra": 1}, "extra"),
+        ({"operation": "work_run"}, "run_id"),
+        ({"operation": "carry_round_on", "round_id": "ROUND-1"}, "proposal_id"),
+        ({"operation": "work_run", "run_id": "RUN-1", "extra": 1}, "extra"),
         ({"operation": "make_tea"}, "make_tea"),
         ({"claim_id": "CLM-1001"}, "operation"),
     ],
@@ -217,28 +273,9 @@ def test_the_ping_is_healthy_after_work_that_failed(monkeypatch):
     assert ping() == "Healthy"
 
 
-def test_a_dispatch_that_breaks_is_marked_failed(monkeypatch):
-    def broken(run_id: str, agents: int) -> None:
-        raise RuntimeError("The backend went away")
-
-    monkeypatch.setattr(dispatcher, "dispatch", broken)
-    send({"operation": "start_dispatch", "agents": 2})
-    settle()
-    run = latest()
-    assert run["status"] == "failed"
-    assert run["error"] == "RuntimeError: The backend went away"
-    assert not operations.run_lock.locked()
-
-
-def test_getting_ready_marks_runs_cut_off_by_a_restart_as_stopped():
-    run = api.create_dispatch(3, SETTINGS)
-    send({"operation": "health"})
-    assert db.get(f"/api/runs/{run['run_id']}").json()["status"] == "stopped"
-
-
 def test_getting_ready_happens_once(monkeypatch):
     stopped = []
-    monkeypatch.setattr(api, "stop_runs", lambda: stopped.append(1))
+    monkeypatch.setattr(readiness.random, "seed", lambda: stopped.append(1))
     send({"operation": "health"})
     send({"operation": "health"})
     assert stopped == [1]

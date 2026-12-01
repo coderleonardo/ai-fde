@@ -122,18 +122,6 @@ def release_claim(claim_id: str, error: str) -> dict:
     return request("POST", f"/api/claims/{claim_id}/release", {"error": error})
 
 
-def create_dispatch(concurrency: int, settings: dict) -> dict:
-    body = {"concurrency": concurrency, **settings}
-    return request("POST", "/api/runs/dispatches", body)
-
-
-def create_evaluation(
-    concurrency: int, settings: dict, eval_set: str, tiny: bool
-) -> dict:
-    body = {"concurrency": concurrency, **settings, "eval_set": eval_set, "tiny": tiny}
-    return request("POST", "/api/runs/evaluations", body)
-
-
 def get_run(run_id: str) -> dict:
     return request("GET", f"/api/runs/{run_id}")
 
@@ -150,8 +138,14 @@ def fail_run(run_id: str, error: str) -> dict:
     return request("POST", f"/api/runs/{run_id}/fail", {"error": error})
 
 
-def stop_runs() -> list[str]:
-    return request("POST", "/api/runs/stop")
+def record_run_model(run_id: str, settings: dict) -> dict:
+    """Record the model and effort the agent works a run with."""
+    body = {k: settings[k] for k in ("model", "reasoning_effort")}
+    return request("POST", f"/api/runs/{run_id}/model", body)
+
+
+def heartbeat_run(run_id: str) -> dict:
+    return request("POST", f"/api/runs/{run_id}/heartbeat")
 
 
 def record_usage(claim_id: str, run_id: str | None, call: dict) -> dict:

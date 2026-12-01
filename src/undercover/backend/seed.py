@@ -20,11 +20,13 @@ from backend.tables import (
     handler_decisions,
     handlers,
     held_out_claims,
+    locks,
     metadata,
     policies,
     recipes,
     settings,
 )
+from backend.work import AGENT_WORK
 
 INSTRUCTIONS = Path(__file__).resolve().parent / "instructions"
 FIRST_MODEL = "qwen/qwen3.8-27b"
@@ -101,6 +103,7 @@ def load_records(conn: Connection) -> None:
     """
     queue = load("claims.json") + load("security/claims.json")
     conn.execute(insert(claims), [claim_row(claim) for claim in queue])
+    conn.execute(insert(locks).values(name=AGENT_WORK))
     load_answer_key(conn)
     for table, key, name in [
         (policies, "policy_id", "policies.json"),

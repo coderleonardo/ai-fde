@@ -275,6 +275,11 @@ class FailIn(BaseModel):
     error: str
 
 
+class RunModelIn(BaseModel):
+    model: str
+    reasoning_effort: str
+
+
 class RunClaim(BaseModel):
     """One of a run's claims, and where it stands."""
 
@@ -310,8 +315,10 @@ class Run(BaseModel):
     eval_set: EvalSet | None
     tiny: bool | None
     error: str | None
+    stop_reason: str | None
     started_at: str
     ended_at: str | None
+    heard_at: str | None
     claims: list[RunClaim]
     summary: RunSummary
     totals: Totals
@@ -373,6 +380,7 @@ class EvaluationSummary(BaseModel):
     reasoning_effort: str
     started_at: str
     ended_at: str | None
+    stop_reason: str | None
     claims: int
     measures: Measures
     judge_cost: float
@@ -563,14 +571,11 @@ class Round(BaseModel):
     started_at: str
     ended_at: str | None
     stopped_by: str | None
+    stop_reason: str | None
+    heard_at: str | None
     cost: float
     spending_left: float
     proposals: list[Proposal]
-
-
-class RoundIn(BaseModel):
-    thread_id: str
-    started_by: str
 
 
 class StageIn(BaseModel):
@@ -587,12 +592,6 @@ class ChangeIn(BaseModel):
 
 class RecipeIn(BaseModel):
     recipe: str
-    reason: str
-
-
-class ProposalDecisionIn(BaseModel):
-    decision: Answer
-    handler_id: str
     reason: str
 
 

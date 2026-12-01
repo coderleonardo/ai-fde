@@ -1,10 +1,10 @@
 import json
 
 import pytest
-from backend import agent_service
 from backend.db import engine
 from backend.main import app
 from backend.spending import estimate
+from backend.tests import runs_helpers
 from backend.tests.rounds_helpers import (
     VERSION_1,
     client,
@@ -37,16 +37,13 @@ def test_a_round_needs_version_1s_first_evaluations_once():
 
 
 def test_a_versions_scores_count_only_the_whole_set_evaluations_of_rounds():
+    # An evaluation on the Scoreboard doesn't count, nor does a tiny one
+    scoreboard = runs_helpers.new_evaluation("held_out", True, 5)
+    runs_helpers.finish(scoreboard["run_id"])
     round_ = new_round()
     round_id = round_["round_id"]
     play(round_id, "held_out", right=20)  # 80% accuracy
     play(round_id, "held_out", right=10)  # 40%
-    # An evaluation on the Scoreboard doesn't count, nor does a tiny one
-    scoreboard = client.post(
-        "/api/runs/evaluations",
-        json={"concurrency": 5, **VERSION_1, "eval_set": "held_out", "tiny": True},
-    ).json()
-    client.post(f"/api/runs/{scoreboard['run_id']}/finish")
     results = client.get(f"/api/rounds/{round_id}/results").json()
     held_out = results["scores"]["held_out_set"]
     assert held_out["runs"] == 2
@@ -189,8 +186,9 @@ def test_a_rejection_records_who_and_why():
     proposal = client.post(f"/api/rounds/{round_id}/changes", json=change).json()
     pid = proposal["proposals"][0]["proposal_id"]
     after = client.post(
-        f"/api/rounds/{round_id}/proposals/{pid}/decision",
-        json={"decision": "reject", "handler_id": "HND-01", "reason": "Too broad"},
+        f"/api/rounds/{round_id}/proposals/{pid}/answer",
+        headers=as_handler(),
+        json={"decision": "reject", "reason": "Too broad"},
     ).json()
     rejected = after["proposals"][0]
     assert (rejected["status"], rejected["decided_by"], rejected["rejection"]) == (
@@ -217,10 +215,11 @@ def test_a_stopped_round_keeps_the_version_and_refuses_anything_more(agent_calls
     round_id = new_round()["round_id"]
     first_evaluations(round_id, right=15)
     try_version(round_id, version(2))
+    handed = len(agent_calls)
     stopped = client.post(f"/api/rounds/{round_id}/stop", headers=as_handler())
     assert stopped.json()["stage"] == "stopped"
     assert stopped.json()["stopped_by"] == "Dana Whitfield"
-    assert agent_calls == []
+    assert len(agent_calls) == handed
     assert current() == 1
     assert client.post(f"/api/rounds/{round_id}/verdict").status_code == 409
     stage = client.post(
@@ -243,27 +242,9 @@ def test_a_round_keeps_its_settings_when_they_change():
 
 def test_only_one_round_is_open_at_a_time():
     new_round()
-    response = client.post(
-        "/api/rounds", json={"thread_id": "t", "started_by": "HND-01"}
-    )
+    response = client.post("/api/rounds/start", headers=as_handler())
     assert response.status_code == 409
     assert response.json()["detail"] == "Round 1 is still open"
-
-
-def test_a_restart_stops_open_rounds_but_not_one_waiting_for_a_handler():
-    working = new_round()["round_id"]
-    client.post(
-        f"/api/rounds/{working}/stage", json={"stage": "finished", "progress": 0}
-    )
-    waiting = new_round()["round_id"]
-    change = {
-        "instructions": "x",
-        **{k: VERSION_1[k] for k in ("model", "reasoning_effort")},
-        "reason": "r",
-    }
-    client.post(f"/api/rounds/{waiting}/changes", json=change)
-    assert client.post("/api/rounds/stop-open").json() == []
-    assert client.get(f"/api/rounds/{waiting}").json()["stage"] == "awaiting_change"
 
 
 @pytest.mark.parametrize(
@@ -287,11 +268,13 @@ def test_only_a_senior_handler_starts_stops_or_answers(method, path, agent_calls
     assert agent_calls == []
 
 
-def test_starting_and_answering_hand_the_handler_to_the_agent(monkeypatch):
-    made = []
-    monkeypatch.setattr(agent_service, "start", made.append)
-    assert client.post("/api/rounds/start", headers=as_handler()).status_code == 202
-    round_id = new_round()["round_id"]
+def test_starting_and_answering_hand_the_round_to_the_agent(agent_calls):
+    round_ = new_round()
+    round_id = round_["round_id"]
+    assert (round_["stage"], round_["started_by"]) == (
+        "first_evaluations",
+        "Dana Whitfield",
+    )
     change = {
         "instructions": "x",
         **{k: VERSION_1[k] for k in ("model", "reasoning_effort")},
@@ -300,23 +283,6 @@ def test_starting_and_answering_hand_the_handler_to_the_agent(monkeypatch):
     pid = client.post(f"/api/rounds/{round_id}/changes", json=change).json()[
         "proposals"
     ][0]["proposal_id"]
-    answer = {"decision": "reject", "reason": "Too broad"}
-    response = client.post(
-        f"/api/rounds/{round_id}/proposals/{pid}/answer",
-        json=answer,
-        headers=as_handler(),
-    )
-    assert response.status_code == 202
-    assert made == [
-        {"operation": "start_round", "handler_id": "HND-01"},
-        {
-            "operation": "answer_proposal",
-            "round_id": round_id,
-            "proposal_id": pid,
-            **answer,
-            "handler_id": "HND-01",
-        },
-    ]
     no_reason = {"decision": "reject", "reason": " "}
     response = client.post(
         f"/api/rounds/{round_id}/proposals/{pid}/answer",
@@ -324,6 +290,18 @@ def test_starting_and_answering_hand_the_handler_to_the_agent(monkeypatch):
         headers=as_handler(),
     )
     assert response.status_code == 422
+    answer = {"decision": "reject", "reason": "Too broad"}
+    response = client.post(
+        f"/api/rounds/{round_id}/proposals/{pid}/answer",
+        json=answer,
+        headers=as_handler(),
+    )
+    assert response.status_code == 202
+    assert response.json()["proposals"][0]["status"] == "rejected"
+    assert agent_calls == [
+        {"operation": "work_round", "round_id": round_id},
+        {"operation": "carry_round_on", "round_id": round_id, "proposal_id": pid},
+    ]
 
 
 def test_the_improvers_calls_are_priced_and_count_against_its_limit():

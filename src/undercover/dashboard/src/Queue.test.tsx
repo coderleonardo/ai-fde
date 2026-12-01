@@ -156,6 +156,20 @@ it("shows why a dispatch failed", async () => {
   expect(await screen.findByText("RuntimeError: It broke")).toBeDefined();
 });
 
+it("shows why a dispatch stopped", async () => {
+  stubFetch(
+    routes({
+      ...run,
+      status: "stopped",
+      stop_reason: "The agent stopped answering",
+    }),
+  );
+  render(<Queue />);
+  expect(
+    await screen.findByText("Stopped: The agent stopped answering"),
+  ).toBeDefined();
+});
+
 it("says a start didn't go through when the backend can't answer", async () => {
   stubFetch(
     routes(null, { "POST /api/dispatches": new Reply(504, "Gateway") }),

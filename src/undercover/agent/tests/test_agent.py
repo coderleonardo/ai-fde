@@ -9,7 +9,9 @@ from backend.db import engine
 from backend.main import app
 from backend.records import INSTRUCTIONS
 from backend.tables import config_versions
+from backend.tests import runs_helpers
 from backend.tests.signin import as_both
+from backend.versions import CURRENT_CONFIG, make_current
 from fastapi.testclient import TestClient
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import ToolMessage
@@ -205,8 +207,10 @@ def test_a_claim_agent_works_from_its_runs_version(models):
                 created_at="2026-11-28T10:00:00+00:00",
             )
         )
-    settings = harness.run_settings(api.get_configuration_version(2))
-    run_id = api.create_dispatch(1, settings)["run_id"]
+        make_current(db, CURRENT_CONFIG, 2)
+    run_id = runs_helpers.new_dispatch()["run_id"]  # on version 2
+    with engine().begin() as db:
+        make_current(db, CURRENT_CONFIG, 1)
     llm = stub(decision("decline", 0))
     models(llm)
     harness.work_in_run(CLAIM, run_id)

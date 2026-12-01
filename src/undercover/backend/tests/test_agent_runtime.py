@@ -10,8 +10,14 @@ from botocore.exceptions import (
     ReadTimeoutError,
 )
 
-PAYLOAD = {"operation": "start_dispatch", "agents": 3}
+PAYLOAD = {"operation": "work_run", "run_id": "RUN-1"}
 ARN = "arn:aws:bedrock-agentcore:us-east-1:123456789012:runtime/undercover_agent-x"
+
+
+@pytest.fixture(autouse=True)
+def the_real_routes(monkeypatch):
+    """Reach the stand-ins below through the app's own two routes."""
+    monkeypatch.setattr(agent_service, "invoke", agent_runtime.invoke)
 
 
 class Posted:
@@ -80,7 +86,7 @@ def test_on_the_laptop_the_payload_goes_to_invocations_with_the_key(
 ):
     monkeypatch.setenv("UNDERCOVER_API_KEY", "the-key")
     monkeypatch.delenv("UNDERCOVER_AGENT", raising=False)
-    agent_service.start_dispatch(3)
+    agent_service.work_run("RUN-1")
     [request] = posted.requests
     assert request["url"] == "http://127.0.0.1:8080/invocations"
     assert request["json"] == PAYLOAD
@@ -89,8 +95,8 @@ def test_on_the_laptop_the_payload_goes_to_invocations_with_the_key(
 
 
 def test_on_runtime_the_payload_goes_in_a_new_session_once(runtime, posted):
-    agent_service.start_dispatch(3)
-    agent_service.start_dispatch(3)
+    agent_service.work_run("RUN-1")
+    agent_service.work_run("RUN-1")
     first, second = runtime.calls
     assert first["agentRuntimeArn"] == ARN
     assert json.loads(first["payload"]) == PAYLOAD
@@ -106,13 +112,13 @@ def test_on_runtime_the_payload_goes_in_a_new_session_once(runtime, posted):
 def test_a_refusal_is_passed_on_from_the_laptop(posted):
     posted.answer = httpx.Response(200, json={"refused": "Not now"})
     with pytest.raises(agent_service.AgentRefused, match="Not now"):
-        agent_service.start_dispatch(3)
+        agent_service.work_run("RUN-1")
 
 
 def test_a_refusal_is_passed_on_from_runtime(runtime):
     runtime.answer = json.dumps({"refused": "Not now"}).encode()
     with pytest.raises(agent_service.AgentRefused, match="Not now"):
-        agent_service.start_dispatch(3)
+        agent_service.work_run("RUN-1")
 
 
 @pytest.mark.parametrize(
@@ -127,7 +133,7 @@ def test_a_refusal_is_passed_on_from_runtime(runtime):
 def test_on_the_laptop_work_the_agent_never_got_isnt_taken(posted, answer):
     posted.answer = answer
     with pytest.raises(agent_runtime.AgentNotTaken):
-        agent_service.start_dispatch(3)
+        agent_service.work_run("RUN-1")
 
 
 @pytest.mark.parametrize(
@@ -137,7 +143,7 @@ def test_on_the_laptop_work_the_agent_never_got_isnt_taken(posted, answer):
 def test_on_the_laptop_work_that_may_have_got_there_is_unsure(posted, answer):
     posted.answer = answer
     with pytest.raises(agent_runtime.AgentMayHaveIt):
-        agent_service.start_dispatch(3)
+        agent_service.work_run("RUN-1")
 
 
 @pytest.mark.parametrize(
@@ -150,16 +156,16 @@ def test_on_the_laptop_work_that_may_have_got_there_is_unsure(posted, answer):
 def test_on_runtime_work_the_agent_never_got_isnt_taken(runtime, error):
     runtime.raises = error
     with pytest.raises(agent_runtime.AgentNotTaken):
-        agent_service.start_dispatch(3)
+        agent_service.work_run("RUN-1")
 
 
 def test_on_runtime_a_timeout_may_have_got_there(runtime):
     runtime.raises = ReadTimeoutError(endpoint_url="https://bedrock-agentcore")
     with pytest.raises(agent_runtime.AgentMayHaveIt):
-        agent_service.start_dispatch(3)
+        agent_service.work_run("RUN-1")
 
 
 def test_on_runtime_an_answer_cut_off_may_have_got_there(runtime):
     runtime.answer = IncompleteReadError(actual_bytes=3, expected_bytes=20)
     with pytest.raises(agent_runtime.AgentMayHaveIt):
-        agent_service.start_dispatch(3)
+        agent_service.work_run("RUN-1")

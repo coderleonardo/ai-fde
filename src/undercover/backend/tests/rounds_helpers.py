@@ -1,6 +1,4 @@
-"""Playing out a round through the API, as the agent's service records one."""
-
-from uuid import uuid4
+"""Playing out a round through the API, as Dana and the agent do."""
 
 from backend.db import engine
 from backend.main import app
@@ -19,17 +17,15 @@ VERSION_1 = {
 
 
 def new_round(spending_limit: float = 100.0) -> dict:
-    """Start a round as the service does, with room to spend unless a test says."""
+    """Start a round as Dana does, with room to spend unless a test says."""
     settings = client.get("/api/settings").json()
     client.put(
         "/api/settings",
         headers=as_handler(),
         json={**settings, "round_spending_limit": spending_limit},
     )
-    response = client.post(
-        "/api/rounds", json={"thread_id": str(uuid4()), "started_by": "HND-01"}
-    )
-    assert response.status_code == 200, response.text
+    response = client.post("/api/rounds/start", headers=as_handler())
+    assert response.status_code == 202, response.text
     return response.json()
 
 
@@ -107,8 +103,9 @@ def try_version(round_id: str, version: dict) -> int:
     after = client.post(f"/api/rounds/{round_id}/changes", json=change).json()
     proposal = after["proposals"][-1]["proposal_id"]
     client.post(
-        f"/api/rounds/{round_id}/proposals/{proposal}/decision",
-        json={"decision": "approve", "handler_id": "HND-01", "reason": ""},
+        f"/api/rounds/{round_id}/proposals/{proposal}/answer",
+        headers=as_handler(),
+        json={"decision": "approve", "reason": ""},
     )
     saved = client.post(f"/api/rounds/{round_id}/adopt/change").json()
     return saved["version_tried"]

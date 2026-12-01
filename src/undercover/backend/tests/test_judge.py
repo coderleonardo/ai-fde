@@ -4,7 +4,7 @@ import pytest
 from backend import judge
 from backend.judge import decide as real_decide
 from backend.main import app
-from backend.tests import decisions
+from backend.tests import decisions, runs_helpers
 from backend.tests.judge_stub import response
 from backend.tests.signin import as_both
 from fastapi.testclient import TestClient
@@ -13,18 +13,7 @@ client = TestClient(app, headers=as_both())
 
 
 def evaluation(tiny: bool = True) -> dict:
-    created = client.post(
-        "/api/runs/evaluations",
-        json={
-            "concurrency": 5,
-            "config_version": 1,
-            "model": "qwen/qwen3.8-27b",
-            "reasoning_effort": "default",
-            "eval_set": "evaluation",
-            "tiny": tiny,
-        },
-    )
-    return created.json()
+    return runs_helpers.new_evaluation("evaluation", tiny, 5)
 
 
 def decide(copy_id: str, decision: str = "decline") -> None:

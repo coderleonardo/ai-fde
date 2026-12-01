@@ -1,23 +1,15 @@
 import pytest
 from backend import agent_service, main
 from backend.agent_runtime import AgentMayHaveIt, AgentNotTaken
-from backend.tests import decisions
+from backend.tests import decisions, runs_helpers
 from backend.tests.signin import as_both, as_handler
 from fastapi.testclient import TestClient
 
 client = TestClient(main.app, headers=as_both())
-DISPATCH = {
-    "concurrency": 3,
-    "config_version": 1,
-    "model": "qwen/qwen3.8-27b",
-    "reasoning_effort": "default",
-}
 
 
 def create() -> str:
-    response = client.post("/api/runs/dispatches", json=DISPATCH)
-    assert response.status_code == 200
-    return response.json()["run_id"]
+    return runs_helpers.new_dispatch(3)["run_id"]
 
 
 def take(run_id: str, claim_id: str):
@@ -51,12 +43,6 @@ def test_a_dispatch_is_recorded_with_n_and_the_model():
     assert created["eval_set"] is None
     assert created["claims"] == []
     assert created["totals"]["cost"] == 0
-
-
-def test_n_must_be_from_1_to_25():
-    for concurrency in (0, 26):
-        body = {**DISPATCH, "concurrency": concurrency}
-        assert client.post("/api/runs/dispatches", json=body).status_code == 422
 
 
 def test_a_run_records_each_claim_it_works_once():
@@ -105,7 +91,7 @@ def test_the_summary_is_built_from_the_records():
 
 def test_the_latest_dispatch():
     assert client.get("/api/dispatches/latest").status_code == 404
-    create()
+    runs_helpers.finish(create())
     latest = create()
     assert client.get("/api/dispatches/latest").json()["run_id"] == latest
 
@@ -119,16 +105,6 @@ def test_finishing_and_failing_a_run():
     assert response.json()["status"] == "failed"
     assert response.json()["error"] == "It broke"
     assert response.json()["ended_at"]
-
-
-def test_runs_left_running_are_stopped():
-    finished = create()
-    client.post(f"/api/runs/{finished}/finish")
-    running = create()
-    assert client.post("/api/runs/stop").json() == [running]
-    assert run(running)["status"] == "stopped"
-    assert run(finished)["status"] == "finished"
-    assert client.post("/api/runs/stop").json() == []
 
 
 def test_a_missing_run_is_a_404():
@@ -163,33 +139,49 @@ def ask_for_dispatch(concurrency: int = 3):
     )
 
 
-def test_starting_a_dispatch_hands_n_to_the_agent_and_writes_nothing(service):
-    assert ask_for_dispatch(7).status_code == 202
-    assert service.calls == [{"operation": "start_dispatch", "agents": 7}]
-    assert client.get("/api/dispatches/latest").status_code == 404
+def test_starting_a_dispatch_creates_it_and_hands_it_to_the_agent(service):
+    response = ask_for_dispatch(7)
+    assert response.status_code == 202
+    run = response.json()
+    assert (run["kind"], run["status"], run["concurrency"]) == (
+        "dispatch",
+        "running",
+        7,
+    )
+    assert (run["config_version"], run["model"]) == (1, "qwen/qwen3.8-27b")
+    assert service.calls == [{"operation": "work_run", "run_id": run["run_id"]}]
+    assert client.get("/api/dispatches/latest").json()["run_id"] == run["run_id"]
 
 
-def test_a_start_the_agent_refuses_is_a_409(service):
-    service.answer = {"refused": "Not now: a dispatch is running"}
+def test_a_start_the_agent_refuses_is_a_409_and_the_run_is_stopped(service):
+    service.answer = {"refused": "Run RUN-1 is finished"}
     response = ask_for_dispatch()
     assert response.status_code == 409
-    assert response.json()["detail"] == "Not now: a dispatch is running"
+    assert response.json()["detail"] == "Run RUN-1 is finished"
+    run = client.get("/api/dispatches/latest").json()
+    assert (run["status"], run["stop_reason"]) == ("stopped", "Run RUN-1 is finished")
+    service.answer = {"accepted": True}
+    assert ask_for_dispatch().status_code == 202, "the stopped run holds nothing up"
 
 
-def test_a_start_the_agent_didnt_take_says_so(service):
+def test_a_start_the_agent_didnt_take_is_stopped_with_the_reason(service):
     service.answer = AgentNotTaken("Connection refused")
     response = ask_for_dispatch()
     assert response.status_code == 503
     assert response.json()["detail"] == "The agent isn't answering"
+    run = client.get("/api/dispatches/latest").json()
+    assert run["status"] == "stopped"
+    assert run["stop_reason"] == "The agent didn't take it: Connection refused"
 
 
-def test_a_start_the_agent_may_have_taken_says_to_reload(service):
+def test_a_start_the_agent_may_have_taken_is_left_running(service):
     service.answer = AgentMayHaveIt("Read timed out")
     response = ask_for_dispatch()
     assert response.status_code == 504
     assert response.json()["detail"].endswith(
         "Reload the page to see whether it went through."
     )
+    assert client.get("/api/dispatches/latest").json()["status"] == "running"
 
 
 def test_a_start_needs_n_from_1_to_25(service):

@@ -11,6 +11,7 @@ from agent.tests.stubs import (
     stub,
 )
 from backend.main import app
+from backend.tests import runs_helpers
 from backend.tests.decisions import decide
 from backend.tests.signin import as_both
 from fastapi.testclient import TestClient
@@ -53,7 +54,7 @@ def leave_waiting(*kept: str) -> None:
 
 
 def new_dispatch(concurrency: int) -> str:
-    return api.create_dispatch(concurrency, SETTINGS)["run_id"]
+    return runs_helpers.new_dispatch(concurrency)["run_id"]
 
 
 def test_never_more_than_n_claims_are_worked_at_once(monkeypatch):
@@ -167,7 +168,9 @@ def test_the_retries_wait_out_only_the_providers_limits(monkeypatch):
         raise ModelRateLimitError("429 Too Many Requests")
 
     monkeypatch.setattr(harness, "work_in_run", limited)
-    dispatcher.dispatch(new_dispatch(1), 1)
+    first = new_dispatch(1)
+    dispatcher.dispatch(first, 1)
+    runs_helpers.finish(first)
     assert len(tries) == dispatcher.RETRY_ATTEMPTS
     assert steps(claim_id) == [
         "Left for the next dispatch: ModelRateLimitError: 429 Too Many Requests"
@@ -218,7 +221,7 @@ def test_the_dispatcher_is_a_graph_with_no_model():
 
 
 def new_evaluation(eval_set: str, tiny: bool) -> dict:
-    return api.create_evaluation(2, SETTINGS, eval_set, tiny)
+    return runs_helpers.new_evaluation(eval_set, tiny, 2)
 
 
 def queue_counts() -> dict[str, int]:

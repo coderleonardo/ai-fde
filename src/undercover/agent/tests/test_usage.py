@@ -1,12 +1,13 @@
 import time
 
 import pytest
-from agent import api, harness
+from agent import harness
 from agent.tests.stubs import CHECK_MODEL, MODEL, approval, decision, stub
 from backend.db import engine
 from backend.main import app
 from backend.settings import price
 from backend.tables import usage, work_times
+from backend.tests import runs_helpers
 from backend.tests.signin import as_both, as_handler
 from backend.usage import claim_totals, run_totals
 from fastapi.testclient import TestClient
@@ -34,8 +35,7 @@ def test_a_call_is_priced_from_its_tokens_and_the_models_allowed(monkeypatch):
 
 
 def new_run() -> str:
-    settings = harness.run_settings(api.get_current_configuration())
-    return api.create_dispatch(3, settings)["run_id"]
+    return runs_helpers.new_dispatch(3)["run_id"]
 
 
 def test_each_model_call_is_recorded_with_its_claim_and_run(models):

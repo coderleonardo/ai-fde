@@ -203,8 +203,10 @@ export interface Run {
   eval_set: EvalSet | null;
   tiny: boolean | null;
   error: string | null;
+  stop_reason: string | null;
   started_at: string;
   ended_at: string | null;
+  heard_at: string | null;
   claims: RunClaim[];
   summary: RunSummary;
   totals: Totals;
@@ -233,6 +235,7 @@ export interface EvaluationSummary {
   reasoning_effort: string;
   started_at: string;
   ended_at: string | null;
+  stop_reason: string | null;
   claims: number;
   measures: Measures;
   judge_cost: number;
@@ -329,6 +332,8 @@ export interface Round {
   started_at: string;
   ended_at: string | null;
   stopped_by: string | null;
+  stop_reason: string | null;
+  heard_at: string | null;
   cost: number;
   spending_left: number;
   proposals: Proposal[];

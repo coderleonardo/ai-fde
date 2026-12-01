@@ -1,12 +1,6 @@
 import { type APIRequestContext } from "@playwright/test";
-import { expect, recordDecision, test } from "./agent";
-import { signIn } from "./signin";
-
-const AGENT = "http://127.0.0.1:8003";
-
-async function agentCalls(request: APIRequestContext): Promise<unknown[]> {
-  return (await (await request.get(`${AGENT}/calls`)).json()) as unknown[];
-}
+import { agentCalls, expect, finishRuns, recordDecision, test } from "./agent";
+import { asHandler, signIn } from "./signin";
 
 async function decide(
   request: APIRequestContext,
@@ -43,21 +37,24 @@ test("starting a dispatch on the dashboard hands N to the agent", async ({
     .fill("7");
   await page.getByRole("button", { name: "Start" }).click();
   await expect
-    .poll(async () => agentCalls(request))
-    .toContainEqual({ operation: "start_dispatch", agents: 7 });
+    .poll(async () => (await agentCalls(request)).map((c) => c.operation))
+    .toContain("work_run");
+  const latest = await request.get("/api/dispatches/latest", {
+    headers: await asHandler(request),
+  });
+  expect(((await latest.json()) as { concurrency: number }).concurrency).toBe(
+    7,
+  );
+  await finishRuns(request);
 });
 
 test("a dispatch shows its claims, its cost and time, and its summary", async ({
   page,
   request,
 }) => {
-  const created = await request.post("/api/runs/dispatches", {
-    data: {
-      concurrency: 2,
-      model: "qwen/qwen3.8-27b",
-      config_version: 1,
-      reasoning_effort: "default",
-    },
+  const created = await request.post("/api/dispatches", {
+    headers: await asHandler(request),
+    data: { concurrency: 2 },
   });
   expect(created.ok()).toBe(true);
   const { run_id: runId } = (await created.json()) as { run_id: string };

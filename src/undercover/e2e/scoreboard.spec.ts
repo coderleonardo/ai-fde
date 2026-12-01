@@ -1,8 +1,6 @@
 import { type APIRequestContext } from "@playwright/test";
-import { expect, recordDecision, test } from "./agent";
+import { agentCalls, expect, finishRuns, recordDecision, test } from "./agent";
 import { asHandler, signIn } from "./signin";
-
-const AGENT = "http://127.0.0.1:8003";
 
 interface Copy {
   claim_id: string;
@@ -55,31 +53,31 @@ test("starting an evaluation on the scoreboard hands its set and N to the agent"
     .fill("5");
   await page.getByRole("button", { name: "Start" }).click();
   await expect
-    .poll(
-      async () =>
-        (await (await request.get(`${AGENT}/calls`)).json()) as unknown[],
-    )
-    .toContainEqual({
-      operation: "start_evaluation",
-      agents: 5,
-      eval_set: "held_out",
-      tiny: true,
-    });
+    .poll(async () => (await agentCalls(request)).map((c) => c.operation))
+    .toContain("work_run");
+  const evaluations = await request.get("/api/evaluations", {
+    headers: await asHandler(request),
+  });
+  const [newest] = (await evaluations.json()) as {
+    eval_set: string;
+    tiny: boolean;
+    concurrency: number;
+  }[];
+  expect([newest.eval_set, newest.tiny, newest.concurrency]).toEqual([
+    "held_out",
+    true,
+    5,
+  ]);
+  await finishRuns(request);
 });
 
 test("an evaluation played out through the API shows on the scoreboard and opens to its claims", async ({
   page,
   request,
 }) => {
-  const created = await request.post("/api/runs/evaluations", {
-    data: {
-      concurrency: 5,
-      model: "qwen/qwen3.8-27b",
-      config_version: 1,
-      reasoning_effort: "default",
-      eval_set: "evaluation",
-      tiny: true,
-    },
+  const created = await request.post("/api/evaluations", {
+    headers: await asHandler(request),
+    data: { concurrency: 5, eval_set: "evaluation", tiny: true },
   });
   expect(created.ok()).toBe(true);
   const run = (await created.json()) as { run_id: string; claims: Copy[] };

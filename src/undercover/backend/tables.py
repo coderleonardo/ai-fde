@@ -77,6 +77,15 @@ steps = Table(
     Column("detail", Text, nullable=False),  # JSON, shaped by the kind
 )
 
+# One row, which a start of the agent's work updates first, so two starts at the same
+# moment take turns.
+locks = Table(
+    "locks",
+    metadata,
+    Column("name", String, primary_key=True),
+    Column("taken_at", String),
+)
+
 runs = Table(
     "runs",
     metadata,
@@ -92,8 +101,10 @@ runs = Table(
     Column("eval_set", String),
     Column("tiny", Boolean),
     Column("error", Text),
+    Column("stop_reason", Text),
     Column("started_at", String, nullable=False),
     Column("ended_at", String),
+    Column("heard_at", String),  # the agent's latest word that it's working the run
 )
 
 run_claims = Table(
@@ -239,6 +250,8 @@ rounds = Table(
     Column("started_at", String, nullable=False),
     Column("ended_at", String),
     Column("stopped_by", String),
+    Column("stop_reason", Text),
+    Column("heard_at", String),  # the agent's latest word that it's working the round
 )
 
 proposals = Table(

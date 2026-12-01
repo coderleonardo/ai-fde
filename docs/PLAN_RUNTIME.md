@@ -159,19 +159,21 @@ What it builds: the app creates the work and keeps one piece at a time, and the 
 - **The run model now lives in the app:** the run's settings (version, model, effort) move from `harness.run_settings` to the backend, since the app creates runs. The agent keeps `model_settings` to build the model. Both follow the same `MODEL_NAME` rule. `docs/TECH_STACK.md` will say so.
 - **Agent operations:** `work_run {run_id}`, `work_round {round_id}` and `carry_round_on {round_id, proposal_id}` replace the four starts, beside `run_claim`, `resume_claim` and `health`. They refuse a run that isn't running, or a round that isn't open. The work runs inside `heartbeat` (runs: `api.heartbeat_run`; rounds: `heartbeat_round`, which covers its evaluation). A failure stops only that run (`fail_run`) or round (`stop_round` by id, with its running evaluation). The in-process lock, `stop_runs`, `stop_open_rounds` and the routes only they used go, as do `create_dispatch`, `create_evaluation`, `create_round` and `record_proposal_decision` (`docs/CODE_STANDARDS.md`: remove an operation once nothing calls it). The round's own evaluations are still created by the agent through `create_round_evaluation`.
 - **Getting ready** no longer stops anything.
-- **E2E stand-in:** it gets `UNDERCOVER_API` and the agent's key. On `work_run` it finishes the run through the app, and on `work_round` it stops the round, so a later start isn't refused. It still records every payload for the tests.
+- **E2E stand-in:** it records every payload and takes the work, and does nothing else. Each test that starts work plays the agent and finishes or stops that work through the app with the agent's key (`finishRuns`, `fail_round`), so a later start isn't refused. Built this way rather than having the stand-in finish the work itself: the tests that play out a dispatch on the dashboard add claims to a run that must still be running. The tests now run one at a time (`workers: 1`), since they share one database and the app keeps one piece of work going at a time.
+- **The run's model:** the app creates a run with the current version's model and effort, and the agent records the ones it works with as it starts (`record_run_model`), since only the agent knows `MODEL_NAME` on Runtime; the app on Lambda doesn't have it.
+- **A circular import** (`configuration` → `version_scores` → `evaluations` → `runs` → `configuration`) is broken by moving the reads of versions into `backend/versions.py`.
 
 Success criteria:
 
-- [ ] `test_work.py`: a second start is refused with a 409 naming what's going, while a dispatch, an evaluation or a working round is going. A round waiting for review doesn't block a dispatch.
-- [ ] Two starts at the same moment, from two threads on SQLite: one run created and one 409.
-- [ ] A start after the work went quiet for five minutes (time patched) marks it stopped with "The agent stopped answering", and goes ahead. A round stopped this way stops its evaluation.
-- [ ] A start the agent didn't take leaves the run stopped with the reason, and the handler gets a 503. A timeout leaves the run running, with a 504 and its message. A review the agent didn't take is cleared, and the proposal waits again.
-- [ ] Agent tests: a failed run stops only itself, and a second running run is untouched. `work_run` refuses a finished run, and `work_round` refuses a stopped round. A resume runs beside a dispatch. The heartbeat calls the app while the work runs and stops after it.
-- [ ] `grep -rn "create_dispatch\|create_evaluation\|stop_runs\|stop_open_rounds\|run_lock" src/undercover` finds nothing.
-- [ ] The dashboard shows a run's and a round's stop reason (vitest), and the e2e tests pass with the app creating runs, rounds and reviews.
-- [ ] Live, with `npm run dev`: a dispatch at N=25 works the queue, and starting another while it runs is refused on the dashboard with the 409's message.
-- [ ] `npm run check` is green. Commit.
+- [x] `test_work.py`: a second start is refused with a 409 naming what's going, while a dispatch, an evaluation or a working round is going. A round waiting for review doesn't block a dispatch.
+- [x] Two starts at the same moment, from two threads on SQLite: one run created and one 409.
+- [x] A start after the work went quiet for five minutes (time patched) marks it stopped with "The agent stopped answering", and goes ahead. A round stopped this way stops its evaluation.
+- [x] A start the agent didn't take leaves the run stopped with the reason, and the handler gets a 503. A timeout leaves the run running, with a 504 and its message. A review the agent didn't take is cleared, and the proposal waits again.
+- [x] Agent tests: a failed run stops only itself, and a second running run is untouched. `work_run` refuses a finished run, and `work_round` refuses a stopped round. A resume runs beside a dispatch. The heartbeat calls the app while the work runs and stops after it.
+- [x] `grep -rn "create_dispatch\|create_evaluation\|stop_runs\|stop_open_rounds\|run_lock" src/undercover` finds nothing.
+- [x] The dashboard shows a run's and a round's stop reason (vitest), and the e2e tests pass with the app creating runs, rounds and reviews.
+- [ ] Live (run in Phase 5, after the one reseed): a dispatch at N=25 works the queue, and starting another while it runs is refused on the dashboard with the 409's message.
+- [x] `npm run check` is green. Commit.
 
 ### Phase 5: The documents, then the live checks
 

@@ -21,6 +21,7 @@ from backend import (
     send_backs,
     settings,
     usage,
+    work,
 )
 from backend.db import engine
 
@@ -48,6 +49,7 @@ app.include_router(settings.router)
 app.include_router(configuration.router)
 app.include_router(rounds.router)
 app.include_router(agent_api.router)
+app.include_router(work.router)
 
 
 @app.get("/api/health", operation_id="health")

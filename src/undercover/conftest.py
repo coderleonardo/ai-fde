@@ -31,11 +31,16 @@ def stub_judge(monkeypatch) -> StubJudge:
 
 @pytest.fixture(autouse=True)
 def agent_calls(monkeypatch) -> list[dict]:
-    """Catch what the backend hands the agent, which tests never reach, and never
-    send it to AgentCore Runtime."""
+    """Take what the backend hands the agent, which tests never reach, and never
+    send it to AgentCore Runtime. The agent takes every piece of work."""
     monkeypatch.delenv("UNDERCOVER_AGENT_RUNTIME", raising=False)
     calls: list[dict] = []
-    monkeypatch.setattr(agent_service, "send", calls.append)
+
+    def take(payload: dict) -> dict:
+        calls.append(payload)
+        return {"accepted": True}
+
+    monkeypatch.setattr(agent_service, "invoke", take)
     return calls
 
 

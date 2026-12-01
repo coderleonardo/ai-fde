@@ -1,7 +1,7 @@
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from backend import agent_service, main
+from backend import agent_runtime, agent_service, main
 from backend.db import engine
 from backend.tables import claims
 from backend.tests import decisions
@@ -12,7 +12,6 @@ from sqlalchemy import update
 client = TestClient(app := main.app, headers=as_both())
 key_only = TestClient(app, headers=as_agent())
 CLAIM = "/api/claims/CLM-1001"
-REAL_SEND = agent_service.send
 NOTE = "The hotel receipt covers two nights, not one."
 
 
@@ -119,7 +118,7 @@ def test_a_sign_off_and_a_send_back_at_the_same_moment(monkeypatch):
 
 @pytest.mark.usefixtures("held")
 def test_a_send_back_stands_if_the_agent_cant_be_reached(monkeypatch, caplog):
-    monkeypatch.setattr(agent_service, "send", REAL_SEND)
+    monkeypatch.setattr(agent_service, "invoke", agent_runtime.invoke)
     monkeypatch.setenv("UNDERCOVER_AGENT", "http://127.0.0.1:9")
     response = send_back()
     assert response.status_code == 200

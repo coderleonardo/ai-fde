@@ -8,8 +8,8 @@ import json
 from fastapi import APIRouter, HTTPException
 from sqlalchemy import Connection, insert, select
 
-from backend import agent_service
-from backend.auth import AGENT, SIGNED_IN
+from backend import work
+from backend.auth import SIGNED_IN
 from backend.db import Db
 from backend.models import (
     EvalSet,
@@ -21,7 +21,13 @@ from backend.models import (
     Run,
     StartEvaluationIn,
 )
-from backend.runs import add_claim, handing_to_the_agent, load_run, new_run
+from backend.runs import (
+    add_claim,
+    hand_run_to_the_agent,
+    load_run,
+    new_run,
+    version_settings,
+)
 from backend.scoring import (
     Answer,
     Scored,
@@ -97,11 +103,15 @@ def copy_claims(db: Connection, run_id: str, eval_set: EvalSet, tiny: bool) -> N
     status_code=202,
     dependencies=[SIGNED_IN],
 )
-def start_evaluation(start: StartEvaluationIn) -> StartEvaluationIn:
-    """Ask the agent's service to start an evaluation of a labelled set."""
-    with handing_to_the_agent():
-        agent_service.start_evaluation(start.concurrency, start.eval_set, start.tiny)
-    return start
+def start_evaluation(start: StartEvaluationIn, db: Db) -> Run:
+    """Start an evaluation of a labelled set with N claim agents at once, which the
+    agent works, unless the agent's work is going."""
+    work.starting(db)
+    evaluation = EvaluationIn(**start.model_dump(), **version_settings(db))
+    run_id = new_evaluation(db, evaluation, None)
+    db.commit()
+    hand_run_to_the_agent(db, run_id)
+    return load_run(db, run_id)
 
 
 def new_evaluation(
@@ -111,16 +121,6 @@ def new_evaluation(
     run_id = new_run(db, "evaluation", evaluation, round_id)
     copy_claims(db, run_id, evaluation.eval_set, evaluation.tiny)
     return run_id
-
-
-@router.post(
-    "/api/runs/evaluations", operation_id="create_evaluation", dependencies=[AGENT]
-)
-def create_evaluation(evaluation: EvaluationIn, db: Db) -> Run:
-    """Record an evaluation that the agent's service is starting, with its copies."""
-    run_id = new_evaluation(db, evaluation, None)
-    db.commit()
-    return load_run(db, run_id)
 
 
 def score(db: Connection, run: Run) -> Evaluation:
@@ -188,6 +188,7 @@ def score(db: Connection, run: Run) -> Evaluation:
                 "reasoning_effort",
                 "started_at",
                 "ended_at",
+                "stop_reason",
             }
         ),
         claims=len(rows),

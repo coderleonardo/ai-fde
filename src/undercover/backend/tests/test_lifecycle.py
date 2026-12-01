@@ -1,5 +1,5 @@
 import pytest
-from backend import agent_service, main
+from backend import agent_runtime, agent_service, main
 from backend.db import engine
 from backend.main import app
 from backend.tables import claims, payments
@@ -11,7 +11,6 @@ from sqlalchemy import func, select, update
 client = TestClient(app, headers=as_both())
 key_only = TestClient(app, headers=as_agent())
 CLAIM = "/api/claims/CLM-1001"
-REAL_SEND = agent_service.send
 
 
 def decide(decision: str, payout: float):
@@ -78,7 +77,7 @@ def test_a_payout_over_the_limit_is_paid_once_by_the_sign_off(agent_calls):
 
 @pytest.mark.usefixtures("started")
 def test_a_sign_off_stands_if_the_agent_cant_be_reached(monkeypatch, caplog):
-    monkeypatch.setattr(agent_service, "send", REAL_SEND)
+    monkeypatch.setattr(agent_service, "invoke", agent_runtime.invoke)
     monkeypatch.setenv("UNDERCOVER_AGENT", "http://127.0.0.1:9")
     decide("approve", 1250)
     response = client.post(f"{CLAIM}/sign-off", headers=as_handler())

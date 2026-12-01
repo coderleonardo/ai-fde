@@ -13,7 +13,7 @@ from threading import Lock
 
 from bedrock_agentcore.identity.auth import requires_api_key
 
-from agent import api, checkpoints, improver_api
+from agent import api, checkpoints
 
 # The deployment names each credential's provider in AgentCore Identity in a setting
 # AGENTCORE_CREDENTIAL_<NAME>_NAME; the agent fetches its value into <NAME>.
@@ -59,13 +59,10 @@ def ready() -> None:
 @cache
 def get_ready() -> None:
     """Reseed the random numbers, which every session's snapshot shares; fetch the
-    credentials on Runtime; check the agent's key; open the checkpoint pool; and mark
-    the runs and rounds a restart cut off as stopped."""
+    credentials on Runtime; check the agent's key; and open the checkpoint pool."""
     random.seed()
     for setting, provider in credentials().items():
         fetch(setting, provider)
     if not api.api_key():
         raise RuntimeError("UNDERCOVER_API_KEY is missing from the environment")
     checkpoints.saver()
-    api.stop_runs()
-    improver_api.stop_open_rounds()
