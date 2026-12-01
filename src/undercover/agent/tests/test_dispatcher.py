@@ -3,7 +3,13 @@ from threading import Lock
 
 import pytest
 from agent import api, claims, dispatcher, harness
-from agent.tests.stubs import LimitedModel, approval, decision, stub
+from agent.tests.stubs import (
+    LimitedModel,
+    approval,
+    carry_on_in_progress,
+    decision,
+    stub,
+)
 from backend.main import app
 from backend.tests.decisions import decide
 from backend.tests.signin import as_both
@@ -259,5 +265,5 @@ def test_a_dispatch_never_carries_on_a_copy(models):
     client.post("/api/runs/stop")
     assert copy_id not in claims.to_dispatch(api.list_claims())
     assert all(not c["claim_id"].endswith(run["run_id"][4:]) for c in api.list_claims())
-    assert harness.recover() == []
+    assert carry_on_in_progress() == []
     assert get(copy_id)["status"] == "in_progress"

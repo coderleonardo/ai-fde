@@ -289,9 +289,7 @@ def test_only_a_senior_handler_starts_stops_or_answers(method, path, agent_calls
 
 def test_starting_and_answering_hand_the_handler_to_the_agent(monkeypatch):
     made = []
-    monkeypatch.setattr(
-        agent_service, "start", lambda path, body: made.append((path, body))
-    )
+    monkeypatch.setattr(agent_service, "start", made.append)
     assert client.post("/api/rounds/start", headers=as_handler()).status_code == 202
     round_id = new_round()["round_id"]
     change = {
@@ -310,11 +308,14 @@ def test_starting_and_answering_hand_the_handler_to_the_agent(monkeypatch):
     )
     assert response.status_code == 202
     assert made == [
-        ("/rounds", {"handler_id": "HND-01"}),
-        (
-            f"/rounds/{round_id}/proposals/{pid}/answer",
-            {**answer, "handler_id": "HND-01"},
-        ),
+        {"operation": "start_round", "handler_id": "HND-01"},
+        {
+            "operation": "answer_proposal",
+            "round_id": round_id,
+            "proposal_id": pid,
+            **answer,
+            "handler_id": "HND-01",
+        },
     ]
     no_reason = {"decision": "reject", "reason": " "}
     response = client.post(

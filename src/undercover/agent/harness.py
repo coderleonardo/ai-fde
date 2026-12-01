@@ -283,23 +283,10 @@ def carry_on(claim: dict, run_id: str | None) -> str:
     return work(claim["claim_id"], claim["thread_id"], run_id, None)
 
 
-def recover() -> list[str]:
-    """Carry on with claims stopped partway.
-
-    Claims this process is working now are left alone.
-    """
-    with working_lock:
-        busy = set(working)
-    return [
-        carry_on(api.get_claim(summary["claim_id"]), None)
-        for summary in api.list_claims()
-        if summary["status"] == "in_progress" and summary["claim_id"] not in busy
-    ]
-
-
 def run_claim(claim_id: str, thread_id: str) -> str:
-    """Run the agent on one named claim, after any claim it left, in one line."""
-    recover()
+    """Run the agent on one named waiting claim, and report in one line. Claims left
+    in progress are the next dispatch's: on Runtime another session may be working
+    them."""
     api.start_claim(claim_id, thread_id)
     return work_claim(claim_id, thread_id, None)
 

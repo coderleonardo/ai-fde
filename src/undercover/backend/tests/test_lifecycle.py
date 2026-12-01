@@ -65,7 +65,7 @@ def test_a_payout_over_the_limit_is_paid_once_by_the_sign_off(agent_calls):
     assert paid["payment"]["amount"] == 1250
     assert paid["payment"]["signed_off_by"] == "HND-01"
     assert paid["payment"]["signed_off_at"] == paid["signed_off_at"]
-    assert agent_calls == ["/claims/CLM-1001/resume"]
+    assert agent_calls == [{"operation": "resume_claim", "claim_id": "CLM-1001"}]
     steps = [s["text"] for s in client.get(f"{CLAIM}/steps").json()]
     assert steps[-1] == "Signed off by Dana Whitfield and paid $1,250.00"
 

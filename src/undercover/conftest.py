@@ -30,9 +30,11 @@ def stub_judge(monkeypatch) -> StubJudge:
 
 
 @pytest.fixture(autouse=True)
-def agent_calls(monkeypatch) -> list[str]:
-    """Catch what the backend hands to the agent's service, which tests never reach."""
-    calls: list[str] = []
+def agent_calls(monkeypatch) -> list[dict]:
+    """Catch what the backend hands the agent, which tests never reach, and never
+    send it to AgentCore Runtime."""
+    monkeypatch.delenv("UNDERCOVER_AGENT_RUNTIME", raising=False)
+    calls: list[dict] = []
     monkeypatch.setattr(agent_service, "send", calls.append)
     return calls
 

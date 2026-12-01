@@ -51,7 +51,7 @@ def test_on_supabase_a_pool_of_four_in_our_schema(made):
     assert made["timeout"] == checkpoints.POOL_WAIT
     assert made["kwargs"]["options"] == "-c search_path=undercover"
     assert made["kwargs"]["autocommit"] is True
-    assert made["kwargs"]["prepare_threshold"] == 0
+    assert made["kwargs"]["prepare_threshold"] is None  # works through either pooler
     assert made["sql"] == "CREATE SCHEMA IF NOT EXISTS undercover"
     assert made["setups"] == 1
 

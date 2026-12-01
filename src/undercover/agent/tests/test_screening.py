@@ -6,6 +6,7 @@ from agent.tests.stubs import (
     FailingModel,
     StoppingModel,
     approval,
+    carry_on_in_progress,
     decision,
     stub,
 )
@@ -103,7 +104,7 @@ def test_work_carried_on_from_saved_progress_is_not_checked_again(models, checks
     models(StoppingModel(messages=iter([]), stop_at=1), stub(decision("decline", 0)))
     with pytest.raises(KeyboardInterrupt):
         harness.run_claim("CLM-1001", "t1")
-    assert harness.recover() == ["CLM-1001: decline, $0.00."]
+    assert carry_on_in_progress() == ["CLM-1001: decline, $0.00."]
     assert len(check.seen) == 1
 
 

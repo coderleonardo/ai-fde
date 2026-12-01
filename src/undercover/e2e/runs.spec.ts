@@ -4,13 +4,8 @@ import { signIn } from "./signin";
 
 const AGENT = "http://127.0.0.1:8003";
 
-interface Call {
-  path: string;
-  body: unknown;
-}
-
-async function agentCalls(request: APIRequestContext): Promise<Call[]> {
-  return (await (await request.get(`${AGENT}/calls`)).json()) as Call[];
+async function agentCalls(request: APIRequestContext): Promise<unknown[]> {
+  return (await (await request.get(`${AGENT}/calls`)).json()) as unknown[];
 }
 
 async function decide(
@@ -35,7 +30,7 @@ test.beforeEach(async ({ page }) => {
   await signIn(page);
 });
 
-test("starting a dispatch on the dashboard hands N to the agent's service", async ({
+test("starting a dispatch on the dashboard hands N to the agent", async ({
   page,
   request,
 }) => {
@@ -49,7 +44,7 @@ test("starting a dispatch on the dashboard hands N to the agent's service", asyn
   await page.getByRole("button", { name: "Start" }).click();
   await expect
     .poll(async () => agentCalls(request))
-    .toContainEqual({ path: "/dispatches", body: { concurrency: 7 } });
+    .toContainEqual({ operation: "start_dispatch", agents: 7 });
 });
 
 test("a dispatch shows its claims, its cost and time, and its summary", async ({

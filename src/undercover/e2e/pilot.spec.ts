@@ -76,9 +76,9 @@ test("a sign-off on the dashboard pays the claim, and the agent is told", async 
   await expect
     .poll(async () => {
       const calls = await request.get("http://127.0.0.1:8003/calls");
-      return ((await calls.json()) as { path: string }[]).map((c) => c.path);
+      return (await calls.json()) as unknown[];
     })
-    .toContain("/claims/CLM-1003/resume");
+    .toContainEqual({ operation: "resume_claim", claim_id: "CLM-1003" });
 });
 
 test("a payout sent back with a note keeps the decision, and the agent is told", async ({
@@ -110,9 +110,9 @@ test("a payout sent back with a note keeps the decision, and the agent is told",
   await expect
     .poll(async () => {
       const calls = await request.get("http://127.0.0.1:8003/calls");
-      return ((await calls.json()) as { path: string }[]).map((c) => c.path);
+      return (await calls.json()) as unknown[];
     })
-    .toContain("/claims/CLM-1004/resume");
+    .toContainEqual({ operation: "resume_claim", claim_id: "CLM-1004" });
 });
 
 test("the configuration shows version 1 read only, in place of the instructions", async ({

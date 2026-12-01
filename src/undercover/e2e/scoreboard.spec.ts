@@ -39,7 +39,7 @@ test.beforeEach(async ({ page }) => {
   await signIn(page);
 });
 
-test("starting an evaluation on the scoreboard hands its set and N to the agent's service", async ({
+test("starting an evaluation on the scoreboard hands its set and N to the agent", async ({
   page,
   request,
 }) => {
@@ -60,8 +60,10 @@ test("starting an evaluation on the scoreboard hands its set and N to the agent'
         (await (await request.get(`${AGENT}/calls`)).json()) as unknown[],
     )
     .toContainEqual({
-      path: "/evaluations",
-      body: { concurrency: 5, eval_set: "held_out", tiny: true },
+      operation: "start_evaluation",
+      agents: 5,
+      eval_set: "held_out",
+      tiny: true,
     });
 });
 

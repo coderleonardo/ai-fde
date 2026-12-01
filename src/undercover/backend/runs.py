@@ -8,6 +8,7 @@ from fastapi import APIRouter, HTTPException
 from sqlalchemy import Connection, func, insert, select, update
 
 from backend import agent_service, grading
+from backend.agent_runtime import AgentMayHaveIt, AgentNotTaken
 from backend.auth import AGENT, SIGNED_IN
 from backend.claims import MAX_FAILURES, load_claim
 from backend.db import Db, now
@@ -143,13 +144,20 @@ def add_claim(db: Connection, run_id: str, claim_id: str, source_claim_id: str) 
 
 @contextmanager
 def handing_to_the_agent() -> Iterator[None]:
-    """Turn the agent's service refusing a run, or not answering, into a reply."""
+    """Turn the agent refusing some work, not taking it, or maybe taking it, into a
+    reply for the handler."""
     try:
         yield
-    except agent_service.AgentBusy as busy:
-        raise HTTPException(409, str(busy)) from busy
-    except agent_service.AgentUnavailable as down:
-        raise HTTPException(503, "The agent's service isn't running") from down
+    except agent_service.AgentRefused as refused:
+        raise HTTPException(409, str(refused)) from refused
+    except AgentNotTaken as down:
+        raise HTTPException(503, "The agent isn't answering") from down
+    except AgentMayHaveIt as unsure:
+        raise HTTPException(
+            504,
+            "The agent may have started it. Reload the page to see whether it went "
+            "through.",
+        ) from unsure
 
 
 @router.post(

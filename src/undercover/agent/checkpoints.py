@@ -27,7 +27,7 @@ def pool(url: str) -> Pool:
         timeout=POOL_WAIT,
         kwargs={
             "autocommit": True,
-            "prepare_threshold": 0,
+            "prepare_threshold": None,  # none prepared, so either Supabase pooler works
             "row_factory": dict_row,
             "options": f"-c search_path={SCHEMA}",
         },

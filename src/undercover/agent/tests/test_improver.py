@@ -1,4 +1,5 @@
-from agent import api, dispatcher, improver, improver_api, service, tracing
+import pytest
+from agent import api, dispatcher, improver, improver_api, operations, tracing
 from agent.tests.stubs import stub
 from backend.main import app
 from backend.tests.decisions import decide
@@ -66,7 +67,7 @@ def latest_round() -> dict:
 
 
 def answer(decision: str, reason: str = "") -> None:
-    """Answer the waiting proposal as the service does for a handler."""
+    """Answer the waiting proposal as the agent does for a handler."""
     round_ = latest_round()
     waiting = next(p for p in round_["proposals"] if p["status"] == "waiting")
     improver_api.record_decision(
@@ -202,17 +203,20 @@ def test_an_answer_while_a_dispatch_runs_is_refused_and_nothing_recorded(
     improver.start_round("HND-01")
     round_ = latest_round()
     proposal = round_["proposals"][0]["proposal_id"]
-    agent = TestClient(service.app)
-    service.take_run_lock("a dispatch")
+    answer = operations.AnswerProposal(
+        operation="answer_proposal",
+        round_id=round_["round_id"],
+        proposal_id=proposal,
+        decision="approve",
+        reason="",
+        handler_id="HND-01",
+    )
+    operations.take_run_lock("a dispatch")
     try:
-        response = agent.post(
-            f"/rounds/{round_['round_id']}/proposals/{proposal}/answer",
-            json={"decision": "approve", "reason": "", "handler_id": "HND-01"},
-        )
+        with pytest.raises(operations.Refused, match="Not now: a dispatch is running"):
+            operations.take(answer)
     finally:
-        service.release_run_lock()
-    assert response.status_code == 409
-    assert response.json()["detail"] == "Not now: a dispatch is running"
+        operations.release_run_lock()
     assert latest_round()["proposals"][0]["status"] == "waiting"
 
 

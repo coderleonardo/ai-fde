@@ -137,17 +137,20 @@ def test_a_copy_cannot_be_signed_off():
 
 def test_starting_an_evaluation_hands_its_set_and_n_to_the_agent(monkeypatch):
     made = []
-    monkeypatch.setattr(
-        main.evaluations.agent_service,
-        "start",
-        lambda path, body: made.append((path, body)),
-    )
+    monkeypatch.setattr(main.evaluations.agent_service, "start", made.append)
     body = {"concurrency": 5, "eval_set": "held_out", "tiny": True}
     assert (
         client.post("/api/evaluations", headers=as_handler(), json=body).status_code
         == 202
     )
-    assert made == [("/evaluations", body)]
+    assert made == [
+        {
+            "operation": "start_evaluation",
+            "agents": 5,
+            "eval_set": "held_out",
+            "tiny": True,
+        }
+    ]
 
 
 def answer(copy_id: str, decision: str, payout: float, run_id: str) -> None:

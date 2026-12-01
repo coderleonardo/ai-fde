@@ -25,7 +25,7 @@ def stop(signum: int, frame: FrameType | None) -> None:
 
 
 def main() -> None:
-    """Carry on with what was left, then work the named claim."""
+    """Work the named claim."""
     load_dotenv(override=True)
     parser = argparse.ArgumentParser(
         prog="uv run -m agent", description="Run the UnderCover Agent."

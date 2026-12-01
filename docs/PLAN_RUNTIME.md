@@ -34,8 +34,8 @@ The notes describe the `week3day3-end` build. Where ours took another path, the 
 
 New modules, and what each one holds:
 
-- `src/undercover/agent/entrypoint.py`: the AgentCore app. It makes `app = BedrockAgentCoreApp()` with one `@app.entrypoint`, checks the key off Runtime, reads the payload into its operation, and hands it to `operations.py`. It holds no work of its own.
-- `src/undercover/agent/operations.py`: the agent's operations as pydantic models, one per payload, joined in a union keyed on `operation`, with the function each one runs. It also holds `in_background(name, work)`, which registers the work with `app.add_async_task`, runs it on a thread and always completes the task. This takes the place of `service.py`, which goes.
+- `src/undercover/agent/entrypoint.py`: the AgentCore app. It makes `app = BedrockAgentCoreApp()` with one `@app.entrypoint`, checks the key off Runtime, reads the payload into its operation, and hands it to `operations.py`. It also holds `in_background(name, work)`, which registers the work with `app.add_async_task`, runs it on a thread and always completes the task (it needs the app, so it lives beside it). It holds no work of its own.
+- `src/undercover/agent/operations.py`: the agent's operations as pydantic models, one per payload, joined in a union keyed on `operation`, with `take(operation)`, which checks each one and returns the work it starts. This takes the place of `service.py`, which goes.
 - `src/undercover/agent/readiness.py`: getting ready once per process, on the first request. It reseeds `random`, fetches each credential from AgentCore Identity on Runtime, checks the agent's key and opens the checkpoint pool. It also holds `on_runtime()`, which is true when the deployment set any `AGENTCORE_CREDENTIAL_*_NAME`.
 - `src/undercover/agent/heartbeat.py`: `heartbeat(send)`, a context manager that calls `send()` every minute on a daemon thread until the work ends. It holds no knowledge of runs, rounds or claims.
 - `src/undercover/backend/agent_runtime.py`: the app's two ways of reaching the agent. `post_local(payload)` posts to `/invocations` at `UNDERCOVER_AGENT` with `Authorization: Bearer <key>`. `invoke_runtime(payload)` calls `invoke_agent_runtime` with a new session id. Both turn the outcome into one result or one exception. `agent_service.py` keeps the named calls (`work_run(run_id)`, `resume_claim(claim_id)` and the rest) and picks the route.
@@ -133,16 +133,16 @@ What it builds: `agent/entrypoint.py` in place of the FastAPI service, ready to 
 
 Success criteria:
 
-- [ ] `test_entrypoint.py` (Starlette `TestClient`, stand-ins for the work and for `requires_api_key`): importing `agent.entrypoint` opens no pool and reads no setting, checked by patching `checkpoints.pool` and `os.environ` access. On Runtime the first request fetches each credential into its setting once, and a second request fetches nothing.
-- [ ] Each operation accepts work and refuses it. A payload with an input missing and an unknown operation each get a 400 that names the problem.
-- [ ] `/ping` says `HealthyBusy` while stand-in work is blocked, and `Healthy` after it finishes, and after it raises.
-- [ ] Off Runtime, a request without the key gets a 401, a wrong key gets a 401, and `health` without a key gets `{"healthy": true}`. On Runtime, no key is needed.
-- [ ] Getting ready that fails answers with the error, and the next request gets ready.
-- [ ] `test_agent_runtime.py` with stand-ins for `httpx` and the boto3 client: the Bearer key on the laptop route; a 33-character session id and one attempt on the Runtime route; and on both, the payload sent, an acceptance, a refusal passed on as a 409, a failed connection and an error answer as not taken, and a timeout or a cut-off answer as may-have-it, with nothing changed in the database.
-- [ ] `npm run check:runtime` passes, and `npm run check` runs it.
-- [ ] `grep -rn "agent.service\|8002" src/undercover package.json playwright.config.ts docs/PROCESS.md` finds nothing.
-- [ ] With `npm run dev` stopped: `PYTHONPATH=src/undercover uv run --env-file .env --isolated --only-group runtime python -m runtime.main` serves on 8080, and posting `{"operation": "health"}` to `/invocations` answers `{"healthy": true}`.
-- [ ] `npm run check` is green. Commit.
+- [x] `test_entrypoint.py` (Starlette `TestClient`, stand-ins for the work and for `requires_api_key`): importing `agent.entrypoint` opens no pool and reads no setting, checked by patching `checkpoints.pool` and `os.environ` access. On Runtime the first request fetches each credential into its setting once, and a second request fetches nothing.
+- [x] Each operation accepts work and refuses it. A payload with an input missing and an unknown operation each get a 400 that names the problem.
+- [x] `/ping` says `HealthyBusy` while stand-in work is blocked, and `Healthy` after it finishes, and after it raises.
+- [x] Off Runtime, a request without the key gets a 401, a wrong key gets a 401, and `health` without a key gets `{"healthy": true}`. On Runtime, no key is needed.
+- [x] Getting ready that fails answers with the error, and the next request gets ready.
+- [x] `test_agent_runtime.py` with stand-ins for `httpx` and the boto3 client: the Bearer key on the laptop route; a 33-character session id and one attempt on the Runtime route; and on both, the payload sent, an acceptance, a refusal passed on as a 409, a failed connection and an error answer as not taken, and a timeout or a cut-off answer as may-have-it, with nothing changed in the database.
+- [x] `npm run check:runtime` passes, and `npm run check` runs it.
+- [x] `grep -rn "agent.service\|8002" src/undercover package.json playwright.config.ts docs/PROCESS.md` finds nothing.
+- [ ] Live (run in Phase 5, with the backend running, since getting ready marks cut-off runs stopped through it): with `npm run dev` stopped, `PYTHONPATH=src/undercover uv run --env-file .env --isolated --only-group runtime python -m runtime.main` serves on 8080, and posting `{"operation": "health"}` to `/invocations` answers `{"healthy": true}`.
+- [x] `npm run check` is green. Commit.
 
 ### Phase 4: The app keeps one run at a time (step 4)
 

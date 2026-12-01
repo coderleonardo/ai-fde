@@ -62,7 +62,7 @@ def test_a_send_back_keeps_the_decision_with_its_note(agent_calls):
     assert earlier["sent_back_at"]
     steps = [s["text"] for s in client.get(f"{CLAIM}/steps").json()]
     assert steps[-1] == f"Sent back by Dana Whitfield: {NOTE}"
-    assert agent_calls == ["/claims/CLM-1001/resume"]
+    assert agent_calls == [{"operation": "resume_claim", "claim_id": "CLM-1001"}]
 
 
 @pytest.mark.usefixtures("held")

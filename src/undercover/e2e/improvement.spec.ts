@@ -7,11 +7,11 @@ test.beforeEach(async ({ page }) => {
   await signIn(page);
 });
 
-test("a senior handler approves the improver's proposal, which reaches the agent's service", async ({
+test("a senior handler approves the improver's proposal, which reaches the agent", async ({
   page,
   request,
 }) => {
-  // Played out through the API, as the agent's service records a round
+  // Played out through the API, as the agent records a round
   const created = await request.post("/api/rounds", {
     data: { thread_id: "e2e-round", started_by: "HND-01" },
   });
@@ -56,7 +56,11 @@ test("a senior handler approves the improver's proposal, which reaches the agent
         (await (await request.get(`${AGENT}/calls`)).json()) as unknown[],
     )
     .toContainEqual({
-      path: `/rounds/${roundId}/proposals/${String(proposalId)}/answer`,
-      body: { decision: "approve", reason: "", handler_id: "HND-01" },
+      operation: "answer_proposal",
+      round_id: roundId,
+      proposal_id: proposalId,
+      decision: "approve",
+      reason: "",
+      handler_id: "HND-01",
     });
 });

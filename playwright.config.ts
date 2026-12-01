@@ -17,10 +17,10 @@ export default defineConfig({
   use: { baseURL: "http://localhost:5174" },
   webServer: [
     {
-      // A stand-in for the agent's service, which records what the backend hands it.
+      // A stand-in for the agent's AgentCore app, which records what the backend sends it.
       command: "uv run -m e2e.agent_stand_in 8003",
       cwd: "src/undercover",
-      url: `${agent}/calls`,
+      url: `${agent}/ping`,
       reuseExistingServer: false,
     },
     {
@@ -38,12 +38,13 @@ export default defineConfig({
       reuseExistingServer: false,
     },
     {
-      // The backend hands the agent's work to port 8003, so runs are driven through the API.
+      // The backend sends the agent's work to port 8003, so runs are driven through the API.
       command: "uv run -m uvicorn backend.main:app --port 8001",
       url: `${backend}/api/health`,
       env: {
         UNDERCOVER_DB: database,
         UNDERCOVER_AGENT: agent,
+        UNDERCOVER_AGENT_RUNTIME: "",
         VITE_SUPABASE_URL: supabase,
         OPENROUTER_URL: judge,
         OPENROUTER_API_KEY: "e2e",

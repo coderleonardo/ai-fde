@@ -9,7 +9,7 @@ def test_run_agent_hands_the_claim_to_the_agent(agent_calls):
     response = client.post("/api/claims/CLM-1001/run", headers=as_handler())
     assert response.status_code == 202
     assert response.json()["claim_id"] == "CLM-1001"
-    assert agent_calls == ["/claims/CLM-1001/run"]
+    assert agent_calls == [{"operation": "run_claim", "claim_id": "CLM-1001"}]
 
 
 def test_run_agent_needs_a_sign_in(agent_calls):

@@ -1,6 +1,6 @@
-import httpx
 import pytest
 from backend import agent_service, main
+from backend.agent_runtime import AgentMayHaveIt, AgentNotTaken
 from backend.tests import decisions
 from backend.tests.signin import as_both, as_handler
 from fastapi.testclient import TestClient
@@ -135,67 +135,61 @@ def test_a_missing_run_is_a_404():
     assert client.get("/api/runs/RUN-missing").status_code == 404
 
 
-class Reply:
-    """What the agent's service answers, as httpx gives it."""
-
-    def __init__(self, status: int, detail: str = "") -> None:
-        self.status_code = status
-        self.detail = detail
-
-    def json(self) -> dict:
-        return {"detail": self.detail}
-
-    def raise_for_status(self) -> None:
-        if self.status_code >= httpx.codes.BAD_REQUEST:
-            raise httpx.HTTPError(str(self.status_code))
-
-
-class Service:
-    """A stand-in for the agent's service: it records each call and gives a reply."""
+class Agent:
+    """A stand-in for the agent: it records each payload and gives an answer, or
+    raises."""
 
     def __init__(self) -> None:
-        self.calls: list[tuple[str, dict]] = []
-        self.reply: Reply | Exception = Reply(202)
+        self.calls: list[dict] = []
+        self.answer: dict | Exception = {"accepted": True}
 
-    def post(self, path: str, body: dict) -> Reply:
-        self.calls.append((path, body))
-        if isinstance(self.reply, Exception):
-            raise self.reply
-        return self.reply
+    def invoke(self, payload: dict) -> dict:
+        self.calls.append(payload)
+        if isinstance(self.answer, Exception):
+            raise self.answer
+        return self.answer
 
 
 @pytest.fixture
-def service(monkeypatch) -> Service:
-    stand_in = Service()
-    monkeypatch.setattr(agent_service, "post", stand_in.post)
+def service(monkeypatch) -> Agent:
+    stand_in = Agent()
+    monkeypatch.setattr(agent_service, "invoke", stand_in.invoke)
     return stand_in
 
 
-def test_starting_a_dispatch_hands_n_to_the_agent_and_writes_nothing(service):
-    response = client.post(
-        "/api/dispatches", headers=as_handler(), json={"concurrency": 7}
+def ask_for_dispatch(concurrency: int = 3):
+    return client.post(
+        "/api/dispatches", headers=as_handler(), json={"concurrency": concurrency}
     )
-    assert response.status_code == 202
-    assert service.calls == [("/dispatches", {"concurrency": 7})]
+
+
+def test_starting_a_dispatch_hands_n_to_the_agent_and_writes_nothing(service):
+    assert ask_for_dispatch(7).status_code == 202
+    assert service.calls == [{"operation": "start_dispatch", "agents": 7}]
     assert client.get("/api/dispatches/latest").status_code == 404
 
 
 def test_a_start_the_agent_refuses_is_a_409(service):
-    service.reply = Reply(409, "A dispatch or evaluation is already running")
-    response = client.post(
-        "/api/dispatches", headers=as_handler(), json={"concurrency": 3}
-    )
+    service.answer = {"refused": "Not now: a dispatch is running"}
+    response = ask_for_dispatch()
     assert response.status_code == 409
-    assert response.json()["detail"] == "A dispatch or evaluation is already running"
+    assert response.json()["detail"] == "Not now: a dispatch is running"
 
 
-def test_a_start_when_the_agent_is_down_says_so(service):
-    service.reply = httpx.ConnectError("Connection refused")
-    response = client.post(
-        "/api/dispatches", headers=as_handler(), json={"concurrency": 3}
-    )
+def test_a_start_the_agent_didnt_take_says_so(service):
+    service.answer = AgentNotTaken("Connection refused")
+    response = ask_for_dispatch()
     assert response.status_code == 503
-    assert response.json()["detail"] == "The agent's service isn't running"
+    assert response.json()["detail"] == "The agent isn't answering"
+
+
+def test_a_start_the_agent_may_have_taken_says_to_reload(service):
+    service.answer = AgentMayHaveIt("Read timed out")
+    response = ask_for_dispatch()
+    assert response.status_code == 504
+    assert response.json()["detail"].endswith(
+        "Reload the page to see whether it went through."
+    )
 
 
 def test_a_start_needs_n_from_1_to_25(service):

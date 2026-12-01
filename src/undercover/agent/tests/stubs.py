@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from agent import api, claims, routes
+from agent import api, claims, harness, routes
 from agent.screening import Screening
 from agent.tools import ClaimContext
 from langchain_core.exceptions import ModelRateLimitError
@@ -173,4 +173,13 @@ def approval(claim_id: str, payout: float) -> list[tuple[str, dict]]:
     return [
         ("calculate_payout", calculation(payout + deductible)),
         decision("approve", payout),
+    ]
+
+
+def carry_on_in_progress() -> list[str]:
+    """Carry on every claim left in progress, as the next dispatch does."""
+    return [
+        harness.carry_on(api.get_claim(s["claim_id"]), None)
+        for s in api.list_claims()
+        if s["status"] == "in_progress"
     ]

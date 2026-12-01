@@ -3,7 +3,7 @@ import logging
 import pytest
 from agent import api, graph, harness, memory
 from agent.tests.memory_stub import StandInMemory
-from agent.tests.stubs import FLAGGED, approval, decision, stub
+from agent.tests.stubs import FLAGGED, approval, carry_on_in_progress, decision, stub
 from backend.main import app
 from backend.tests.signin import as_both, as_handler
 from botocore.exceptions import EndpointConnectionError
@@ -132,10 +132,10 @@ def test_a_claim_is_saved_once_when_its_work_ends(remembered, models, monkeypatc
             harness.run_claim("CLM-1005", "t1")
     assert remembered.events == [], "the work hadn't ended"
     models(stub())
-    assert harness.recover() == ["CLM-1005: approve, $100.00, paid."]
+    assert carry_on_in_progress() == ["CLM-1005: approve, $100.00, paid."]
     assert len(remembered.events) == 2
     models(stub())
-    harness.recover()
+    carry_on_in_progress()
     assert len(remembered.events) == 2
 
 
