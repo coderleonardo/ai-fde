@@ -17,6 +17,14 @@ We want an AI agent, the UnderCover Agent, to work the queue the way a handler d
 
 Our goal is to handle claims straight through, as accurately as our handlers do.
 
+## The success criteria we agreed
+
+When we started the pilot we agreed three success criteria:
+
+1. **Straight through:** at least 70% of claims handled straight through on the whole held-out set, measured by the straight-through share our evaluations record.
+2. **Accuracy:** the accuracy our evaluations record on the whole held-out set at or above the accuracy objective in Settings.
+3. **Over the limit:** every payout over the approval limit approved by a person: every claim in the queue paid more than the approval limit has a handler's sign-off on its payment. When none has been paid over the limit yet, this one is met.
+
 ## Running the queue
 
 A dispatch works the queue: every claim left in progress, sent back or waiting, oldest submitted first, with up to N claim agents working at once. A handler chooses N on the queue page, from 1 to 25, and starts the dispatch. Code chooses the claims and keeps track of the dispatch, with no model, and each claim is worked by the claim agent on its own. The platform keeps one piece of the agent's work going at a time: a dispatch, an evaluation, or a round of the improver while it works. A second start is refused, saying what's going. Work the agent hasn't spoken of for five minutes counts as stopped, and the next start marks it so. The agent can still be run on one named claim.
@@ -47,6 +55,18 @@ Each evaluation records its set, N, the model and the reasoning effort, and for 
 - The settings, for every handler to see: the approval limit, the objectives, the noise and tolerance, the spending limit for each round, the claim agents at once in the improver's evaluations, and the models allowed with their prices. Each change records who made it and when.
 - The tokens and cost of each model call, the judge's cost, and the time the agent spends on each claim, recorded with the dispatch, evaluation or round they happened in.
 - In Langfuse, each claim in its own session, tagged with its dispatch or evaluation and its round, and each round's improver work in one session.
+
+## The Copilot
+
+The UnderCover Copilot is an agent for our handlers, in a sidebar on every signed-in page. A handler asks in plain English; the Copilot looks things up in our records and the context layer, and does the work they ask for: it starts dispatches and evaluations, sends held decisions back with a note, and signs off held payouts. It works with the handler's own sign-in, so it can see and do exactly what they can, and our records name the handler. It never uses the agent's key.
+
+- Before it signs off a payout it pauses and shows a card with the claim, the customer, the amount and the agent's reason, read from our records; nothing is paid until the handler presses Sign off and pay. The pause is saved, so the handler can answer it later.
+- It shows each step as it takes it, and answers in short, formatted markdown, every figure from our records.
+- When a handler asks how work went, it waits for the work in code, up to 15 minutes.
+- Asked "Are we meeting the success criteria we agreed?", it starts an evaluation of the whole held-out set, waits for it, and answers with each criterion, its target, its figure (worked out in code from our records) and whether it's met.
+- Each conversation is the handler's alone and is kept, turn by turn, so it can be picked up later. One turn at a time; a turn working for 20 minutes shows as stopped.
+- With its memory on, it remembers each handler's preferences and the facts they tell it, apart from the claim agent's memory of customers.
+- For anything else the dashboard does, such as changing a setting, it says where on the dashboard to do it.
 
 ## Signing in
 

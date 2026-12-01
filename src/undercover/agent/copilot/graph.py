@@ -114,8 +114,9 @@ def confirm(state: CopilotState, runtime: Runtime[CopilotContext]) -> dict:
     context = runtime.context
     name = context.handler["name"]
     claim_id = card["claim_id"]
+    held = f"{claim_id} (a payout of ${card['amount']:,.2f} to {card['customer']})"
     if answer != "sign_off":
-        told = f"{name} pressed Cancel: {claim_id} wasn't signed off."
+        told = f"{name} pressed Cancel: {held} wasn't signed off, and still waits."
         return {"confirmation": None, "messages": [HumanMessage(told)]}
     step_id = cards.start(
         context, "action", "sign_off_claim", claim_id, "Sign off and pay"
@@ -124,7 +125,10 @@ def confirm(state: CopilotState, runtime: Runtime[CopilotContext]) -> dict:
         paid = app_api.sign_off(context.sign_in, claim_id)
     except api.Refused as refused:
         cards.end(context, step_id, "refused", "Sign off and pay", str(refused))
-        told = f"{name} pressed Sign off and pay, but the app refused: {refused}"
+        told = (
+            f"{name} pressed Sign off and pay for {held}, but the app refused: "
+            f"{refused}"
+        )
     else:
         amount = paid["payment"]["amount"]
         cards.end(context, step_id, "done", f"Paid ${amount:,.2f}", None)

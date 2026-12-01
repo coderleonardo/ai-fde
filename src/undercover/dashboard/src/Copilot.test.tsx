@@ -316,8 +316,8 @@ it("formats an answer in markdown with claim ids linked to their pages", () => {
     "#/claims/CLM-1003",
     "#/claims/CLM-1010",
   ]);
-  expect(linkClaims("CLM-1003 and CLM-1004")).toBe(
-    "[CLM-1003](#/claims/CLM-1003) and [CLM-1004](#/claims/CLM-1004)",
+  expect(linkClaims("CLM-1003 and **CLM\u20111004**")).toBe(
+    "[CLM-1003](#/claims/CLM-1003) and **[CLM\u20111004](#/claims/CLM-1004)**",
   );
 });
 

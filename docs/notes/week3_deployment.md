@@ -101,9 +101,10 @@ place later. Use it as a check of the CONTEXT build, not as a step on the short 
 These are the gaps between the notebooks and this repo as it stands.
 
 1. **The product must have the build the notebook expects.** This repo is at the RUNTIME build
-   (Week 3 Day 4), so 3a can run: it has the `context` dependency group and
-   `context/server.py`, `agent/entrypoint.py`, and the `runtime` dependency group that
-   `agentcore/cdk` exports. 3b also needs COPILOT. There are two ways to get there:
+   (Week 3 Day 4) and the COPILOT build (Week 3 Day 5), so 3a and 3b can both run: it has
+   the `context` dependency group and `context/server.py`, `agent/entrypoint.py`, the
+   Copilot's `agent/copilot/entrypoint.py` and `runtime/copilot.py`, and the `runtime`
+   dependency group that `agentcore/cdk` exports. There are two ways to get there:
    - build them: copy `labs/week3day3_product_CONTEXT.md` and then `week3day4_product_RUNTIME.md`
      into `docs/`, and plan and implement each one
    - or commit your work and run `git checkout week3day4-end` (or `week3day5-end`), then
@@ -118,8 +119,8 @@ These are the gaps between the notebooks and this repo as it stands.
    `AGENTCORE_CREDENTIAL_GROQ_API_KEY`. Outside these notebooks, the check for hidden
    instructions runs on OpenRouter. If `MODEL_NAME` is set in `.env`, the notebooks pass it
    to the runtimes too (the CDK stack lists it in `SETTINGS`), and then every model call,
-   the check included, runs on that Groq model. When you build COPILOT, its brief names
-   `OPENROUTER_API_KEY`, so that build has to adapt the same way.
+   the check included, runs on that Groq model. The COPILOT build adapted the same way: its
+   brief names `OPENROUTER_API_KEY`, but on Runtime the Copilot runs on `MODEL_NAME` on Groq.
 4. **`.env` needs** `DATABASE_URL` (Supabase), `VITE_SUPABASE_URL` and `UNDERCOVER_API_KEY`,
    plus the model key. The notebook uses Supabase's transaction pooler (port 6543), which the
    app on Lambda and the runtimes share.

@@ -29,6 +29,12 @@
   - use the framework's own retries, call limits and error handling, not loops and `try` blocks around `invoke`: in a LangGraph graph, a node's `RetryPolicy` (with `retry_on`) and `error_handler`, `Send` and `Command` for routing, and `max_concurrency` for how many run at once; in a `create_agent`, middleware such as `ModelRetryMiddleware` and `ToolErrorMiddleware`
 - Never match on another service's message text. Read its state instead.
 
+## The Copilot
+
+- `src/undercover/agent/copilot/` is a part of its own, with the same rules as the claim agent: `graph.py` the loop, `tools.py` every tool as a thin layer, `app_api.py` every call to the app (with the handler's sign-in, never the key), `cards.py` the steps, `turns.py` running a turn, `memory.py` the handler's memory, `success.py` the success criteria, `waiting.py` the wait for a run, `entrypoint.py` and `operations.py` its AgentCore app. It reaches the claim agent's code only through its public functions (`routes.current`, the context layer's tools, `checkpoints.saver`, `memory.store`, `readiness.prepare`).
+- The sign-in lives in the graph's context and in the work's arguments only: never in the state, the config, a step, the memory or a log.
+- Figures in an answer come from tools that work them out in code, never from the model.
+
 ## Agent instructions
 
 - An agent's instructions give it a goal, the rules that bind it and where to find what it needs. Leave the steps to the agent, as you would with a capable new colleague.

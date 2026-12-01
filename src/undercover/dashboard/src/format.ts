@@ -74,9 +74,13 @@ export function yesNo(value: boolean | null): string {
   return value ? "Yes" : "No";
 }
 
-// A claim id not already inside a link becomes a link to the claim's page.
-const CLAIM_ID = /(?<![[/])\b(CLM-\d{4,})\b(?!\])/g;
+// A claim id not already inside a link becomes a link to the claim's page. Models
+// often write its hyphen as a non-breaking one, which the link straightens out.
+const CLAIM_ID = /(?<![[/])\b(CLM[-\u2010\u2011\u2012\u2013](\d{4,}))\b(?!\])/g;
 
 export function linkClaims(markdown: string): string {
-  return markdown.replace(CLAIM_ID, "[$1](#/claims/$1)");
+  return markdown.replace(
+    CLAIM_ID,
+    (_, id: string, digits: string) => `[${id}](#/claims/CLM-${digits})`,
+  );
 }

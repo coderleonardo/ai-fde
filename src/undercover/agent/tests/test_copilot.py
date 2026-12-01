@@ -196,7 +196,12 @@ def test_cancel_pays_nothing_and_the_model_is_told(paused, copilot_models):
     turns.answer(conversation_id, turn_id, "cancel", DANA_TOKEN)
     assert agent.get("/api/claims/CLM-1003").json()["payment"] is None
     told = [m for m in after.seen[0] if isinstance(m, HumanMessage)][-1]
-    assert "pressed Cancel: CLM-1003 wasn't signed off" in told.text
+    claim = agent.get("/api/claims/CLM-1003").json()
+    customer = agent.get(f"/api/customers/{claim['customer_id']}").json()["name"]
+    assert told.text.endswith(
+        f"pressed Cancel: CLM-1003 (a payout of $1,250.00 to {customer}) "
+        "wasn't signed off, and still waits."
+    )
 
 
 def test_a_handler_who_cant_sign_off_is_told_before_any_pause(copilot_models):

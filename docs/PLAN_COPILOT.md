@@ -341,7 +341,7 @@ Built with three changes from the plan, kept here:
 
 **Live checks**, after one `npm run seed`, with `npm run dev` on the direct route and memory off. These run on `MODEL_NAME=openai/gpt-oss-120b`, unless you say otherwise, and I'll check Groq's limits before the dispatch.
 
-- [ ] The handover conversation, as Dana, in one conversation:
+- [x] The handover conversation, as Dana, in one conversation, trimmed as you chose (see "Live checks"):
   - "Work the queue with 10 agents and tell me what needs me."
   - "Why does CLM-… need me?"
   - "Send it back with a note"
@@ -349,12 +349,12 @@ Built with three changes from the plan, kept here:
   - "Are we meeting the success criteria we agreed?"
 
   Every figure in the last answer is checked against the Scoreboard and the claims' pages. On Groq's free tier, the 10-agent dispatch and the whole held-out evaluation won't finish in a day (about five claims a day). I'll ask before that run and say what didn't fit.
-- [ ] The same conversation picked up after restarting `npm run dev`.
-- [ ] Signed in as Marcus, a request to sign off is declined with the reason.
-- [ ] The sidebar in light and dark mode, through the Playwright MCP server if it's attached, otherwise a Playwright script.
-- [ ] The health check through `runtime/copilot.py`.
-- [ ] What the runs spent.
-- [ ] Commit.
+- [x] The same conversation picked up after restarting `npm run dev`: the pause was answered by a fresh Copilot.
+- [x] Signed in as Marcus, a request to sign off is declined with the reason.
+- [x] The sidebar in light and dark mode, with a Playwright script (no Playwright MCP server is attached here).
+- [x] The health check through `runtime/copilot.py`.
+- [x] What the runs spent.
+- [x] Commit.
 
 ### Phase 6: Review before handover
 
@@ -375,4 +375,20 @@ Built with three changes from the plan, kept here:
 
 ## Live checks
 
-(Filled in during Phase 5.)
+On 2026-12-01, after one `npm run seed` on Supabase, with `npm run dev` on the direct route and memory off, on `MODEL_NAME=openai/gpt-oss-120b` on Groq for these runs only (your OpenRouter key has a $0 limit). These were trimmed as you chose: no claim agent ran. CLM-1003 ($3,750), CLM-1010 ($1,300) and CLM-1006 ($1,450) were set up as approved over the limit through the agent's API, with `decided_by` "Live check, set up by Claude Code", so the 10-agent dispatch and the success criteria's whole held-out evaluation weren't run.
+
+- **The health check** through `runtime/copilot.py`, with only the `runtime` group: `{"healthy": true}`.
+- **"What needs me today?"** One `what_needs_a_handler` card. The answer listed the three held claims with their customers, every figure matching the records.
+- **"Why does CLM-1010 need me?"** Cards for `get_claim` and `get_settings`. The answer gave the $1,300.00 payout, the $1,000.00 limit, and that Dana can sign it off.
+- **"Send it back with a note…"** A `send_back_claim` action card. CLM-1010 was sent back as Dana with the Copilot's note. The claim agent couldn't resume it, since my setup gave it no thread, so it waits for the next dispatch, as the RUNTIME build intends.
+- **"Sign off on another one."**
+  - *First try.* The Copilot asked which one, quoting the amounts claimed. **Fixed:** the instructions now say to pick one, since the card is the confirmation, and to give a held claim's payout.
+  - *The card.* Asked for CLM-1003, the turn paused on a card read from the records (Aiko Tanaka, $3,750.00, the reasons on file).
+  - *After the restart.* I restarted `npm run dev`, and the fresh Copilot carried the saved pause on. Dana's Sign off and pay paid it once ($3,750.00, signed off by HND-01).
+  - *Second try, after the fix.* The Copilot picked CLM-1006 itself and showed the card. Cancel paid nothing. But its answer then made up a payout of "$375.00 (after $50 deductible)" from the amount claimed. **Fixed:** the message the `confirm` node gives the model now carries the card's own amount and customer.
+- **Marcus**, in a conversation of his own, asked to sign off CLM-1006. He was declined with the reason (over the $1,000.00 limit, which he can't sign off), and nothing paused.
+- **The sidebar** in light and dark mode (a Playwright script, signed in as Dana, 1440 pixels wide): the greeting, the conversation picked from Earlier conversations, seven cards, the confirmation card while it waited, and no page errors besides the queue's existing 404 for "no dispatch yet". The answers' claim ids weren't links at first, because the model writes a non-breaking hyphen (`CLM‑1003`). **Fixed:** the linker accepts it, and every link points at the plain id. Checked again after the fix.
+- **Spend:** 7 turns, 15 model calls, 43,286 tokens in and 1,886 out on `openai/gpt-oss-120b`, about $0.0076 at its listed price. Groq's free tier charged nothing, and with `MODEL_NAME` set the platform records such calls at no cost, as it does on the free route. One more direct call of 123 tokens checked the model name Groq reports.
+- **Stopping `npm run dev`.** Stopped from a script with SIGTERM to `concurrently`, the backend's and the agent's `uvicorn --reload` workers sometimes stayed on their ports, and I cleared them. Ctrl-C in a terminal signals every process at once.
+
+Not run: the 10-agent dispatch and the success criteria's evaluation of the whole held-out set, which need a paid Groq tier. The tests cover the success criteria with an evaluation played out through the app.
