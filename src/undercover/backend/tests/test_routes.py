@@ -61,6 +61,9 @@ OPERATIONS = {
     "stop_runs",
     "finish_run",
     "fail_run",
+    "send_back_claim",
+    "take_claim",
+    "heartbeat_claim",
 }
 
 

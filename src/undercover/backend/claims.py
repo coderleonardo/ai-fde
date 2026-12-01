@@ -21,13 +21,15 @@ from backend.models import (
     Payment,
     PaymentIn,
     ReleaseIn,
+    SendBack,
     StartIn,
     Status,
     Step,
     StepIn,
 )
 from backend.settings import approval_limit
-from backend.tables import claims, customers, payments, steps
+from backend.tables import claims, customers, payments, send_backs, steps
+from backend.work import quiet
 
 router = APIRouter()
 
@@ -56,6 +58,34 @@ def load_claim(db: Connection, claim_id: str) -> Claim:
             "calculation": json.loads(row.calculation) if row.calculation else None,
         },
         payment=Payment(**paid._asdict()) if paid else None,
+        sent_back=sent_back_of(db, claim_id),
+    )
+
+
+def sent_back_of(db: Connection, claim_id: str) -> list[SendBack]:
+    """The decisions handlers sent back on a claim, oldest first."""
+    rows = db.execute(
+        select(send_backs)
+        .where(send_backs.c.claim_id == claim_id)
+        .order_by(send_backs.c.position)
+    ).all()
+    return [
+        SendBack(
+            **{
+                **row._asdict(),
+                "calculation": json.loads(row.calculation) if row.calculation else None,
+            }
+        )
+        for row in rows
+    ]
+
+
+def held_by_resume(status: Status, resume_heard_at: str | None) -> bool:
+    """Whether a resume in progress holds a claim, so a dispatch leaves it alone."""
+    return (
+        status == "in_progress"
+        and resume_heard_at is not None
+        and not quiet(resume_heard_at)
     )
 
 
@@ -137,7 +167,11 @@ def list_claims(db: Db) -> list[ClaimSummary]:
         .order_by(claims.c.claim_id)
     ).all()
     return [
-        ClaimSummary(**row._asdict(), customer_name=json.loads(row.customer)["name"])
+        ClaimSummary(
+            **row._asdict(),
+            customer_name=json.loads(row.customer)["name"],
+            held_by_resume=held_by_resume(row.status, row.resume_heard_at),
+        )
         for row in rows
     ]
 

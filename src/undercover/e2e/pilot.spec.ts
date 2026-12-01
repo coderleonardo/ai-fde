@@ -81,6 +81,40 @@ test("a sign-off on the dashboard pays the claim, and the agent is told", async 
     .toContain("/claims/CLM-1003/resume");
 });
 
+test("a payout sent back with a note keeps the decision, and the agent is told", async ({
+  page,
+  request,
+}) => {
+  await decide(request, "CLM-1004", "approve", 1250);
+  await page.goto("/#/claims/CLM-1004");
+  await expect(page.locator(".chip.awaiting_signoff")).toBeVisible();
+  const send = page.getByRole("button", { name: "Send back" });
+  await expect(send).toBeDisabled();
+  await page
+    .getByLabel(/send it back to the agent/)
+    .fill("The receipt covers one night, not two.");
+  await send.click();
+  await expect(page.locator(".chip.sent_back")).toBeVisible();
+  await expect(page.getByText("No decision yet.")).toBeVisible();
+  const sentBack = page.getByRole("region", { name: "Sent back" });
+  await expect(sentBack.getByText("$1,250.00")).toBeVisible();
+  await expect(
+    sentBack.getByText(/^Sent back by Dana Whitfield on .* UTC:$/),
+  ).toBeVisible();
+  await expect(
+    sentBack.getByText("The receipt covers one night, not two."),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Sent back to the agent and waiting for the next dispatch."),
+  ).toBeVisible();
+  await expect
+    .poll(async () => {
+      const calls = await request.get("http://127.0.0.1:8003/calls");
+      return ((await calls.json()) as { path: string }[]).map((c) => c.path);
+    })
+    .toContain("/claims/CLM-1004/resume");
+});
+
 test("the configuration shows version 1 read only, in place of the instructions", async ({
   page,
 }) => {

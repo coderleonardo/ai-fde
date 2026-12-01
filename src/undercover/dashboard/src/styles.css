@@ -222,6 +222,11 @@ tbody tr:nth-child(odd) {
   background: var(--coral);
 }
 
+.chip.sent_back {
+  background: var(--raspberry);
+  color: #ffffff;
+}
+
 .chip.decided {
   background: var(--sea-green);
 }
@@ -794,4 +799,8 @@ textarea:focus-visible {
 
 th {
   white-space: nowrap;
+}
+
+.sent-back + .sent-back {
+  margin-top: 16px;
 }

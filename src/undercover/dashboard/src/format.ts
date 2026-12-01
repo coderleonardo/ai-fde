@@ -22,6 +22,7 @@ export const statusLabels: Record<Status, string> = {
   waiting: "Waiting",
   in_progress: "In progress",
   awaiting_signoff: "Waiting for sign-off",
+  sent_back: "Sent back",
   decided: "Decided",
 };
 

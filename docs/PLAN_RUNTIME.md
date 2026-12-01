@@ -105,17 +105,17 @@ What it builds: a senior handler can send a held approval back with a note, and 
 
 Success criteria:
 
-- [ ] `test_send_back.py`: it refuses a copy (409), a claim not waiting for sign-off (409), a handler who can't sign off over the limit (403), an empty note and one over 1,000 characters (422).
-- [ ] A sign-off and a send back at the same moment: exactly one goes through, and the other gets a 409.
-- [ ] After a send back: the claim is `sent_back` with no decision. `sent_back[0]` holds the decision, the payout, the note, who and when. The note is a step.
-- [ ] A sent-back claim is taken once when the resume and a dispatch both ask: one 200 and one 409.
-- [ ] A dispatch started during a resume leaves the claim alone (`held_by_resume`), and takes it once the resume has been quiet for five minutes.
-- [ ] Agent tests: a resumed sent-back claim gives the model the note as a `HumanMessage` naming who sent it back, with `model_calls` at 0. A new decision within the limit is paid, and one over the limit pauses again.
-- [ ] A send back the agent never received, because the call failed, is worked by the next dispatch, which resumes the paused thread with the note.
-- [ ] `grep -n "can't be changed" src/undercover/backend/instructions/claim.md` finds nothing. `grep -rn "sent_back\|send-back" src/undercover/dashboard/src --include=*.tsx` finds the calls only through `api.ts`.
-- [ ] vitest covers the Send back form (note required, the limit, the call) and the claim page's earlier decisions. An e2e test sends a claim back as Dana and sees the "Sent back" status, the note and the earlier decision.
-- [ ] Live, with `npm run dev`: a claim sent back with a note is decided again by the agent, and the claim page shows both decisions and the note. Checked through the Playwright MCP server.
-- [ ] `npm run check` is green. Commit.
+- [x] `backend/tests/test_send_back.py`: it refuses a copy (409), a claim not waiting for sign-off (409), a handler who can't sign off over the limit (403), an empty note and one over 1,000 characters (422).
+- [x] A sign-off and a send back at the same moment: exactly one goes through, and the other gets a 409.
+- [x] After a send back: the claim is `sent_back` with no decision. `sent_back[0]` holds the decision, the payout, the note, who and when. The note is a step.
+- [x] A sent-back claim is taken once when the resume and a dispatch both ask: one 200 and one 409.
+- [x] A dispatch started during a resume leaves the claim alone (`held_by_resume`), and takes it once the resume has been quiet for five minutes.
+- [x] `agent/tests/test_send_back.py`: a resumed sent-back claim gives the model the note as a `HumanMessage` naming who sent it back, with `model_calls` at 0. A new decision within the limit is paid, and one over the limit pauses again.
+- [x] A send back the agent never received, because the call failed, is worked by the next dispatch, which resumes the paused thread with the note.
+- [x] `grep -n "can't be changed" src/undercover/backend/instructions/claim.md` finds nothing. `grep -rn "sent_back\|send-back" src/undercover/dashboard/src --include=*.tsx` finds the calls only through `api.ts`.
+- [x] vitest covers the Send back form (note required, the limit, the call) and the claim page's earlier decisions. An e2e test sends a claim back as Dana and sees the "Sent back" status, the note and the earlier decision.
+- [ ] Live (run in Phase 5, after the one reseed): a claim sent back with a note is decided again by the agent, and the claim page shows both decisions and the note. Checked through the Playwright MCP server.
+- [x] `npm run check` is green. Commit.
 
 ### Phase 3: The agent as an AgentCore app (step 3)
 

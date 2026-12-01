@@ -1,6 +1,7 @@
 import { auth } from "./auth";
 
-export type Status = "waiting" | "in_progress" | "awaiting_signoff" | "decided";
+export type Status =
+  "waiting" | "in_progress" | "awaiting_signoff" | "sent_back" | "decided";
 export type Decision = "approve" | "decline" | "refer";
 
 export interface ClaimSummary {
@@ -12,6 +13,7 @@ export interface ClaimSummary {
   status: Status;
   decision: Decision | null;
   failures: number;
+  held_by_resume: boolean;
 }
 
 export interface Item {
@@ -62,6 +64,21 @@ export interface Claim {
   decided_at: string | null;
   manual_version: string | null;
   payment: Payment | null;
+  sent_back: SendBack[];
+}
+
+export interface SendBack {
+  decision: Decision;
+  payout: number;
+  reasons: string;
+  policy_section: string;
+  calculation: Calculation | null;
+  decided_by: string;
+  decided_at: string;
+  manual_version: string;
+  note: string;
+  sent_back_by: string;
+  sent_back_at: string;
 }
 
 export interface Policy {
@@ -485,4 +502,6 @@ export const api = {
     }),
   run: (id: string) => post<Claim>(`/api/claims/${id}/run`, {}),
   signOff: (id: string) => post<Claim>(`/api/claims/${id}/sign-off`, {}),
+  sendBack: (id: string, note: string) =>
+    post<Claim>(`/api/claims/${id}/send-back`, { note }),
 };

@@ -324,3 +324,58 @@ it("says when a lookup found nothing", async () => {
   renderSignedIn(<ClaimPage claimId="CLM-1001" />);
   expect(await screen.findByText("and found nothing")).toBeDefined();
 });
+
+it("sends a payout back with a note, then shows the decision it sent back", async () => {
+  const sentBack: Claim = {
+    ...claim,
+    status: "sent_back",
+    sent_back: [
+      {
+        decision: "approve",
+        payout: 1250,
+        reasons: "Covered by the wording.",
+        policy_section: "3. Trip Delay",
+        calculation: null,
+        decided_by: "UnderCover Agent, configuration version 1",
+        decided_at: "2026-11-07T10:00:00+00:00",
+        manual_version: "1.0",
+        note: "The hotel receipt is for two nights.",
+        sent_back_by: "Dana Whitfield",
+        sent_back_at: "2026-11-07T10:05:00+00:00",
+      },
+    ],
+  };
+  const fetch = stubFetch(
+    routes(approvedOverLimit, {
+      "POST /api/claims/CLM-1001/send-back": sentBack,
+    }),
+  );
+  renderSignedIn(<ClaimPage claimId="CLM-1001" />);
+  const button = await screen.findByRole("button", { name: "Send back" });
+  expect(button).toHaveProperty("disabled", true);
+  const note = screen.getByLabelText(/send it back to the agent/);
+  expect(note).toHaveProperty("maxLength", 1000);
+  fireEvent.change(note, {
+    target: { value: "The hotel receipt is for two nights." },
+  });
+  expect(screen.getByText("36 of 1,000 characters")).toBeDefined();
+  fireEvent.click(button);
+  expect(
+    await screen.findByText(
+      "Sent back by Dana Whitfield on 2026-11-07 at 10:05 UTC:",
+    ),
+  ).toBeDefined();
+  expect(
+    screen.getByText("The hotel receipt is for two nights."),
+  ).toBeDefined();
+  expect(
+    screen.getByText(
+      "Sent back to the agent and waiting for the next dispatch.",
+    ),
+  ).toBeDefined();
+  const call = fetch.mock.calls.find(([path]) => path.endsWith("/send-back"));
+  expect(call?.[1]?.body).toBe(
+    JSON.stringify({ note: "The hotel receipt is for two nights." }),
+  );
+  expect(screen.queryByRole("button", { name: "Send back" })).toBeNull();
+});

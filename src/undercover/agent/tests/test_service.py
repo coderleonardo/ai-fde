@@ -40,9 +40,10 @@ def test_running_a_claim(calls):
 
 
 def test_resuming_a_claim(calls, monkeypatch):
-    monkeypatch.setattr(harness, "resumable", lambda claim_id: None)
+    monkeypatch.setattr(harness, "take_paused", lambda claim_id: (claim_id, "worker"))
+    monkeypatch.setattr(harness, "resume", lambda *args: calls.append(args))
     assert client.post("/claims/CLM-1001/resume").status_code == 202
-    assert calls == [("resume", "CLM-1001")]
+    assert calls == [("CLM-1001", "worker")]
 
 
 def test_a_claim_that_isnt_paused_isnt_resumed(calls):

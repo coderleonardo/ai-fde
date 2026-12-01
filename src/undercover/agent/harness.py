@@ -16,6 +16,7 @@ from langgraph.types import Command
 from pydantic import SecretStr
 
 from agent import api, checkpoints, claims, graph, memory, routes, tracing
+from agent.heartbeat import heartbeat
 from agent.tools import ClaimContext
 
 GROQ_BASE_URL = "https://api.groq.com/openai/v1"
@@ -142,6 +143,18 @@ def paused(worker: ClaimWorker, thread_id: str) -> bool:
     return bool(worker.graph.get_state(thread_config(thread_id)).interrupts)
 
 
+def carrying_on(
+    worker: ClaimWorker, claim_id: str, thread_id: str
+) -> graph.ClaimState | Command | None:
+    """Where a claim in progress carries on: a resume with the handler's answer if
+    it's paused, its last saved step, or the opening when nothing was saved."""
+    if paused(worker, thread_id):
+        return Command(resume=True)
+    if checkpoints.saver().get_tuple(thread_config(thread_id)):
+        return None
+    return graph.opening(claim_id)
+
+
 def advance(
     claim_id: str,
     thread_id: str,
@@ -152,10 +165,12 @@ def advance(
     """Run the claim's graph on its thread from start, recording each step.
 
     start is the opening for a new thread, a resume with a handler's answer, or None
-    to carry on from the last saved step. It runs in a fresh context, so a claim
-    worked by the dispatcher is its own trace, in its own session, and not a child of
-    the dispatch.
+    to carry on as carrying_on says. It runs in a fresh context, so a claim worked by
+    the dispatcher is its own trace, in its own session, and not a child of the
+    dispatch.
     """
+    if start is None:
+        start = carrying_on(worker, claim_id, thread_id)
     config = tracing.config(claim_id, thread_id, worker.tags)
     config["configurable"] = {"thread_id": thread_id}
     claim = api.get_claim(claim_id)
@@ -228,31 +243,44 @@ def work_claim(claim_id: str, thread_id: str, run_id: str | None) -> str:
     return work(claim_id, thread_id, run_id, graph.opening(claim_id))
 
 
-def resumable(claim_id: str) -> tuple[dict, ClaimWorker]:
-    """A paused claim with a handler's answer on record, and the graph to resume it
-    on, the current version's; or raise NotPaused with the reason."""
+def take_paused(claim_id: str) -> tuple[dict, ClaimWorker]:
+    """Take a paused claim with a handler's answer on record, and build the graph to
+    resume it on, the current version's; or raise NotPaused with the reason.
+
+    A sent-back claim is taken through the app, which lets only the first caller
+    have it."""
     claim = api.get_claim(claim_id)
-    if claim["signed_off_by"] is None:
+    sent_back = claim["status"] == "sent_back"
+    if claim["signed_off_by"] is None and not sent_back:
         raise NotPaused(f"{claim_id} has no handler's answer to resume with")
     worker = claim_worker(None)
     if not paused(worker, claim["thread_id"]):
         raise NotPaused(f"{claim_id} isn't paused for a handler's answer")
+    if sent_back:
+        try:
+            api.take_claim(claim_id, resuming=True)
+        except api.Refused as refused:
+            raise NotPaused(str(refused)) from refused
     return claim, worker
 
 
+def resume(claim: dict, worker: ClaimWorker) -> str:
+    """Resume a claim taken with take_paused, outside any run, telling the app every
+    minute that the resume holds it, and report in one line."""
+    claim_id = claim["claim_id"]
+    with heartbeat(lambda: api.heartbeat_claim(claim_id)):
+        return work(claim_id, claim["thread_id"], None, Command(resume=True), worker)
+
+
 def resume_claim(claim_id: str) -> str:
-    """Resume a paused claim with the handler's answer on record, outside any run,
-    and report in one line. Raises NotPaused for a claim it can't resume."""
-    claim, worker = resumable(claim_id)
-    return work(claim_id, claim["thread_id"], None, Command(resume=True), worker)
+    """Take a paused claim and resume it with the handler's answer, and report in one
+    line. Raises NotPaused for a claim it can't resume."""
+    return resume(*take_paused(claim_id))
 
 
 def carry_on(claim: dict, run_id: str | None) -> str:
-    """Carry on with a claim left in progress, on its own thread, and report."""
-    claim_id = claim["claim_id"]
-    thread_id = claim["thread_id"]
-    saved = checkpoints.saver().get_tuple({"configurable": {"thread_id": thread_id}})
-    return work(claim_id, thread_id, run_id, None if saved else graph.opening(claim_id))
+    """Carry on with a claim in progress on its own thread, and report."""
+    return work(claim["claim_id"], claim["thread_id"], run_id, None)
 
 
 def recover() -> list[str]:
@@ -280,10 +308,15 @@ def work_in_run(claim_id: str, run_id: str) -> str:
     """Work one claim for a dispatch or evaluation, and report in one line.
 
     The dispatcher's only way into the claim agent: it carries on a claim in
-    progress, or starts a waiting one on a new thread.
+    progress or sent back, or starts a waiting one on a new thread.
     """
     api.add_run_claim(run_id, claim_id)
     claim = api.get_claim(claim_id)
+    if claim["status"] == "sent_back":
+        try:
+            claim = api.take_claim(claim_id, resuming=False)
+        except api.Refused:
+            return f"{claim_id}: already taken."
     if claim["status"] == "waiting":
         thread_id = str(uuid4())
         api.start_claim(claim_id, thread_id)

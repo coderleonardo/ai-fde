@@ -54,6 +54,7 @@ export const claim: Claim = {
   decided_at: null,
   manual_version: null,
   payment: null,
+  sent_back: [],
 };
 
 export const summaries: ClaimSummary[] = [
@@ -66,6 +67,7 @@ export const summaries: ClaimSummary[] = [
     status: "waiting",
     decision: null,
     failures: 0,
+    held_by_resume: false,
   },
   {
     claim_id: "CLM-1002",
@@ -76,6 +78,7 @@ export const summaries: ClaimSummary[] = [
     status: "decided",
     decision: "decline",
     failures: 0,
+    held_by_resume: false,
   },
 ];
 

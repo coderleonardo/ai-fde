@@ -85,6 +85,17 @@ def start_claim(claim_id: str, thread_id: str) -> dict:
     return request("POST", f"/api/claims/{claim_id}/start", body)
 
 
+def take_claim(claim_id: str, resuming: bool) -> dict:
+    """Take a sent-back claim to decide it again. Raises Refused unless this caller
+    is the first."""
+    body = {"resuming": resuming}
+    return request("POST", f"/api/claims/{claim_id}/take", body)
+
+
+def heartbeat_claim(claim_id: str) -> dict:
+    return request("POST", f"/api/claims/{claim_id}/heartbeat")
+
+
 def record_step(claim_id: str, kind: str, text: str, detail: dict) -> dict:
     body = {"kind": kind, "text": text, "detail": detail}
     return request("POST", f"/api/claims/{claim_id}/steps", body)

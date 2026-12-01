@@ -4,7 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-Status = Literal["waiting", "in_progress", "awaiting_signoff", "decided"]
+Status = Literal["waiting", "in_progress", "awaiting_signoff", "sent_back", "decided"]
 Decision = Literal["approve", "decline", "refer"]
 RunStatus = Literal["running", "finished", "stopped", "failed"]
 RunKind = Literal["dispatch", "evaluation"]
@@ -51,6 +51,23 @@ class ClaimSummary(BaseModel):
     status: Status
     decision: Decision | None
     failures: int
+    held_by_resume: bool
+
+
+class SendBack(BaseModel):
+    """A decision a handler sent back to the agent, with their note."""
+
+    decision: Decision
+    payout: float
+    reasons: str
+    policy_section: str
+    calculation: Calculation | None
+    decided_by: str
+    decided_at: str
+    manual_version: str
+    note: str
+    sent_back_by: str
+    sent_back_at: str
 
 
 class Claim(BaseModel):
@@ -82,6 +99,7 @@ class Claim(BaseModel):
     decided_at: str | None
     manual_version: str | None
     payment: Payment | None
+    sent_back: list[SendBack]
 
 
 class Plan(BaseModel):
@@ -197,6 +215,14 @@ class StartIn(BaseModel):
 
 class ReleaseIn(BaseModel):
     error: str
+
+
+class SendBackIn(BaseModel):
+    note: str = Field(min_length=1, max_length=1000)
+
+
+class TakeIn(BaseModel):
+    resuming: bool  # a resume holds the claim; a dispatch works it in its run
 
 
 class UsageIn(BaseModel):

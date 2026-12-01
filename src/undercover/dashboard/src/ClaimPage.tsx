@@ -5,6 +5,7 @@ import {
   DecisionPanel,
   History,
   PolicyPanel,
+  SentBack,
   SignOff,
 } from "./ClaimPanels";
 import { ContextUsed, Steps } from "./ClaimSteps";
@@ -29,6 +30,11 @@ function Notes({ claim }: Readonly<{ claim: Claim }>) {
           {claim.failures === 1
             ? "The agent failed on this claim once. A second failure leaves it for a handler."
             : "The agent failed on this claim twice, so it is left for a handler."}
+        </p>
+      )}
+      {claim.status === "sent_back" && (
+        <p className="notice" role="note">
+          Sent back to the agent and waiting for the next dispatch.
         </p>
       )}
     </>
@@ -108,8 +114,9 @@ export function ClaimPage({ claimId }: Readonly<{ claimId: string }>) {
         <div className="column">
           <DecisionPanel claim={claim} />
           {claim.status === "awaiting_signoff" && !evaluation && (
-            <SignOff claim={claim} onSignedOff={setClaim} />
+            <SignOff claim={claim} onAnswered={setClaim} />
           )}
+          <SentBack claim={claim} />
           <ContextUsed steps={steps} />
           <Steps steps={steps} />
         </div>

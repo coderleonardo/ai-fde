@@ -72,15 +72,25 @@ def test_never_more_than_n_claims_are_worked_at_once(monkeypatch):
     assert all(c["status"] == "decided" for c in api.list_claims())
 
 
-def test_a_dispatch_takes_claims_in_progress_and_waiting_oldest_first():
+def test_a_dispatch_takes_claims_in_progress_sent_back_and_waiting_oldest_first():
+    def summary(claim_id: str, status: str, on: str, held: bool = False) -> dict:
+        return {
+            "claim_id": claim_id,
+            "status": status,
+            "submitted_on": on,
+            "held_by_resume": held,
+        }
+
     summaries = [
-        {"claim_id": "C-3", "status": "waiting", "submitted_on": "2026-07-03"},
-        {"claim_id": "C-1", "status": "in_progress", "submitted_on": "2026-07-01"},
-        {"claim_id": "C-2", "status": "awaiting_signoff", "submitted_on": "2026-06-01"},
-        {"claim_id": "C-4", "status": "decided", "submitted_on": "2026-06-01"},
-        {"claim_id": "C-0", "status": "waiting", "submitted_on": "2026-07-01"},
+        summary("C-3", "waiting", "2026-07-03"),
+        summary("C-1", "in_progress", "2026-07-01"),
+        summary("C-2", "awaiting_signoff", "2026-06-01"),
+        summary("C-4", "decided", "2026-06-01"),
+        summary("C-0", "waiting", "2026-07-01"),
+        summary("C-5", "sent_back", "2026-07-02"),
+        summary("C-6", "in_progress", "2026-06-01", held=True),
     ]
-    assert claims.to_dispatch(summaries) == ["C-0", "C-1", "C-3"]
+    assert claims.to_dispatch(summaries) == ["C-0", "C-1", "C-5", "C-3"]
 
 
 def test_a_rate_limit_carries_the_claim_on_as_the_same_attempt(models):

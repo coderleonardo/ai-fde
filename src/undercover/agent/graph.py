@@ -27,7 +27,7 @@ from langgraph.runtime import Runtime
 from langgraph.store.base import BaseStore
 from langgraph.types import Command, RetryPolicy, interrupt
 
-from agent import api, memory, screening, steps
+from agent import api, claims, memory, screening, steps
 from agent.refusals import GatewayRefused
 from agent.tools import ClaimContext, claim_tools
 
@@ -62,13 +62,18 @@ def opening(claim_id: str) -> ClaimState:
 
 
 def decided(messages: list[AnyMessage]) -> bool:
-    """Whether this thread recorded its decision. A refusal doesn't count."""
-    return any(
-        isinstance(m, ToolMessage)
-        and m.name == "record_decision"
-        and m.status != "error"
-        for m in messages
-    )
+    """Whether this thread recorded its decision since its latest instruction, the
+    opening or a handler's note sending a decision back. A refusal doesn't count."""
+    for message in reversed(messages):
+        if isinstance(message, HumanMessage):
+            return False
+        if (
+            isinstance(message, ToolMessage)
+            and message.name == "record_decision"
+            and message.status != "error"
+        ):
+            return True
+    return False
 
 
 def after_screen(state: ClaimState) -> str:
@@ -122,13 +127,21 @@ def remember(state: ClaimState, runtime: Runtime[ClaimContext]) -> dict:
 
 def sign_off(state: ClaimState) -> Command:
     """Wait for a handler's answer, which the backend records. After a sign-off, which
-    paid the claim, the work ends.
+    paid the claim, the work ends. After a send back, the model gets the handler's
+    note and its full allowance of calls, and decides again; the backend has already
+    cleared the decision, so nothing can pay it.
 
     LangGraph runs this node again from the top when it resumes, so nothing goes
     before the interrupt.
     """
     interrupt({"claim_id": state["claim_id"]})
-    return Command(goto="remember")
+    claim = api.get_claim(state["claim_id"])
+    if claim["decision"] is not None:
+        return Command(goto="remember")
+    note = claims.handler_note(claim["sent_back"][-1])
+    return Command(
+        goto="agent", update={"messages": [HumanMessage(note)], "model_calls": 0}
+    )
 
 
 def pay(state: ClaimState, runtime: Runtime[ClaimContext]) -> Command:
@@ -224,7 +237,7 @@ def build(
         ToolNode(tools, handle_tool_errors=False, wrap_tool_call=steps.record),
     )
     builder.add_node("remember", remember)
-    builder.add_node("sign_off", sign_off, destinations=("remember",))
+    builder.add_node("sign_off", sign_off, destinations=("remember", "agent"))
     builder.add_node("pay", pay, destinations=("sign_off", "remember"))
     builder.add_edge(START, "screen")
     builder.add_conditional_edges("screen", after_screen)

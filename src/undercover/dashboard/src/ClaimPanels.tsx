@@ -70,15 +70,18 @@ export function DecisionPanel({ claim }: Readonly<{ claim: Claim }>) {
   );
 }
 
+const NOTE_LIMIT = 1000;
+
 export function SignOff({
   claim,
-  onSignedOff,
+  onAnswered,
 }: Readonly<{
   claim: Claim;
-  onSignedOff: (claim: Claim) => void;
+  onAnswered: (claim: Claim) => void;
 }>) {
   const handler = useSignedIn();
   const [limit, setLimit] = useState<number | null>(null);
+  const [note, setNote] = useState("");
 
   useEffect(() => {
     void api.settings().then((settings) => {
@@ -87,7 +90,11 @@ export function SignOff({
   }, []);
 
   const signOff = () => {
-    void api.signOff(claim.claim_id).then(onSignedOff);
+    void api.signOff(claim.claim_id).then(onAnswered);
+  };
+
+  const sendBack = () => {
+    void api.sendBack(claim.claim_id, note.trim()).then(onAnswered);
   };
 
   return (
@@ -106,18 +113,70 @@ export function SignOff({
         </p>
       )}
       {handler.can_approve_over_limit ? (
-        <div className="sign-off">
-          <button type="button" className="primary" onClick={signOff}>
-            Sign off and pay
-          </button>
-          <span className="note">as {handler.name}</span>
-        </div>
+        <>
+          <div className="sign-off">
+            <button type="button" className="primary" onClick={signOff}>
+              Sign off and pay
+            </button>
+            <span className="note">as {handler.name}</span>
+          </div>
+          <div className="answer">
+            <label className="field">
+              <span>
+                Or send it back to the agent, saying what to look at again
+              </span>
+              <textarea
+                value={note}
+                rows={3}
+                maxLength={NOTE_LIMIT}
+                onChange={(event) => {
+                  setNote(event.target.value);
+                }}
+              />
+            </label>
+            <div className="actions">
+              <span className="note">
+                {note.length.toLocaleString("en-US")} of{" "}
+                {NOTE_LIMIT.toLocaleString("en-US")} characters
+              </span>
+              <button type="button" disabled={!note.trim()} onClick={sendBack}>
+                Send back
+              </button>
+            </div>
+          </div>
+        </>
       ) : (
         <p className="note" role="note">
-          You can't sign off this payout: only a handler who can sign off
-          payouts over the limit can, such as a senior claims handler.
+          You can't sign off this payout or send it back: only a handler who can
+          sign off payouts over the limit can, such as a senior claims handler.
         </p>
       )}
+    </section>
+  );
+}
+
+export function SentBack({ claim }: Readonly<{ claim: Claim }>) {
+  if (claim.sent_back.length === 0) return null;
+  return (
+    <section className="panel" aria-labelledby="sent-back">
+      <h2 id="sent-back">Sent back</h2>
+      {claim.sent_back.toReversed().map((earlier) => (
+        <div className="sent-back" key={earlier.sent_back_at}>
+          <p className={`decision ${earlier.decision}`}>
+            {decisionLabels[earlier.decision]}
+            <span className="mono"> {money(earlier.payout)}</span>
+          </p>
+          <p>{earlier.reasons}</p>
+          <p className="note">
+            Policy section: {earlier.policy_section}. Decided by{" "}
+            {earlier.decided_by} on {when(earlier.decided_at)}
+          </p>
+          <p>
+            Sent back by {earlier.sent_back_by} on {when(earlier.sent_back_at)}:
+          </p>
+          <blockquote className="story">{earlier.note}</blockquote>
+        </div>
+      ))}
     </section>
   );
 }

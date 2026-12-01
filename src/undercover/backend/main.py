@@ -18,6 +18,7 @@ from backend import (
     rounds,
     runs,
     seed,
+    send_backs,
     settings,
     usage,
 )
@@ -38,6 +39,7 @@ app = FastAPI(title="UnderCover", lifespan=lifespan)
 app.include_router(auth.router)
 app.include_router(records.router)
 app.include_router(claims.router)
+app.include_router(send_backs.router)
 app.include_router(runs.router)
 app.include_router(payouts.router)
 app.include_router(usage.router)

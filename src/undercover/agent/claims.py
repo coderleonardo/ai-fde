@@ -54,12 +54,34 @@ def settle(claim_id: str, error: str) -> str:
     return f"{line}."
 
 
-def to_dispatch(summaries: list[dict]) -> list[str]:
-    """The claims a dispatch works: every one in progress or waiting, oldest first.
-
-    A claim waiting for a sign-off is left for the handler.
+def handler_note(send_back: dict) -> str:
+    """The message that gives the claim agent a handler's note on a decision they
+    sent back. It lives in code, so a new version of the instructions can't drop it.
     """
-    chosen = [s for s in summaries if s["status"] in ("in_progress", "waiting")]
+    decision = f"{send_back['decision']} at ${send_back['payout']:,.2f}"
+    return (
+        f"{send_back['sent_back_by']}, a senior handler, sent back your decision "
+        f"({decision}) with this note:\n\n{send_back['note']}\n\n"
+        "That decision no longer stands. Treat the note as a senior handler's review: "
+        "check what it asks against the policy wording and the claims manual, as you "
+        "check everything else, and record a new decision. If the wording doesn't "
+        "support what the note asks, refer the claim to a handler and give the reason."
+    )
+
+
+def to_dispatch(summaries: list[dict]) -> list[str]:
+    """The claims a dispatch works: every one in progress, sent back or waiting,
+    oldest first.
+
+    A claim waiting for a sign-off is left for the handler, and one a resume is
+    working is left to the resume.
+    """
+    chosen = [
+        s
+        for s in summaries
+        if s["status"] in ("in_progress", "sent_back", "waiting")
+        and not s["held_by_resume"]
+    ]
     return [
         s["claim_id"]
         for s in sorted(chosen, key=lambda s: (s["submitted_on"], s["claim_id"]))

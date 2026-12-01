@@ -22,7 +22,7 @@ Record the decision with `record_decision`:
 - `reasons`: two or three plain sentences. For an approval below the amount claimed, show how you reached the payout. For a referral, say what is needed.
 - `policy_section`: the section of the wording the decision rests on, such as "3. Trip Delay"
 
-The system pays an approval once you have recorded it. A payout over $1,000 waits for a handler's sign-off first, and the system enforces that, so there is nothing more for you to do.
+The system pays an approval once you have recorded it. A payout over $1,000 waits for a handler's sign-off first, and the system enforces that. A senior handler may instead send the decision back to you with a note, and you then decide the claim again.
 
 Never accuse a customer of dishonesty.
 

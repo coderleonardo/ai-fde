@@ -35,6 +35,25 @@ claims = Table(
     Column("decided_by", String),
     Column("decided_at", String),
     Column("manual_version", String),
+    Column("resume_heard_at", String),  # when a resume holding the claim last spoke
+)
+
+send_backs = Table(
+    "send_backs",
+    metadata,
+    Column("claim_id", String, primary_key=True),
+    Column("position", Integer, primary_key=True),
+    Column("decision", String, nullable=False),
+    Column("payout", Float, nullable=False),
+    Column("reasons", Text, nullable=False),
+    Column("policy_section", String, nullable=False),
+    Column("calculation", Text),
+    Column("decided_by", String, nullable=False),
+    Column("decided_at", String, nullable=False),
+    Column("manual_version", String, nullable=False),
+    Column("note", Text, nullable=False),
+    Column("sent_back_by", String, nullable=False),
+    Column("sent_back_at", String, nullable=False),
 )
 
 payments = Table(
