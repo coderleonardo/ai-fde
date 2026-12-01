@@ -5,7 +5,6 @@ context layer's route. The sign-in lives in the graph's context only, never in i
 state or its config, so it's never saved.
 """
 
-import json
 from dataclasses import dataclass, field
 from typing import Literal
 
@@ -276,7 +275,3 @@ KINDS = {
 def main_input(arguments: dict) -> str:
     """A tool call's main input, as its card shows it: its first argument."""
     return str(next(iter(arguments.values()), ""))
-
-
-def shown(value: object) -> str:
-    return value if isinstance(value, str) else json.dumps(value)

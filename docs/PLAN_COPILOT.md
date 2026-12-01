@@ -358,20 +358,34 @@ Built with three changes from the plan, kept here:
 
 ### Phase 6: Review before handover
 
-- [ ] Review the whole diff against `docs/CODE_STANDARDS.md` and `docs/PROCESS.md`'s list. In particular, look for:
+- [x] Review the whole diff against `docs/CODE_STANDARDS.md` and `docs/PROCESS.md`'s list. In particular, look for:
   - the sign-in reaching any state, log or step
   - a second client to the app
   - the Copilot reaching into the claim agent's internals instead of its public functions
   - hand-written machinery where LangGraph has a built-in
   - figures worked out by the model
   - instructions that script steps
-- [ ] Each finding and its fix, below.
-- [ ] `npm run check` is green with `.env` moved out of the way.
-- [ ] Commit.
+- [x] Each finding and its fix, below.
+- [x] `npm run check` is green with `.env` moved out of the way: 454 Python tests at 97.5% coverage, the server, context and runtime groups' imports, 73 dashboard tests and 18 end-to-end tests.
+- [x] Commit.
 
 ## Review before handover
 
-(Filled in during Phase 6.)
+I reviewed `git diff 704cff0^` against `docs/CODE_STANDARDS.md` and the list in `docs/PROCESS.md`.
+
+- **Dead code.** `tools.shown()` had no caller. Removed.
+- **The sign-in.** It travels in the payload, the turn's arguments and `CopilotContext` (`field(repr=False)`, so a printed context never shows it). Nothing else holds it:
+  - the app stores no request header, and its two log lines name the turn, not the sign-in
+  - the Copilot's 400 answers leave out what the payload held
+  - the tests check the database, the logs, the checkpoints and the memory for the token
+- **One client to the app.** The Copilot calls the app only through `copilot/app_api.py`, which goes through `agent/api.py`'s one client with the sign-in in place of the key. The app calls the Copilot only through `copilot_service.py`, over `agent_runtime.py`'s transport.
+- **The claim agent's code, through its public functions only.** The Copilot uses `routes.current`, the seven context-layer tools, `steps.files`, `harness`'s model factories, `checkpoints.saver`, `memory.store`, `readiness.prepare` and `background.in_background`.
+- **Figures.** Every figure the success criteria give is worked out in `success.py`, and every card is read from the records. The live checks found the model making up a payout after a Cancel, so the confirmation's message now carries the card's amount.
+- **Instructions.** They give the goal, who the Copilot works for, what it can see and do, the criteria, and how to answer, with no numbered steps. The live checks added two rules: pick a held payout when none is named, and quote a held claim's payout.
+- **Kept, with the reason:**
+  - Each AgentCore app has its own small "ready once, under a lock" wrapper around the shared `readiness.prepare`, since each gets ready differently (the claim agent checks its key; the Copilot reads its instructions and never fetches the key).
+  - `operations.Refused` (the app's view: work not taken) and `tools.CopilotRefused` (the model's view: a tool said no) are two exceptions on purpose.
+  - The step's kind lives in `tools.KINDS` beside the tools it names.
 
 ## Live checks
 
