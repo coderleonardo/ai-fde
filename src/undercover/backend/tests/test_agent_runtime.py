@@ -111,13 +111,13 @@ def test_on_runtime_the_payload_goes_in_a_new_session_once(runtime, posted):
 
 def test_a_refusal_is_passed_on_from_the_laptop(posted):
     posted.answer = httpx.Response(200, json={"refused": "Not now"})
-    with pytest.raises(agent_service.AgentRefused, match="Not now"):
+    with pytest.raises(agent_runtime.AgentRefused, match="Not now"):
         agent_service.work_run("RUN-1")
 
 
 def test_a_refusal_is_passed_on_from_runtime(runtime):
     runtime.answer = json.dumps({"refused": "Not now"}).encode()
-    with pytest.raises(agent_service.AgentRefused, match="Not now"):
+    with pytest.raises(agent_runtime.AgentRefused, match="Not now"):
         agent_service.work_run("RUN-1")
 
 

@@ -60,6 +60,7 @@ export const claim: Claim = {
 export const summaries: ClaimSummary[] = [
   {
     claim_id: "CLM-1001",
+    customer_id: "CUS-3001",
     customer_name: "Maya Patel",
     claim_type: "trip_delay",
     submitted_on: "2026-06-24",
@@ -71,6 +72,7 @@ export const summaries: ClaimSummary[] = [
   },
   {
     claim_id: "CLM-1002",
+    customer_id: "CUS-3002",
     customer_name: "Sam Ortiz",
     claim_type: "baggage",
     submitted_on: "2026-06-29",

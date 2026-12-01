@@ -48,6 +48,7 @@ export default defineConfig({
         UNDERCOVER_DB: database,
         UNDERCOVER_AGENT: agent,
         UNDERCOVER_AGENT_RUNTIME: "",
+        UNDERCOVER_COPILOT_RUNTIME: "",
         VITE_SUPABASE_URL: supabase,
         OPENROUTER_URL: judge,
         OPENROUTER_API_KEY: "e2e",

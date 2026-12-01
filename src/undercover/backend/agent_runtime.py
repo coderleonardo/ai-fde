@@ -1,6 +1,6 @@
-"""The two ways the app reaches the UnderCover Agent's AgentCore app: posting to it on
-the laptop, or invoking it on AgentCore Runtime. Each turns what happened into the
-agent's answer or one of three exceptions."""
+"""The two ways the app reaches an AgentCore app, the UnderCover Agent's or the
+Copilot's: posting to it on the laptop, or invoking it on AgentCore Runtime. Each
+turns what happened into the app's answer or one of three exceptions."""
 
 import json
 import os
@@ -21,9 +21,17 @@ RUNTIME_CONFIG = Config(
 )
 
 
+class AgentRefused(Exception):
+    """The app refused the work, with its reason."""
+
+
 class AgentNotTaken(Exception):
     """The agent didn't take the work: the request never got there, or got an error
     answer."""
+
+
+class RuntimeBusy(AgentNotTaken):
+    """Runtime was starting or stopping the session, so the call never got there."""
 
 
 class AgentMayHaveIt(Exception):
@@ -41,15 +49,11 @@ def runtime_arn() -> str | None:
     return os.getenv("UNDERCOVER_AGENT_RUNTIME") or None
 
 
-def post_local(payload: dict) -> dict:
-    """Post a payload to the agent at its address, with the agent's key."""
-    key = os.getenv("UNDERCOVER_API_KEY", "")
+def post(url: str, payload: dict, headers: dict[str, str]) -> dict:
+    """Post a payload to an AgentCore app's /invocations at an address."""
     try:
         response = httpx.post(
-            f"{base_url()}/invocations",
-            json=payload,
-            headers={"Authorization": f"Bearer {key}"},
-            timeout=TIMEOUT,
+            f"{url}/invocations", json=payload, headers=headers, timeout=TIMEOUT
         )
     except (httpx.ConnectError, httpx.ConnectTimeout) as error:
         raise AgentNotTaken(str(error)) from error
@@ -65,17 +69,24 @@ def session_id() -> str:
     return f"{uuid4().hex}{uuid4().hex[:1]}"
 
 
-def invoke_runtime(arn: str, payload: dict) -> dict:
-    """Invoke the agent's runtime with a payload, in a new session, in the region the
-    app runs in."""
+def busy(error: ClientError) -> bool:
+    """Whether Runtime refused a call because the session is starting or stopping,
+    which is safe to try again: the call never reached the app."""
+    return error.response.get("Error", {}).get("Code") == "ConflictException"
+
+
+def invoke_runtime(arn: str, payload: dict, session: str) -> dict:
+    """Invoke a runtime with a payload in a session, in the region the app runs in."""
     client = boto3.client("bedrock-agentcore", config=RUNTIME_CONFIG)
     try:
         response = client.invoke_agent_runtime(
-            agentRuntimeArn=arn,
-            runtimeSessionId=session_id(),
-            payload=json.dumps(payload),
+            agentRuntimeArn=arn, runtimeSessionId=session, payload=json.dumps(payload)
         )
-    except (NeverConnected, ClientError) as error:
+    except ClientError as error:
+        if busy(error):
+            raise RuntimeBusy(str(error)) from error
+        raise AgentNotTaken(str(error)) from error
+    except NeverConnected as error:
         raise AgentNotTaken(str(error)) from error
     except BotoCoreError as error:
         raise AgentMayHaveIt(str(error)) from error
@@ -86,6 +97,10 @@ def invoke_runtime(arn: str, payload: dict) -> dict:
 
 
 def invoke(payload: dict) -> dict:
-    """Send a payload to the agent, on Runtime when its runtime is set."""
+    """Send a payload to the agent, with its key on the laptop, or on Runtime in a
+    new session when its runtime is set."""
     arn = runtime_arn()
-    return invoke_runtime(arn, payload) if arn else post_local(payload)
+    if arn:
+        return invoke_runtime(arn, payload, session_id())
+    key = os.getenv("UNDERCOVER_API_KEY", "")
+    return post(base_url(), payload, {"Authorization": f"Bearer {key}"})

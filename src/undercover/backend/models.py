@@ -44,6 +44,7 @@ class Calculation(BaseModel):
 
 class ClaimSummary(BaseModel):
     claim_id: str
+    customer_id: str
     customer_name: str
     claim_type: str
     submitted_on: str
@@ -618,3 +619,108 @@ class VersionWithScores(VersionRecord):
 
     held_out: VersionScores | None
     evaluation: VersionScores | None
+
+
+class FoundCustomer(BaseModel):
+    """A customer found by name, with the ids of their policies."""
+
+    customer: Customer
+    policy_ids: list[str]
+
+
+class PayoutsOverLimit(BaseModel):
+    """The claims in the queue paid more than the approval limit, and how many of
+    them carry a handler's sign-off on their payment."""
+
+    approval_limit: float
+    paid_over_limit: int
+    signed_off: int
+
+
+TurnStatus = Literal["working", "waiting", "done", "failed", "stopped"]
+CopilotStepKind = Literal["memory", "claims", "customers", "context", "work", "action"]
+StepState = Literal["working", "done", "refused", "failed"]
+ConfirmationAnswer = Literal["sign_off", "cancel"]
+
+
+class Confirmation(BaseModel):
+    """What the card waiting for a handler's go-ahead shows, read from the records."""
+
+    claim_id: str
+    customer: str
+    amount: float
+    reason: str
+
+
+class CopilotStepIn(BaseModel):
+    kind: CopilotStepKind
+    tool: str
+    input: str
+    detail: str
+
+
+class CopilotStepEnd(BaseModel):
+    state: StepState
+    detail: str
+    reason: str | None
+
+
+class CopilotStep(BaseModel):
+    step_id: int
+    turn_id: str
+    kind: CopilotStepKind
+    tool: str
+    input: str
+    detail: str
+    state: StepState
+    reason: str | None
+    started_at: str
+    ended_at: str | None
+
+
+class CopilotUsageIn(BaseModel):
+    model: str
+    input_tokens: int = Field(ge=0)
+    output_tokens: int = Field(ge=0)
+
+
+class TurnAnswer(BaseModel):
+    answer: str
+
+
+class TurnFailure(BaseModel):
+    error: str
+
+
+class Turn(BaseModel):
+    turn_id: str
+    position: int
+    question: str
+    status: TurnStatus
+    answer: str | None
+    confirmation: Confirmation | None
+    error: str | None
+    model_calls: int
+    cost: float
+    started_at: str
+    answered_at: str | None
+    ended_at: str | None
+
+
+class ConversationSummary(BaseModel):
+    conversation_id: str
+    title: str
+    created_at: str
+
+
+class Conversation(ConversationSummary):
+    turns: list[Turn]
+    steps: list[CopilotStep]
+
+
+class MessageIn(BaseModel):
+    message: str = Field(min_length=1, max_length=4000)
+
+
+class ConfirmationIn(BaseModel):
+    answer: ConfirmationAnswer

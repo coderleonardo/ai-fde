@@ -2,13 +2,9 @@
 
 import logging
 
-from backend.agent_runtime import AgentMayHaveIt, AgentNotTaken, invoke
+from backend.agent_runtime import AgentMayHaveIt, AgentNotTaken, AgentRefused, invoke
 
 log = logging.getLogger(__name__)
-
-
-class AgentRefused(Exception):
-    """The agent refused the work, with its reason."""
 
 
 def start(payload: dict) -> None:

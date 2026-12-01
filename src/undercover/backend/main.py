@@ -11,6 +11,7 @@ from backend import (
     auth,
     claims,
     configuration,
+    conversations,
     dashboard,
     evaluations,
     payouts,
@@ -50,6 +51,7 @@ app.include_router(configuration.router)
 app.include_router(rounds.router)
 app.include_router(agent_api.router)
 app.include_router(work.router)
+app.include_router(conversations.router)
 
 
 @app.get("/api/health", operation_id="health")

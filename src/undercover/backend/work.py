@@ -13,8 +13,7 @@ from datetime import UTC, datetime, timedelta
 from fastapi import APIRouter, HTTPException
 from sqlalchemy import Connection, func, select, update
 
-from backend import agent_service
-from backend.agent_runtime import AgentMayHaveIt, AgentNotTaken
+from backend.agent_runtime import AgentMayHaveIt, AgentNotTaken, AgentRefused
 from backend.auth import AGENT
 from backend.db import Db, now
 from backend.models import ENDED_STAGES, WAITING_STAGES, FailIn
@@ -124,22 +123,25 @@ def starting(db: Connection) -> None:
 
 
 @contextmanager
-def handing_to_the_agent(undo: Callable[[str], None]) -> Iterator[None]:
-    """Hand work the app has started to the agent, and turn the agent refusing it,
-    not taking it or maybe taking it into a reply for the handler. Work the agent
-    didn't take is undone with the reason; work it may have taken is left as it is."""
+def handing_to_the_agent(
+    undo: Callable[[str], None], who: str = "The agent"
+) -> Iterator[None]:
+    """Hand work the app has started to an AgentCore app, the agent or the Copilot,
+    and turn its refusing it, not taking it or maybe taking it into a reply for the
+    handler. Work it didn't take is undone with the reason; work it may have taken
+    is left as it is."""
     try:
         yield
-    except agent_service.AgentRefused as refused:
+    except AgentRefused as refused:
         undo(str(refused))
         raise HTTPException(409, str(refused)) from refused
     except AgentNotTaken as down:
-        undo(f"The agent didn't take it: {down}")
-        raise HTTPException(503, "The agent isn't answering") from down
+        undo(f"{who} didn't take it: {down}")
+        raise HTTPException(503, f"{who} isn't answering") from down
     except AgentMayHaveIt as unsure:
         raise HTTPException(
             504,
-            "The agent may have started it. Reload the page to see whether it went "
+            f"{who} may have started it. Reload the page to see whether it went "
             "through.",
         ) from unsure
 

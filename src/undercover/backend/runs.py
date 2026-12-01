@@ -6,7 +6,7 @@ from fastapi import APIRouter, HTTPException
 from sqlalchemy import Connection, func, insert, select, update
 
 from backend import agent_service, grading, work
-from backend.auth import AGENT, SIGNED_IN
+from backend.auth import AGENT, AGENT_OR_HANDLER, SIGNED_IN
 from backend.claims import MAX_FAILURES, load_claim
 from backend.db import Db, now
 from backend.models import (
@@ -192,7 +192,9 @@ def record_run_model(run_id: str, model: RunModelIn, db: Db) -> Run:
     return load_run(db, run_id)
 
 
-@router.get("/api/runs/{run_id}", operation_id="get_run", dependencies=[AGENT])
+@router.get(
+    "/api/runs/{run_id}", operation_id="get_run", dependencies=[AGENT_OR_HANDLER]
+)
 def get_run(run_id: str, db: Db) -> Run:
     """Read a run with its claims, its summary and what it used."""
     return load_run(db, run_id)

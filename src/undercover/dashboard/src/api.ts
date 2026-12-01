@@ -6,6 +6,7 @@ export type Decision = "approve" | "decline" | "refer";
 
 export interface ClaimSummary {
   claim_id: string;
+  customer_id: string;
   customer_name: string;
   claim_type: string;
   submitted_on: string;

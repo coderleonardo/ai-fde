@@ -110,7 +110,7 @@ What it builds: everything the Copilot and the sidebar need from the app, with t
 Seeding rebuilds all three, empty.
 
 **Handler routes** (`SIGNED_IN`, owner only):
-- **`create_conversation`.**
+- **`start_conversation`:** creates a conversation with its first message, titled with it. New conversation in the sidebar only clears the view.
 - **`list_conversations`:** newest first.
 - **`get_conversation`:** with its turns and steps. A turn shows as `stopped` when it is `working` and 20 minutes have passed since the later of `started_at` and `answered_at`. A waiting turn is never shown as stopped.
 - **`send_message`:**
@@ -135,7 +135,7 @@ Seeding rebuilds all three, empty.
 
 Success criteria:
 
-- [ ] `test_conversations.py`:
+- [x] `test_conversations.py`:
   - a conversation is the handler's own (another handler gets 404 on every route)
   - one turn at a time (409 while working, and while a confirmation waits)
   - a stopped turn after 20 minutes (time patched), and a new message after it
@@ -143,12 +143,17 @@ Success criteria:
   - a failed turn, and a message after it
   - a turn the Copilot didn't take fails with the reason
   - the confirmation answered only while waiting, and only once
-- [ ] The payload to the Copilot carries the request's sign-in, and no table, step, log line or warning holds it: a test greps the database file and `caplog` for the token.
-- [ ] `test_copilot_service.py` (stand-ins for `httpx` and boto3): the laptop route to `/invocations` at 8081 with no key; on Runtime, the conversation's id as the session id; a `ConflictException` retried up to three times; not taken and maybe taken.
-- [ ] `find_customers("stuart price")` finds Stuart Price with his policy and history. A name with no match gives `[]`. The name is required (422 without it).
-- [ ] `count_payouts_over_limit` gives `{paid_over_limit: 0, signed_off: 0}` after a seed, and `{1, 1}` after a sign-off over the limit. An evaluation's copies don't count.
-- [ ] `get_run` answers a signed-in handler. `test_routes.py` lists the new operations, and every one has an id, a summary and no optional inputs.
-- [ ] `npm run check` is green. Commit.
+- [x] The payload to the Copilot carries the request's sign-in, and no table, step, log line or warning holds it: a test greps the database file and `caplog` for the token.
+- [x] `test_copilot_service.py` (stand-ins for `httpx` and boto3): the laptop route to `/invocations` at 8081 with no key; on Runtime, the conversation's id as the session id; a `ConflictException` retried up to three times; not taken and maybe taken.
+- [x] `find_customers("stuart price")` finds Stuart Price with his policy and history. A name with no match gives `[]`. The name is required (422 without it).
+- [x] `count_payouts_over_limit` gives `{paid_over_limit: 0, signed_off: 0}` after a seed, and `{1, 1}` after a sign-off over the limit. An evaluation's copies don't count.
+- [x] `get_run` answers a signed-in handler. `test_routes.py` lists the new operations, and every one has an id, a summary and no optional inputs.
+- [x] `npm run check` is green. Commit.
+
+Built with three small changes, kept here:
+- **No new price file.** GPT-6 Luna is already priced in `data/check_model.json`, the check's model and the Copilot's default, so `settings.price` covers the Copilot's calls.
+- **One refusal for both AgentCore apps.** `AgentRefused` moved into `agent_runtime.py` beside the other outcomes, and `work.handing_to_the_agent` names who didn't take the work ("The agent", "The Copilot").
+- **Two messages at the same moment** are kept apart by a unique turn position in each conversation.
 
 ### Phase 2: The Copilot's graph and tools
 
