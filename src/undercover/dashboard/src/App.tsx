@@ -5,6 +5,7 @@ import { ClaimPage } from "./ClaimPage";
 import { EvaluationPage } from "./EvaluationPage";
 import { Improvement } from "./Improvement";
 import { Configuration } from "./Configuration";
+import { Copilot } from "./Copilot";
 import { Queue } from "./Queue";
 import { Scoreboard } from "./Scoreboard";
 import { Settings } from "./Settings";
@@ -123,9 +124,12 @@ function Dashboard({ handler }: Readonly<{ handler: Handler }>) {
           </button>
         </div>
       </header>
-      <main>
-        <Page hash={hash} />
-      </main>
+      <div className="shell">
+        <main>
+          <Page hash={hash} />
+        </main>
+        <Copilot />
+      </div>
     </>
   );
 }

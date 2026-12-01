@@ -73,3 +73,10 @@ export function yesNo(value: boolean | null): string {
   if (value === null) return "";
   return value ? "Yes" : "No";
 }
+
+// A claim id not already inside a link becomes a link to the claim's page.
+const CLAIM_ID = /(?<![[/])\b(CLM-\d{4,})\b(?!\])/g;
+
+export function linkClaims(markdown: string): string {
+  return markdown.replace(CLAIM_ID, "[$1](#/claims/$1)");
+}

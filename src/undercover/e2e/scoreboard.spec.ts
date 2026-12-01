@@ -1,5 +1,5 @@
 import { type APIRequestContext } from "@playwright/test";
-import { agentCalls, expect, finishRuns, recordDecision, test } from "./agent";
+import { runsHanded, expect, finishRuns, recordDecision, test } from "./agent";
 import { asHandler, signIn } from "./signin";
 
 interface Copy {
@@ -51,10 +51,9 @@ test("starting an evaluation on the scoreboard hands its set and N to the agent"
   await page
     .getByRole("spinbutton", { name: "Claim agents at once" })
     .fill("5");
+  const handed = await runsHanded(request);
   await page.getByRole("button", { name: "Start" }).click();
-  await expect
-    .poll(async () => (await agentCalls(request)).map((c) => c.operation))
-    .toContain("work_run");
+  await expect.poll(() => runsHanded(request)).toBe(handed + 1);
   const evaluations = await request.get("/api/evaluations", {
     headers: await asHandler(request),
   });

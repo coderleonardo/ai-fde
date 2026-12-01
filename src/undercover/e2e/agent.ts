@@ -25,6 +25,12 @@ export async function agentCalls(
   return (await calls.json()) as Record<string, unknown>[];
 }
 
+/** How many runs the backend has handed the agent's stand-in so far. */
+export async function runsHanded(request: APIRequestContext): Promise<number> {
+  const calls = await agentCalls(request);
+  return calls.filter((call) => call.operation === "work_run").length;
+}
+
 /**
  * Finish the runs the backend has handed the agent's stand-in, as the agent does
  * once it has worked them, so the next start isn't refused while they run.

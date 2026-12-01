@@ -8,6 +8,7 @@ const backend = "http://127.0.0.1:8001";
 const agent = "http://127.0.0.1:8003";
 const supabase = "http://127.0.0.1:8004";
 const judge = "http://127.0.0.1:8005";
+const copilot = "http://127.0.0.1:8007";
 const database = join(tmpdir(), `undercover-e2e-${String(Date.now())}.db`);
 
 export default defineConfig({
@@ -34,6 +35,14 @@ export default defineConfig({
       reuseExistingServer: false,
     },
     {
+      // A stand-in for the Copilot's AgentCore app, which plays a scripted turn.
+      command: "uv run -m e2e.copilot_stand_in 8007",
+      cwd: "src/undercover",
+      url: `${copilot}/ping`,
+      env: { UNDERCOVER_API: backend },
+      reuseExistingServer: false,
+    },
+    {
       // A stand-in for the judge's Decisions endpoint on OpenRouter.
       command: "uv run -m e2e.judge_stand_in 8005",
       cwd: "src/undercover",
@@ -48,6 +57,7 @@ export default defineConfig({
         UNDERCOVER_DB: database,
         UNDERCOVER_AGENT: agent,
         UNDERCOVER_AGENT_RUNTIME: "",
+        UNDERCOVER_COPILOT: copilot,
         UNDERCOVER_COPILOT_RUNTIME: "",
         VITE_SUPABASE_URL: supabase,
         OPENROUTER_URL: judge,

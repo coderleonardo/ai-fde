@@ -1,5 +1,5 @@
 import { type APIRequestContext } from "@playwright/test";
-import { agentCalls, expect, finishRuns, recordDecision, test } from "./agent";
+import { runsHanded, expect, finishRuns, recordDecision, test } from "./agent";
 import { asHandler, signIn } from "./signin";
 
 async function decide(
@@ -35,10 +35,9 @@ test("starting a dispatch on the dashboard hands N to the agent", async ({
   await page
     .getByRole("spinbutton", { name: "Claim agents at once" })
     .fill("7");
+  const handed = await runsHanded(request);
   await page.getByRole("button", { name: "Start" }).click();
-  await expect
-    .poll(async () => (await agentCalls(request)).map((c) => c.operation))
-    .toContain("work_run");
+  await expect.poll(() => runsHanded(request)).toBe(handed + 1);
   const latest = await request.get("/api/dispatches/latest", {
     headers: await asHandler(request),
   });

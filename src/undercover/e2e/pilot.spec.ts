@@ -65,7 +65,9 @@ test("a sign-off on the dashboard pays the claim, and the agent is told", async 
   await page.goto("/#/claims/CLM-1003");
   await expect(page.locator(".chip.awaiting_signoff")).toBeVisible();
   await expect(page.getByText(/^Paid/)).toHaveCount(0);
-  await expect(page.getByText("as Dana Whitfield")).toBeVisible();
+  await expect(
+    page.getByRole("main").getByText("as Dana Whitfield"),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Sign off and pay" }).click();
   await expect(page.locator(".chip.decided")).toBeVisible();
   await expect(
@@ -118,7 +120,7 @@ test("the configuration shows version 1 read only, in place of the instructions"
   ).toBeVisible();
   await expect(page.getByText("qwen/qwen3.8-27b").first()).toBeVisible();
   await expect(page.getByText(/You are the UnderCover Agent/)).toHaveCount(1);
-  await expect(page.getByRole("textbox")).toHaveCount(0);
+  await expect(page.getByRole("main").getByRole("textbox")).toHaveCount(0);
   await page.getByRole("button", { name: "Show changes" }).click();
   await expect(
     page.getByRole("list", { name: "Changes to the instructions" }),

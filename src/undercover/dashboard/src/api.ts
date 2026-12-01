@@ -1,4 +1,5 @@
 import { auth } from "./auth";
+import type { Conversation, ConversationSummary } from "./copilotTypes";
 
 export type Status =
   "waiting" | "in_progress" | "awaiting_signoff" | "sent_back" | "decided";
@@ -456,6 +457,27 @@ async function send(
     : "That didn't go through. Try again in a moment.";
 }
 
+/** Ask the Copilot something, with a sign-in fresh enough to last the turn: the
+ * conversation once the app has handed it on, or why it didn't. */
+async function ask(
+  path: string,
+  body: unknown,
+): Promise<Conversation | string> {
+  await auth.freshToken();
+  const response = await call(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (response.ok) return (await response.json()) as Conversation;
+  const reply = (await response.json().catch(() => null)) as {
+    detail?: unknown;
+  } | null;
+  return typeof reply?.detail === "string"
+    ? reply.detail
+    : "That didn't reach the Copilot. Try again in a moment.";
+}
+
 export const api = {
   claims: () => request<ClaimSummary[]>("/api/claims"),
   claim: (id: string) => request<Claim>(`/api/claims/${id}`),
@@ -510,4 +532,16 @@ export const api = {
   signOff: (id: string) => post<Claim>(`/api/claims/${id}/sign-off`, {}),
   sendBack: (id: string, note: string) =>
     post<Claim>(`/api/claims/${id}/send-back`, { note }),
+  conversations: () => request<ConversationSummary[]>("/api/conversations"),
+  conversation: (id: string) =>
+    request<Conversation>(`/api/conversations/${id}`),
+  startConversation: (message: string) =>
+    ask("/api/conversations", { message }),
+  sendMessage: (id: string, message: string) =>
+    ask(`/api/conversations/${id}/messages`, { message }),
+  answerConfirmation: (
+    id: string,
+    turnId: string,
+    answer: "sign_off" | "cancel",
+  ) => ask(`/api/conversations/${id}/turns/${turnId}/confirmation`, { answer }),
 };

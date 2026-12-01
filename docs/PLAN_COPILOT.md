@@ -310,7 +310,7 @@ What it builds: the Copilot in the dashboard, polished and following `docs/BRAND
 
 Success criteria:
 
-- [ ] vitest:
+- [x] vitest:
   - opening, collapsing and remembering
   - the greeting and suggestions
   - each card state and opening a card
@@ -320,9 +320,14 @@ Success criteria:
   - markdown with a table and a claim link
   - polling only while working
   - `freshToken` renewing under 20 minutes and not over
-- [ ] e2e `copilot.spec.ts`: the scripted turn, with every card, the confirmation and the answer, and the claim's page showing it paid. The other 17 e2e tests pass with the sidebar open.
-- [ ] Every backend call goes through `api.ts`, and Supabase only through `auth.ts` (grep).
-- [ ] `npm run check` is green. Commit.
+- [x] e2e `copilot.spec.ts`: the scripted turn, with every card, the confirmation and the answer, and the claim's page showing it paid. The other 17 e2e tests pass with the sidebar open. Two of their checks are now scoped to the page (`main`): "as Dana Whitfield" also matches the sidebar's "Signed in as", and the Configuration page's "no text box" now meets the sidebar's message box. The runs and scoreboard specs wait for their own run, not any earlier one, which the sidebar's extra requests had exposed as a race.
+- [x] Every backend call goes through `api.ts`, and Supabase only through `auth.ts` (grep).
+- [x] `npm run check` is green. Commit.
+
+Built with three changes from the plan, kept here:
+- **The types moved out.** The Copilot's types live in `copilotTypes.ts`, since `api.ts` would pass the 500-line limit. Every call stays in `api.ts`.
+- **The claim linker moved.** `linkClaims` is in `format.ts`, since a component file exports only components.
+- **The action cards.** They stand out with a Marigold icon and bold text.
 
 ### Phase 5: The documents, then the live checks
 

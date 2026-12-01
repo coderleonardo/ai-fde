@@ -26,6 +26,7 @@ beforeEach(() => {
   stubFetch({
     "GET /api/claims": summaries,
     "GET /api/me": dana,
+    "GET /api/conversations": [],
     "GET /api/configuration/versions": [versionOne],
     "GET /api/claims/CLM-1001": claim,
     "GET /api/claims/CLM-1001/steps": [],
@@ -99,6 +100,7 @@ it("opens the scoreboard and an evaluation from the nav", async () => {
   stubFetch({
     "GET /api/claims": summaries,
     "GET /api/me": dana,
+    "GET /api/conversations": [],
     "GET /api/evaluations": [],
     "GET /api/evaluations/RUN-9f8e7d6c": evaluation,
   });
