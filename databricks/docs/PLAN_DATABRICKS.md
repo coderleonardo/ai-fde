@@ -22,9 +22,9 @@ UnderCover runs today on AWS: the backend and dashboard on Lambda, the claim age
 
 | App | Kind | What runs | Deployed with |
 |---|---|---|---|
-| `undercover` | plain Databricks App | the FastAPI backend, the built dashboard at `/`, and the context layer's MCP server mounted at `/context/mcp`, in one process | `databricks sync` + `databricks apps deploy` |
-| `agent-bricks-uc-agent` | Agent Bricks | the claim agent, dispatcher and improver behind `DurableAgentServer` (`POST /api/invocations`) | `agentbricks deploy uc-agent` (legacy-store script) |
-| `agent-bricks-uc-copilot` | Agent Bricks | the Copilot behind `DurableAgentServer` | `agentbricks deploy uc-copilot` (legacy-store script) |
+| `undercover` | plain Databricks App | the FastAPI backend, the built dashboard at `/`, and the context layer's MCP server mounted at `/context/mcp`, in one process | `databricks apps run-local` / `databricks apps deploy` (bundle in `app/databricks.yml`) |
+| `agent-bricks-uc-agent` | Agent Bricks | the claim agent, dispatcher and improver behind `DurableAgentServer` (`POST /api/invocations`) | `agentbricks dev` / `agentbricks deploy uc-agent` (legacy-store script on this tier) |
+| `agent-bricks-uc-copilot` | Agent Bricks | the Copilot behind `DurableAgentServer` | `agentbricks dev` / `agentbricks deploy uc-copilot` (legacy-store script on this tier) |
 
 - **Lakebase project `undercover`**, default database `databricks_postgres` (as in the developer docs' examples, so there is no extra database to create), with two branches:
   - **`production`**, used by the deployed apps. Each app gets its own schema, owned by that app's service principal. A Lakebase app SP gets only `CONNECT_AND_CREATE` and owns only what it creates (developer docs, Lakebase plugin page). The schemas:
@@ -36,51 +36,46 @@ UnderCover runs today on AWS: the backend and dashboard on Lambda, the claim age
 - **Seeding** happens on the backend's own startup (its lifespan hook already runs `seed.create`), so the backend's SP creates and owns `undercover`. Workspace emails map to handlers through a deploy setting, `UNDERCOVER_HANDLER_EMAILS` (`H-001=you@example.com,…`), which the seed applies.
 - **Connection budget:** a 0.5 CU compute allows about 105 direct connections. Our pools stay small (backend 4, each agent 4, each store 2), well under that.
 - **Runtime Stores:** the two Agent Bricks Runtime Stores are separate Lakebase projects that `agentbricks` creates itself, through the legacy-store script. This is undocumented; the developer docs say deploy provisions the Runtime Store for you.
-- **Calls between the apps:** each app calls another app's URL (`https://<app>-7474652877975675.aws.databricksapps.com`) with `Authorization: Bearer <its own service principal's OAuth token>` from `WorkspaceClient().config.authenticate()`. Each caller needs `CAN_USE` on the app it calls (app resource type `app`). The agent's key moves from `Authorization` to `X-API-Key` in both directions, because Databricks' proxy owns `Authorization`.
+- **Calls between the apps:** each app calls another app's URL (`https://<app>-7474652877975675.aws.databricksapps.com`, derived from its own `DATABRICKS_APP_URL` and `DATABRICKS_APP_NAME`, so no URL is configured) with `Authorization: Bearer <its own service principal's OAuth token>` from `WorkspaceClient().config.authenticate()`. Each caller needs `CAN_USE` on the app it calls (app resource type `app`). The agent's key moves from `Authorization` to `X-API-Key` in both directions, because Databricks' proxy owns `Authorization`.
 - **The Copilot's sign-in hand-off:** today the backend passes the handler's Supabase token and the Copilot calls back with it. In the copy, the backend mints a short-lived handover token instead: HS256 JWT with the handler's email, a 30-minute expiry and audience `undercover-copilot`, signed with `UNDERCOVER_SIGN_IN_SECRET`. The Copilot sends it back in `X-UnderCover-Sign-In`. The backend accepts a handler from that header, or else from `X-Forwarded-Email`. This keeps the rule that the sign-in lives only in the graph's context. Databricks' "user authorization" token forwarding is a Public Preview feature and is not used.
 
-## Layout of `databricks/` (copies marked *copy*, new files marked *new*)
+## Layout of `databricks/`: one folder per agent, and the app
+
+Agent Bricks takes one agent per project folder (the CLI docs have no multi-agent
+project), so the agents and the app are separate projects. Each has its own
+`pyproject.toml`, `uv.lock`, `.venv`, `app.yaml`, `.env.example` and tests.
 
 ```
 databricks/
-  README.md                      new: what this folder is, a short pointer to the guide
-  docs/DEPLOY_GUIDE.md           new: the step-by-step guide (outline below)
-  docs/PLAN_DATABRICKS.md        new: this plan in the project's format, phases with checkboxes
-  docs/STATUS.md                 new: what's deployed, URLs, how to run it
-  pyproject.toml, uv.lock        new: own uv project; groups `app` (backend+context), `agent` (both agents), `dev`
-  package.json, vite/ts config   new: just the dashboard's build (React, Vite, TS), own node_modules
-  data/                          copy of data/ (seeding)
-  src/
-    on_databricks/               new shared package, in every bundle
-      lakebase.py                Lakebase connection: endpoint from LAKEBASE_ENDPOINT (projects/undercover/branches/<b>/endpoints/primary), host via w.postgres.get_endpoint (checked against PGHOST when injected), user = the identity's user name (SP client id when deployed), schema from LAKEBASE_SCHEMA; OAuth token (1 h) cached and refreshed 2 min before expiry, as the AppKit Lakebase plugin does
-      app_auth.py                headers for calling another Databricks App (service-principal OAuth)
-    backend/                     copy of src/undercover/backend, edited:
-      db.py                      Lakebase engine (SQLAlchemy `do_connect` adds the token) or SQLite; Lambda/Supabase paths removed
-      auth.py                    handler from X-UnderCover-Sign-In handover token or X-Forwarded-Email; agent key via X-API-Key
-      handover.py                new: mint and check the Copilot's handover token
-      agent_runtime.py, copilot_service.py   POST to the Agent Bricks apps' /api/invocations; boto3 removed
-      seed.py                    also applies UNDERCOVER_HANDLER_EMAILS so workspace users map to handlers
-      judge.py                   judge left off (no OpenRouter); grading is skipped, scoring stays
-    agent/                       copy of src/undercover/agent (incl. copilot/), edited:
-      harness.py                 models via databricks_langchain.ChatDatabricks(endpoint=MODEL_NAME, use_ai_gateway=True)
-      checkpoints.py             PostgresSaver on a psycopg pool whose connection class takes the Lakebase token
-      memory.py, copilot/memory.py   PostgresStore in Lakebase (namespaces by customer / handler, newest first)
-      api.py, improver_api.py, copilot/app_api.py, direct.py   add app_auth headers; handover header for the Copilot
-      readiness.py               fetch secrets from a Databricks secret scope (DATABRICKS_SECRET_<NAME>=scope/key)
-      background.py              plain thread runner (no AgentCore task registry)
-      agentbricks.py, copilot/agentbricks.py   new: DurableAgentServer invoke adapters (validate op, check key, take, run in background, answer accepted/refused)
-      removed in the copy: entrypoint.py, copilot/entrypoint.py, gateway.py, tracing.py (Langfuse), AgentCore deps
-    context/                     copy of context/
-    dashboard/                   copy of src/undercover/dashboard: Supabase sign-in removed; /api/me decides who is signed in
-  apps/
-    undercover/app.yaml, main.py   compose backend app + context MCP at /context/mcp; env: LAKEBASE_*, UNDERCOVER_AGENT, UNDERCOVER_COPILOT, MODEL_NAME, secrets via valueFrom
-    uc-agent/agent.toml, app.yaml, runtime/main.py   Agent Bricks project (framework langgraph, server agentbricks, tracing experiment)
-    uc-copilot/ (same shape)
-  scripts/
-    bundle.py                    assemble build/<app>/ for each app (copy code, data, dist, the right dependency group)
-    deploy_scale_to_zero.py      copy of the agent-bricks-test workaround
-  tests/                         copies of the backend/agent tests, adapted, plus new tests for the changed modules
+  README.md, docs/                  this plan, DEPLOY_GUIDE.md, STATUS.md
+  app/                              the undercover Databricks App
+    main.py                         backend + context MCP at /context/mcp in one Starlette app
+    app.yaml                        production settings; secrets fetched at runtime
+    databricks.yml                  the bundle: app, postgres + secret + app(CAN_USE) resources
+    backend/  context/  data/       copies, edited (Lakebase, forwarded-email sign-in, hand-over)
+    dashboard/                      React/Vite, own package.json; dev proxy to run-local's 8001
+    on_databricks/                  shared helpers (master copy, tested here)
+  agents/uc-agent/                  Agent Bricks project: the claim agent, dispatcher, improver
+    agent.toml  app.yaml  runtime/main.py  agent/  on_databricks/  scripts/deploy_scale_to_zero.py  tests/
+  agents/uc-copilot/                Agent Bricks project: the Copilot
+    the same shape; agent/ is the claim agent's copy plus agent/copilot/
 ```
+
+Shared code is copied, not packaged: `on_databricks/` into all three folders, `agent/`
+and `scripts/` into both agents. `agents/uc-copilot/tests/test_shared_code.py` fails
+when the copies differ.
+
+`on_databricks/`:
+- `lakebase.py`: the endpoint from `LAKEBASE_ENDPOINT`, the host from
+  `w.postgres.get_endpoint` (checked against `PGHOST`), and the identity's user name.
+  The OAuth token is cached and refreshed 2 minutes before expiry.
+- `workspace.py`: the workspace client.
+- `app_auth.py`: headers for calling another app, and `url_of`/`address`, which find
+  a sibling app's URL.
+- `local.py`: under the CLI's local runner (`DATABRICKS_AUTH_TYPE=databricks-cli`),
+  the folder's `.env` wins over `app.yaml`.
+- `secrets.py`: `DATABRICKS_SECRET_<SETTING>=scope/key` is fetched only when the
+  setting has no value.
 
 **Not used, and why: `databricks apps init` / AppKit templates ("App with Lakebase", "AI Chat App") and AppKit's `lakebase()` plugin are TypeScript/Express, while our backend is FastAPI — we copy the plugin's rules (token cache and refresh, pool budget, PGHOST check) in Python instead. `databricks_agentkit.langgraph.checkpointer()`/`memory_tools` use the managed session/memory stores this workspace refuses, so the agents use LangGraph's own `PostgresSaver`/`PostgresStore` on our Lakebase (the "Lakebase Agent Memory" template is the reference for later semantic memory).
 
@@ -91,7 +86,7 @@ Built-ins used instead of hand-written code:**
 - `langgraph.checkpoint.postgres.PostgresSaver` and `langgraph.store.postgres.PostgresStore` for state and memory.
 - `databricks_agentkit.DurableAgentServer` for the agent apps, with agentkit's `configure_tracing` for MLflow.
 - PyJWT for the handover token.
-- Apps' `valueFrom` secret resources for the backend.
+- `databricks apps run-local` (and `agentbricks dev`, which wraps it) for local runs, and an Asset Bundle for the app's resources. `valueFrom` isn't used: `run-local` can't resolve it without every value supplied by hand.
 
 ## Phases (each: build, test, review the diff, check criteria, update `databricks/docs/STATUS.md`, commit)
 
@@ -111,13 +106,18 @@ Built-ins used instead of hand-written code:**
 4. **Agents on Agent Bricks.** Write `harness.py` (ChatDatabricks), the `PostgresStore` memory, the readiness secrets, the `agentbricks.py` adapters and the `apps/uc-*` projects. Remove AgentCore, the Gateway and Langfuse from the copy.
    - [x] Each agent app answers on `/api/invocations` locally, and a claim is worked end to end on gpt-oss-120b against `dev`. Run with `uvicorn --app-dir apps/uc-agent runtime.main:app` (the same `DurableAgentServer` that `agentbricks dev` starts). A Copilot turn also answered, after recalling memory and listing claims through the hand-over, with no agent key.
    - [x] `grep -ri "bedrock_agentcore\|boto3\|langfuse\|groq" databricks/src` finds nothing
-5. **Bundles and deploy.** Write `scripts/bundle.py` and `apps/undercover`, and deploy all three apps, the backend first so its SP owns `undercover`. Then run the live checks.
+5. **Deploy.** Deploy the two agents (the app's bundle grants it `CAN_USE` on them, so they must exist first), then the app. Its SP still creates and owns `undercover`, because the agents never touch it. Then run the live checks.
    - [ ] All 3 apps are RUNNING, and Lakebase `production` has the three schemas, each owned by its app's SP
    - [ ] Signing in through the workspace shows the dashboard as your mapped handler
    - [ ] A dispatch works 3 claims
    - [ ] A held approval is signed off
    - [ ] A Copilot turn answers and remembers across a new conversation
    - [ ] MLflow traces appear in the bound experiments
+4b. **One folder per agent.** At the student's request, `agentbricks dev`/`deploy` runs each agent, and the app runs with `databricks apps run-local`/`deploy`. `src/`, `apps/` and `scripts/bundle.py` became `app/`, `agents/uc-agent/` and `agents/uc-copilot/`.
+   - [x] `databricks apps run-local` in `app/` serves the dashboard, `/api` and `/context/mcp` on 8001, signed in as Dana. A second `X-Forwarded-Email` gets a 401.
+   - [x] `agentbricks dev --app-port 8080` in `uc-agent` and `--app-port 8081` in `uc-copilot` both start. Through the app, CLM-1002 was approved for $580 on `dev`, and a Copilot turn answered.
+   - [x] Checks per project: `app` 288 tests at 97%; `uc-agent` 121 tests at 93%; `uc-copilot` 36 tests at 92% of its own code, plus the drift test. Ruff and pyright are clean. The dashboard passes 71 tests and `npm run check`.
+   - [x] `databricks bundle validate` passes in `app/`, and its sync dry run uploads `dashboard/dist`, with no `.env` and no tests.
 6. **Guide and review before handover.** Finish `databricks/docs/DEPLOY_GUIDE.md` and walk through it from a clean shell. Review the whole `databricks/` diff against `docs/CODE_STANDARDS.md` and fix what the review finds.
    - [x] `npm run check` at the root is still green, proving the original build is untouched. Done after Phases 2 to 4: 454 Python, 73 dashboard and 18 end-to-end tests pass.
    - [x] The `databricks/` checks (ruff, pyright, pytest ≥80%, tsc) are green
@@ -170,29 +170,35 @@ Each step gives the command, what it does, and **"From the docs"**: the Databric
     - [Agent memory and sessions](https://developers.databricks.com/docs/agents/memory): the managed stores and `databricks_agentkit.langgraph.checkpointer()`, and why we use our own Lakebase schemas on this tier (the "Lakebase Agent Memory" template is the path to semantic memory later).
 13. **Day-2 operations.** Apps stop after 24 h (`databricks apps start …`, `agentbricks deployments start …`). Redeploys. Tearing it all down (`apps delete`, `agentbricks deployments delete`, `postgres delete-project`).
 
-## My own deployment steps (what I will run, after the code phases)
+## My own deployment steps (what I will run, after the code phases; not yet approved)
 
-1. Delete the leftover project `agent-bricks-my-agent-test-runtime-store`, which frees the Free Edition project allowance. I'll ask before deleting.
-2. Create the Lakebase project `undercover` (scale-to-zero at 300 s) and its `dev` branch, and make you `DATABRICKS_SUPERUSER` on `dev`.
-3. Create the secret scope `undercover` with `UNDERCOVER_API_KEY` and `UNDERCOVER_SIGN_IN_SECRET`, generated and never printed.
-4. `databricks apps create undercover`, which gives its URL and SP. Attach `postgres` (`undercover/production`), the secrets, and `UNDERCOVER_HANDLER_EMAILS` with your email as a senior handler. Bundle, sync and deploy it, so it seeds `production` as its own SP.
-5. Bundle and deploy `uc-agent`, then `uc-copilot`, through `scripts/deploy_scale_to_zero.py` with `UNDERCOVER_API` set to the backend's URL. Then give each SP its `postgres` resource (or role), secret READ, and `CAN_USE` on `undercover`.
-6. Set `UNDERCOVER_AGENT` and `UNDERCOVER_COPILOT` on the backend, grant it `CAN_USE` on both agent apps, and redeploy it.
-7. Run the Phase 5 live checks, and record the URLs and results in `databricks/docs/STATUS.md`.
-8. Commit on `feat/databricks-deployment`. Never push.
+1. Create the secret scope `undercover` with `api-key`, `sign-in-secret` and
+   `handler-emails` (your email as HND-01). The keys are generated and never printed.
+2. In `agents/uc-agent` and `agents/uc-copilot`, deploy through
+   `scripts/deploy_scale_to_zero.py`, then run `agentbricks deployments wait`.
+   Create each SP's Postgres role on `production`, and give the claim agent `READ`
+   on the scope.
+3. In `app/`, build the dashboard, then run `databricks apps deploy`. It creates
+   `undercover` with its resources, starts it, and the app seeds `production` as its
+   own SP.
+4. Grant both agents' SPs `CAN_USE` on `undercover`.
+5. Run the Phase 5 live checks, and record the URLs and results in
+   `databricks/docs/STATUS.md`.
+6. Commit on `feat/databricks-deployment`. Never push.
 
 ## Verification
 
 - **Untouched original:** `git diff --stat main -- . ':!databricks'` is empty, and root `npm run check` passes.
-- **Copy checks:** `uv run ruff check`, `uv run pyright`, `uv run pytest --cov` (≥80%) and `npx tsc` inside `databricks/`. Tests never call a model, Databricks or Lakebase; they use stubs and SQLite.
-- **Local end-to-end:** run the backend and both agents locally against the Lakebase `dev` branch and Databricks models; one claim is decided and one Copilot turn answered.
+- **Copy checks:** `uv run ruff check`, `uv run pyright` and `uv run pytest --cov` (≥80%) in each of `app/`, `agents/uc-agent/` and `agents/uc-copilot/`, and `npm run check` in `app/dashboard/`. Tests never call a model, Databricks or Lakebase; they use stubs and SQLite.
+- **Local end-to-end:** `databricks apps run-local` in `app/` and `agentbricks dev` in each agent folder, against the Lakebase `dev` branch and Databricks models. One claim is decided and one Copilot turn answered.
 - **Live:** the Phase 5 checklist on the deployed apps, plus `agentbricks endpoint invoke agent-bricks-uc-agent --path /api/invocations` with a `health` payload.
 
 ## Risks and open points
 
 - **Free Edition caps.** 3 apps uses the whole allowance. The docs allow one Lakebase project, and we need `undercover` plus 2 Runtime Stores. This session already held two projects at once, but the Phase 1 spike decides.
-- **Ownership.** If anything creates `production` tables as the student's user, the app SPs get `permission denied`. Local work stays on `dev`, and the backend deploys first.
+- **Ownership.** If anything creates `production` tables as the student's user, the app SPs get `permission denied`. Local work stays on `dev`, and only the app creates `undercover`.
 - **The legacy Runtime Store switch.** It is a private CLI setting (`_USE_MANAGED_RUNTIME_STORE`) and may break with a CLI upgrade; the CLI is pinned to 0.11.0 in the guide.
 - **Evaluations.** They run and are scored, but the OpenRouter judge's grading is off on Databricks.
 - **Memory.** It loses AgentCore's semantic extraction. It recalls the newest saved items per customer and handler, with no semantic search.
 - **Apps stop after 24 h** on Free Edition; the guide covers restarting them.
+- **Copied code drifts.** A fix made in one folder's copy and not the others. The drift test in `uc-copilot` catches it.

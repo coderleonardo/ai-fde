@@ -1,0 +1,14 @@
+# The UnderCover Agent on Databricks. `agentbricks deploy` adds its own settings
+# (MLflow, the Runtime Store) beside these. Under `agentbricks dev`, .env (from
+# .env.example) wins over them.
+command: ["uv", "run", "start-server"]
+env:
+  - name: LAKEBASE_ENDPOINT
+    value: "projects/undercover/branches/production/endpoints/primary"
+  - name: LAKEBASE_SCHEMA
+    value: "undercover_agent"
+  - name: MODEL_NAME
+    value: "system.ai.gpt-oss-120b"
+  # Fetched from the secret scope on the first request (on_databricks/secrets.py)
+  - name: DATABRICKS_SECRET_UNDERCOVER_API_KEY
+    value: "undercover/api-key"

@@ -13,26 +13,34 @@ untouched.
 
 ## Layout
 
-| Path | What it is |
-|---|---|
-| `src/backend/` | the FastAPI backend, signing handlers in from the Apps proxy's `X-Forwarded-Email` |
-| `src/agent/` | the claim agent, dispatcher, improver and Copilot, with `agentbricks.py` adapters for `DurableAgentServer` |
-| `src/context/` | the context layer's MCP server, served by the backend's app at `/context/mcp` |
-| `src/dashboard/` | the React dashboard, with Supabase sign-in removed |
-| `src/on_databricks/` | shared code: Lakebase connections with OAuth tokens, the workspace client, headers for app-to-app calls |
-| `apps/undercover/` | the backend's Databricks App: `main.py` (backend + MCP in one process) and `app.yaml` |
-| `apps/uc-agent/`, `apps/uc-copilot/` | the two Agent Bricks projects: `agent.toml`, `app.yaml`, `runtime/main.py` |
-| `scripts/bundle.py` | assembles one app's deployable folder in `build/` |
-| `scripts/deploy_scale_to_zero.py` | `agentbricks deploy` on tiers that require Lakebase scale-to-zero |
-| `data/` | the seed data, copied |
+Agents and the app are separate projects, each run with its own tool. Agent Bricks
+takes one agent per folder.
+
+| Folder | What it is | Run locally | Deploy |
+|---|---|---|---|
+| `app/` | the `undercover` app: the FastAPI backend, the dashboard (`dashboard/`), and the context layer's MCP server at `/context/mcp` | `databricks apps run-local` (http://localhost:8001) | `databricks apps deploy` (bundle: `databricks.yml`) |
+| `agents/uc-agent/` | the claim agent, dispatcher and improver behind `DurableAgentServer` | `agentbricks dev --app-port 8080` | `agentbricks deploy uc-agent` |
+| `agents/uc-copilot/` | the Copilot behind `DurableAgentServer` | `agentbricks dev --app-port 8081` | `agentbricks deploy uc-copilot` |
+
+Each folder has an `app.yaml` (deployed settings) and a `.env.example`: copy it to
+`.env` for the laptop's settings, which win over `app.yaml` only in local runs.
+`on_databricks/` (Lakebase, the workspace, app-to-app calls, local settings, secrets)
+is copied into all three folders, and `agent/` into both agents.
+`agents/uc-copilot/tests/test_shared_code.py` fails if the copies drift apart.
+
+On a workspace that requires Lakebase scale to zero, deploy each agent with its
+`scripts/deploy_scale_to_zero.py` instead (guide, step 8).
 
 ## Checks
 
+In each of `app/`, `agents/uc-agent/` and `agents/uc-copilot/`:
+
 ```bash
-uv sync && npm install
+uv sync
 uv run ruff check && uv run pyright && uv run pytest --cov
-npm run check:ts
 ```
 
-The tests never call a model, Databricks or Lakebase; a fixture in `src/conftest.py`
-fails any test that tries.
+In `app/dashboard/`: `npm install && npm run check`.
+
+The tests never call a model, Databricks or Lakebase; a fixture in each project's
+tests fails any test that tries.
