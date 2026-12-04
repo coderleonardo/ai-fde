@@ -1,0 +1,16 @@
+# The UnderCover Agent. scripts/bundle.py fills in each placeholder from the environment;
+# agentbricks deploy adds its own settings (MLflow, the Runtime Store) beside these.
+command: ["uv", "run", "start-server"]
+env:
+  - name: UNDERCOVER_API
+    value: "${UNDERCOVER_URL}"
+  - name: UNDERCOVER_CONTEXT
+    value: "${UNDERCOVER_URL}/context/mcp"
+  - name: LAKEBASE_ENDPOINT
+    value: "projects/undercover/branches/production/endpoints/primary"
+  - name: LAKEBASE_SCHEMA
+    value: "undercover_agent"
+  - name: MODEL_NAME
+    value: "system.ai.gpt-oss-120b"
+  - name: DATABRICKS_SECRET_UNDERCOVER_API_KEY
+    value: "undercover/api-key"
