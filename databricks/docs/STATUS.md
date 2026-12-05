@@ -69,13 +69,13 @@ the claim agent on 8080 and the Copilot on 8081 (`agentbricks dev --app-port ...
 Each folder's `.env` points at the Lakebase `dev` branch. Without
 `LAKEBASE_ENDPOINT`, the app uses SQLite and the agents keep checkpoints in memory.
 
-## Deployed (2026-12-05, workspace `dbc-e8b58cff-5b89`)
+## Deployed (2026-12-05, workspace `<workspace>`)
 
 | App | URL | Service principal |
 |---|---|---|
-| `undercover` | https://undercover-7474652877975675.aws.databricksapps.com | `fa1efafa…` |
-| `agent-bricks-uc-agent` | https://agent-bricks-uc-agent-7474652877975675.aws.databricksapps.com | `d98dc47e…` |
-| `agent-bricks-uc-copilot` | https://agent-bricks-uc-copilot-7474652877975675.aws.databricksapps.com | `a914a2cd…` |
+| `undercover` | https://undercover-<workspace-id>.aws.databricksapps.com | `<client id>` |
+| `agent-bricks-uc-agent` | https://agent-bricks-uc-agent-<workspace-id>.aws.databricksapps.com | `<client id>` |
+| `agent-bricks-uc-copilot` | https://agent-bricks-uc-copilot-<workspace-id>.aws.databricksapps.com | `<client id>` |
 
 - **Lakebase:** project `undercover`, branch `production`. The schemas `undercover`,
   `undercover_agent` and `undercover_copilot` are each owned by their app's SP. The
@@ -86,8 +86,8 @@ Each folder's `.env` points at the Lakebase `dev` branch. Without
   agent through a `READ` ACL.
 - **Grants:** the app has `CAN_USE` on both agents (bundle), and both agents have
   `CAN_USE` on the app. Both agents' roles have `CREATE` on `databricks_postgres`.
-- **Tracing:** experiments `/Shared/agentbricks_traces/uc-agent` (3404275464101959)
-  and `/Shared/agentbricks_traces/uc-copilot` (3404275464102025), bound and attached.
+- **Tracing:** experiments `/Shared/agentbricks_traces/uc-agent` (<experiment-id>)
+  and `/Shared/agentbricks_traces/uc-copilot` (<experiment-id>), bound and attached.
 
 ### Live checks
 

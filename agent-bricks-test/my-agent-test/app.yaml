@@ -6,7 +6,7 @@ env:
 - name: MLFLOW_TRACKING_URI
   value: databricks
 - name: MLFLOW_EXPERIMENT_ID
-  value: '2817041319081055'
+  value: '<experiment-id>'
 - name: PIP_INDEX_URL
   value: https://pypi.org/simple/
 - name: UV_INDEX_URL
