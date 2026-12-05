@@ -2,9 +2,9 @@
 
 ## Built
 
-The Databricks copy is built and deployed, from `docs/PLAN_DATABRICKS.md`, Phases 1
-to 5. Phase 6 (a walk through the guide from a clean shell, and the final review)
-is left.
+The Databricks copy is built, deployed and reviewed: `docs/PLAN_DATABRICKS.md`,
+Phases 1 to 6, are done. The guide was walked through in a clean checkout, and the
+code reviewed against `docs/CODE_STANDARDS.md`.
 
 - **Layout:** three projects. `app/` (the `undercover` app, run with `databricks apps
   run-local`/`deploy`), `agents/uc-agent/` and `agents/uc-copilot/` (each run with
@@ -39,19 +39,28 @@ is left.
 
 ## Checks
 
-- `app/`: 288 tests, 97% coverage. `agents/uc-agent/`: 121 tests, 93%.
+On the final code (2026-12-05):
+
+- `app/`: 284 tests, 97% coverage. `agents/uc-agent/`: 124 tests, 93%.
   `agents/uc-copilot/`: 36 tests, 92% of the Copilot's own code, with the drift
   test. Ruff and pyright are clean in all three.
 - `app/dashboard/`: `npm run check` passes (Prettier, ESLint, tsc, 71 Vitest tests),
-  and `npm run build` succeeds.
-- `app/`: `databricks bundle validate` passes. The sync dry run uploads
-  `dashboard/dist`, and no `.env` or tests.
-- Locally against Lakebase `dev`, with `databricks apps run-local` in `app/` and
-  `agentbricks dev` in both agent folders:
-  - the dashboard, `/api` and `/context/mcp` (7 tools) answered on
-    http://localhost:8001, signed in as Dana; a second `X-Forwarded-Email` got a 401;
-  - CLM-1002 was approved for $580 on gpt-oss-120b, with lookups and a memory save;
-  - a Copilot turn answered through the hand-over, after recalling memory.
+  before and after `npm run build`.
+- `app/`: `databricks bundle validate` passes; the upload holds `dashboard/dist`, and
+  no `.env` or tests.
+- The root `npm run check` is still green (454 Python, 73 dashboard, 18 end-to-end
+  tests), and nothing outside `databricks/` changed.
+- Locally, from a clean checkout, against Lakebase `dev`: the app under
+  `databricks apps run-local` and both agents under `agentbricks dev`; CLM-1003 was
+  approved for $3,750 and held for sign-off, and the Copilot found it.
+
+### Open, for you to decide
+
+- The OpenRouter judge never runs in this copy, because `MODEL_NAME` is always set,
+  so evaluations are scored but not graded. It is kept, as the plan decided;
+  removing it would touch evaluations, scoring and the dashboard.
+- CLM-1011 was referred by the scale-to-zero failure before its fix; decide it as a
+  handler. CLM-1003 and CLM-1021 wait for a sign-off.
 
 ## Run it locally
 

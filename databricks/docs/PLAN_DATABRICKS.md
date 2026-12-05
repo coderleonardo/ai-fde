@@ -119,8 +119,11 @@ Built-ins used instead of hand-written code:**
    - [x] Checks per project: `app` 288 tests at 97%; `uc-agent` 121 tests at 93%; `uc-copilot` 36 tests at 92% of its own code, plus the drift test. Ruff and pyright are clean. The dashboard passes 71 tests and `npm run check`.
    - [x] `databricks bundle validate` passes in `app/`, and its sync dry run uploads `dashboard/dist`, with no `.env` and no tests.
 6. **Guide and review before handover.** Finish `databricks/docs/DEPLOY_GUIDE.md` and walk through it from a clean shell. Review the whole `databricks/` diff against `docs/CODE_STANDARDS.md` and fix what the review finds.
-   - [x] `npm run check` at the root is still green, proving the original build is untouched. Done after Phases 2 to 4: 454 Python, 73 dashboard and 18 end-to-end tests pass.
-   - [x] The `databricks/` checks (ruff, pyright, pytest ≥80%, tsc) are green
+   - [x] The guide was walked through in a clean checkout of the branch. Step 5 ran as written (the app under `run-local`, both agents under `agentbricks dev`, a claim and a Copilot turn on `dev`), and every other step's commands were checked against the installed CLIs. Fixed from it: keys stored with a trailing newline (step 6), keys made with a bare `python`, Prettier checking the built dashboard, and a note on `run-local`'s proxy starting first.
+   - [x] The review against `docs/CODE_STANDARDS.md` removed `/api/agent/openapi.json` (only the AgentCore Gateway read it) and AgentCore wording in docstrings. Open, for the student: the OpenRouter judge never runs here (`MODEL_NAME` is always set); it is kept, as this plan decided.
+   - [x] `npm run check` at the root is still green, proving the original build is untouched: 454 Python, 73 dashboard and 18 end-to-end tests pass.
+   - [x] The `databricks/` checks are green on the final code: `app` 284 tests (97%), `uc-agent` 124 (93%), `uc-copilot` 36 (92%, with the drift test), ruff and pyright clean, and the dashboard's 71 tests and `npm run check`.
+   - [x] The app was redeployed with the review's changes and checked live.
 
 ## The step-by-step guide (`databricks/docs/DEPLOY_GUIDE.md`) outline
 
