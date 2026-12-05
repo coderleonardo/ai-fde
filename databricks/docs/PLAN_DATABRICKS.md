@@ -109,7 +109,7 @@ Built-ins used instead of hand-written code:**
 5. **Deploy.** Deploy the two agents (the app's bundle grants it `CAN_USE` on them, so they must exist first), then the app. Its SP still creates and owns `undercover`, because the agents never touch it. Then run the live checks.
    - [x] All 3 apps are RUNNING, and Lakebase `production` has the three schemas, each owned by its app's SP
    - [x] Signing in through the workspace shows the dashboard as your mapped handler
-   - [x] A dispatch works 3 claims. Done: 19 claims at 3 at a time; a sample after a redeploy finished the 3 it stranded.
+   - [x] A dispatch works 3 claims. Done: 19 claims at 3 at a time; a sample after a redeploy finished the last 4, 3 of which it had stranded.
    - [x] A held approval is signed off. Done: CLM-1010, $1,300.
    - [x] A Copilot turn answers and remembers across a new conversation
    - [ ] MLflow traces appear in the bound experiments. Blocked: Free Edition apps can't reach the storage host MLflow uploads trace bodies to. Traces are complete under `agentbricks dev`.

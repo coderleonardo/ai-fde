@@ -89,7 +89,7 @@ Each folder's `.env` points at the Lakebase `dev` branch. Without
 - [x] CLM-1001 was approved for $420 end to end: app, agent, API, context tools,
   gpt-oss-120b, and memory in `undercover_agent`.
 - [x] A dispatch at 3 at a time worked 19 claims to a decision or sign-off. A
-  sample dispatch after an agent redeploy finished the 3 claims it had stranded.
+  sample dispatch after an agent redeploy finished the last 4 claims, 3 of which the redeploy had stranded.
 - [x] A held approval was signed off: CLM-1010, paid $1,300, signed off by HND-01.
 - [x] The Copilot answered through the hand-over, and a new conversation recalled
   what the first one was told.
