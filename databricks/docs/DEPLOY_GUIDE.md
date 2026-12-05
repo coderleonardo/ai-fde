@@ -74,6 +74,8 @@ flowchart LR
     end
 ```
 
+The same diagram as an image, to share: [images/architecture.png](images/architecture.png).
+
 Each app connects to Lakebase as its own service principal (SP) and owns only its
 schema; no app reads another's. The agents never touch the app's tables: they go
 through its API. Each agent's Runtime Store, where Agent Bricks keeps invocations, is
