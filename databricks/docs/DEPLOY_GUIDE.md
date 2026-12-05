@@ -468,7 +468,8 @@ agentbricks --profile "$P" tracing bind --experiment-name /Shared/agentbricks_tr
 ```
 
 This writes `[tracing] experiment_name` into `agent.toml`, and the next deploy
-binds that experiment to the agent's app. `configure_tracing()` in
+creates that experiment and attaches it to the agent's app as a resource
+(`agentbricks-trace-experiment`, beside `postgres-runtime-store`). `configure_tracing()` in
 `agent/agentbricks.py` reads the experiment from the app's environment and turns
 tracing off when there is none, so without the binding the agent runs fine but
 records no traces. Commit the
