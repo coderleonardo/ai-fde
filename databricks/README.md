@@ -13,6 +13,18 @@ untouched.
 
 How the apps, the agents and Lakebase connect: the diagrams at the top of the guide.
 
+## What it looks like
+
+The claims queue, deployed on Databricks: a dispatch running with 10 claim agents, and
+the Copilot beside it.
+
+![The claims queue with a dispatch running and the Copilot open](docs/images/queue.png)
+
+A claim the agent decided, with its payout, the context it used and the policy, while
+the Copilot lists what needs the handler's sign-off.
+
+![Claim CLM-1003, approved, next to the Copilot's list of what needs attention](docs/images/claim.png)
+
 ## Layout
 
 Agents and the app are separate projects, each run with its own tool. Agent Bricks

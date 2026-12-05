@@ -669,6 +669,15 @@ Handlers are workspace users. Add a person to the workspace, give them `CAN_USE`
 3. Sign off a payout over the limit, then watch it get paid.
 4. Ask the Copilot "What needs me today?", then start a new conversation and check
    that it remembers your earlier one.
+
+   The queue during a dispatch, with the Copilot open:
+
+   ![The claims queue with a dispatch running and the Copilot open](images/queue.png)
+
+   A decided claim, and the Copilot's answer to "What needs me today?":
+
+   ![Claim CLM-1003, approved, next to the Copilot's list of what needs attention](images/claim.png)
+
 5. Call the agent directly, with your OAuth token for the proxy and the agent's key
    for the agent:
 
