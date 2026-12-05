@@ -37,20 +37,18 @@ class Target:
 
 @cache
 def target(name: str) -> Target:
-    """Where the endpoint is and who connects. When Databricks Apps injected PGHOST
-    for the app's database resource, it must be the same compute."""
+    """Where the endpoint is and who connects, from LAKEBASE_ENDPOINT alone. The
+    PG* variables Databricks Apps set are ignored: in an Agent Bricks app they name
+    its Runtime Store, another Lakebase project."""
     client = workspace.client()
     status = client.postgres.get_endpoint(name=name).status
     host = status.hosts.host if status and status.hosts else None
     if not host:
         raise RuntimeError(f"Lakebase endpoint {name} has no host yet")
-    injected = os.getenv("PGHOST")
-    if injected and injected != host:
-        raise RuntimeError(f"PGHOST {injected} isn't LAKEBASE_ENDPOINT {name} ({host})")
     user = client.current_user.me().user_name
     if not user:
         raise RuntimeError("Can't tell who is connecting to Lakebase")
-    return Target(host=host, user=user, database=os.getenv("PGDATABASE", DATABASE))
+    return Target(host=host, user=user, database=DATABASE)
 
 
 class Tokens:

@@ -67,7 +67,7 @@ when the copies differ.
 
 `on_databricks/`:
 - `lakebase.py`: the endpoint from `LAKEBASE_ENDPOINT`, the host from
-  `w.postgres.get_endpoint` (checked against `PGHOST`), and the identity's user name.
+  `w.postgres.get_endpoint` (the injected `PG*` settings are ignored, because in an agent app they are its Runtime Store's), and the identity's user name.
   The OAuth token is cached and refreshed 2 minutes before expiry.
 - `workspace.py`: the workspace client.
 - `app_auth.py`: headers for calling another app, and `url_of`/`address`, which find

@@ -60,10 +60,12 @@ def test_the_address_names_the_identity_and_asks_for_ssl(postgres):
     assert "sslmode=require" in lakebase.conninfo(ENDPOINT)
 
 
-def test_an_injected_host_must_be_the_same_compute(postgres, monkeypatch):
+def test_the_runtime_stores_pg_settings_are_ignored(postgres, monkeypatch):
+    """Agent Bricks binds its Runtime Store's database, which sets PGHOST."""
     monkeypatch.setenv("PGHOST", "ep-other.database.cloud.databricks.com")
-    with pytest.raises(RuntimeError, match="PGHOST"):
-        lakebase.target(ENDPOINT)
+    monkeypatch.setenv("PGDATABASE", "runtime_store")
+    target = lakebase.target(ENDPOINT)
+    assert (target.host, target.database) == (HOST, "databricks_postgres")
 
 
 def test_no_endpoint_without_the_setting(monkeypatch):

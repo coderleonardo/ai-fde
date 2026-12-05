@@ -19,6 +19,21 @@ def prepare(skip: frozenset[str]) -> None:
     checkpoints.saver()
 
 
+def key() -> str:
+    """The agent's key, fetched from its scope on the first call if the settings
+    don't hold it: invocations are checked against it before the agent is ready.
+    Empty if it is nowhere."""
+    with getting_ready:
+        fetch_secrets()
+    return api.api_key()
+
+
+@cache
+def fetch_secrets() -> None:
+    """Fetch the secrets once. A failure raises, and the next call tries again."""
+    secrets.fetch_missing()
+
+
 def ready() -> None:
     """Get the claim agent ready once, before its first answer. A failure raises,
     and the next request tries again."""

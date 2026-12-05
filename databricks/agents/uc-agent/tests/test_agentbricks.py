@@ -21,8 +21,10 @@ db = TestClient(backend, headers=as_both())
 def not_ready_yet():
     """Each test's agent starts as a fresh process does, not yet ready."""
     readiness.get_ready.cache_clear()
+    readiness.fetch_secrets.cache_clear()
     yield
     readiness.get_ready.cache_clear()
+    readiness.fetch_secrets.cache_clear()
 
 
 @pytest.fixture(autouse=True)
@@ -216,6 +218,31 @@ def test_an_invocation_needs_the_agents_key(headers):
 def test_an_invocation_with_the_key_goes_through():
     response = invocations().post("/api/invocations", headers={"X-API-Key": API_KEY})
     assert response.json() == {"ok": True}
+
+
+def test_the_key_is_fetched_from_its_scope_before_the_first_check(monkeypatch):
+    """Deployed, the key is only in the scope until something fetches it."""
+    fetched = []
+
+    def get_secret(*, scope: str, key: str):
+        fetched.append((scope, key))
+        return SimpleNamespace(value=base64.b64encode(API_KEY.encode()).decode())
+
+    client = SimpleNamespace(secrets=SimpleNamespace(get_secret=get_secret))
+    monkeypatch.setattr(workspace, "client", lambda: client)
+    monkeypatch.setenv("DATABRICKS_SECRET_UNDERCOVER_API_KEY", "undercover/api-key")
+    monkeypatch.setenv("UNDERCOVER_API_KEY", "")  # restored after the test
+    app = invocations()
+    for _ in range(2):
+        response = app.post("/api/invocations", headers={"X-API-Key": API_KEY})
+        assert response.json() == {"ok": True}
+    assert fetched == [("undercover", "api-key")]
+
+
+def test_without_a_key_of_its_own_every_invocation_is_refused(monkeypatch):
+    """An empty key never matches a request that sends none."""
+    monkeypatch.setenv("UNDERCOVER_API_KEY", "")
+    assert invocations().post("/api/invocations").status_code == 401
 
 
 def test_other_routes_need_no_key():

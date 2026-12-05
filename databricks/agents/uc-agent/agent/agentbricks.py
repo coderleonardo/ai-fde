@@ -20,7 +20,7 @@ from fastapi import Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 
-from agent import api, operations, readiness
+from agent import operations, readiness
 from agent.background import in_background
 
 INVOCATIONS = "/api/invocations"
@@ -63,10 +63,12 @@ async def invoke(payload: object, context: InvocationContext) -> dict:
 async def require_key(
     request: Request, call_next: Callable[[Request], Awaitable[Response]]
 ) -> Response:
-    """Refuse an invocation without the agent's key."""
+    """Refuse an invocation without the agent's key. Without a key of its own, the
+    agent refuses every invocation."""
     if request.url.path.startswith(INVOCATIONS):
+        expected = await asyncio.to_thread(readiness.key)
         sent = request.headers.get("X-API-Key", "")
-        if not secrets.compare_digest(sent.encode(), api.api_key().encode()):
+        if not expected or not secrets.compare_digest(sent.encode(), expected.encode()):
             return JSONResponse({"detail": "The agent's key is missing or wrong"}, 401)
     return await call_next(request)
 

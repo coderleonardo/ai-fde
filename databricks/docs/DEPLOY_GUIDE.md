@@ -223,9 +223,9 @@ every app uses (each project folder has the same copy).
   `projects/undercover/branches/<branch>/endpoints/primary`. Without it, the backend
   uses a SQLite file and the agents keep checkpoints in memory, which is how the
   tests run.
-- The host comes from `w.postgres.get_endpoint(...)`. When the app has a `postgres`
-  resource, Databricks also sets `PGHOST`; the code checks that the two agree, so an
-  app never quietly talks to the wrong branch.
+- The host comes from `w.postgres.get_endpoint(...)`, and the database is
+  `databricks_postgres`. The `PG*` variables a `postgres` resource sets are ignored:
+  in an Agent Bricks app they name its Runtime Store, a different Lakebase project.
 - The user is the identity's own name: your email on the laptop, the SP's client id
   once deployed.
 - The password is an OAuth token from `w.postgres.generate_database_credential(...)`.
@@ -242,7 +242,8 @@ every app uses (each project folder has the same copy).
 - [Lakebase plugin (AppKit)](https://developers.databricks.com/docs/appkit/v0/plugins/lakebase).
   This is the TypeScript version of the same rules, which we copied into Python:
   - cache the 1-hour token and renew it early;
-  - check `PGHOST` against the endpoint;
+  - check `PGHOST` against the endpoint (we don't: an agent app's `PGHOST` is its
+    Runtime Store's);
   - keep pools inside the compute's connection budget;
   - an app's SP gets `CONNECT_AND_CREATE` and owns only what it creates.
 - [Lakebase authentication](https://docs.databricks.com/aws/en/oltp/projects/authentication).
@@ -402,8 +403,18 @@ script in each agent folder instead of `agentbricks deploy`, with the same argum
 
 ```bash
 AB=~/.local/share/uv/tools/databricks-agentbricks/bin/python
-DATABRICKS_CONFIG_PROFILE="$P" $AB scripts/deploy_scale_to_zero.py uc-agent --source . --no-wait
+DATABRICKS_CONFIG_PROFILE="$P" $AB scripts/deploy_scale_to_zero.py uc-agent --source .
 ```
+
+Leave out `--no-wait` with the script: it hands the deploy to a fresh `agentbricks`
+process that doesn't carry the script's switch, and that process fails with the same
+scale-to-zero error. If it already did, run the script again without it; the app is
+reused.
+
+Each agent's Runtime Store is a Lakebase project of its own. With `undercover`, that
+makes 3, the limit on Free Edition (*"workspace projects limit exceeded"*). Delete
+any Runtime Store an earlier, deleted agent left behind first
+(`databricks postgres list-projects`).
 
 Agent Bricks keeps each deployment's invocations in a *Runtime Store*. By default it
 asks for a managed one, which such tiers refuse. The script switches the CLI to its
@@ -413,8 +424,8 @@ setting in `databricks-agentbricks` 0.11.0, which is why step 1 pins that versio
 The managed memory and session stores fail the same way, which is why the agents keep
 checkpoints and memory in our own Lakebase schemas.
 
-Then give each agent's service principal (SP) a Lakebase role, and the claim agent
-`READ` on the scope for its key:
+Then give each agent's service principal (SP) a Lakebase role that may create its
+schema, and the claim agent `READ` on the scope for its key:
 
 ```bash
 for APP in agent-bricks-uc-agent agent-bricks-uc-copilot; do
@@ -425,6 +436,17 @@ done
 AGENT_SP=$(databricks --profile "$P" apps get agent-bricks-uc-agent -o json | jq -r .service_principal_client_id)
 databricks --profile "$P" secrets put-acl undercover "$AGENT_SP" READ
 ```
+
+`create-role` gives a login and nothing more, so the agent's first request fails with
+*"permission denied for database databricks_postgres"* until it may create a schema.
+As the project's owner, run this on `production` for each agent's SP client id, in the
+Lakebase SQL editor or any Postgres client:
+
+```sql
+GRANT CREATE ON DATABASE databricks_postgres TO "<agent SP client id>";
+```
+
+The grant creates no tables, so each agent still owns the schema it creates.
 
 No `@app.recover` handler is registered. Each invocation only checks the work, hands
 it to a background thread and answers `{"accepted": true}` at once. A stale
