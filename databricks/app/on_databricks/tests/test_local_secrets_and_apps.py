@@ -5,7 +5,7 @@ import pytest
 
 from on_databricks import app_auth, local, secrets, workspace
 
-OWN = "https://undercover-7474652877975675.aws.databricksapps.com"
+OWN = "https://undercover-1234567890123456.aws.databricksapps.com"
 
 
 def test_a_local_run_lets_the_folders_env_win(tmp_path, monkeypatch):
@@ -62,7 +62,7 @@ def test_another_apps_address_comes_from_this_ones(monkeypatch):
     monkeypatch.setenv("DATABRICKS_APP_URL", OWN)
     monkeypatch.setenv("DATABRICKS_APP_NAME", "undercover")
     assert app_auth.url_of("agent-bricks-uc-agent") == (
-        "https://agent-bricks-uc-agent-7474652877975675.aws.databricksapps.com"
+        "https://agent-bricks-uc-agent-1234567890123456.aws.databricksapps.com"
     )
 
 

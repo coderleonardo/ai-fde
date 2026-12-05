@@ -717,7 +717,10 @@ see *why* the agent decided what it did, and where the time and tokens went.
    resource (`agentbricks-trace-experiment`, `CAN_EDIT` for the app's SP), and
    writes `MLFLOW_TRACKING_URI=databricks` and `MLFLOW_EXPERIMENT_ID=<id>` into the
    folder's `app.yaml`. (The deploy rewrites `app.yaml` each time, dropping comments
-   and adding its Runtime Store settings; commit what it writes.)
+   and adding its Runtime Store settings. The committed copies keep
+   `<experiment-id>` instead of the real id, which identifies your workspace in a
+   public repository: after a deploy, run `git checkout -- app.yaml` in the agent's
+   folder rather than commit the id. The deployed app keeps the real one.)
 3. At startup, `configure_tracing()` (`agent/agentbricks.py`) finds those settings
    and turns on MLflow's LangChain autologging. Without them it turns tracing off.
 4. Every LangGraph run is then recorded. `agent/tracing.py` names each claim's run
