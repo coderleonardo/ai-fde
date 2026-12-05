@@ -2,8 +2,9 @@
 
 ## Built
 
-The Databricks copy is built, from `docs/PLAN_DATABRICKS.md`, Phases 1 to 4b. Nothing
-is deployed yet; Phase 5 deploys the three apps and runs the live checks.
+The Databricks copy is built and deployed, from `docs/PLAN_DATABRICKS.md`, Phases 1
+to 5. Phase 6 (a walk through the guide from a clean shell, and the final review)
+is left.
 
 - **Layout:** three projects. `app/` (the `undercover` app, run with `databricks apps
   run-local`/`deploy`), `agents/uc-agent/` and `agents/uc-copilot/` (each run with
@@ -59,6 +60,61 @@ the claim agent on 8080 and the Copilot on 8081 (`agentbricks dev --app-port ...
 Each folder's `.env` points at the Lakebase `dev` branch. Without
 `LAKEBASE_ENDPOINT`, the app uses SQLite and the agents keep checkpoints in memory.
 
-## Deployed
+## Deployed (2026-12-05, workspace `dbc-e8b58cff-5b89`)
 
-Nothing yet. Phase 5 fills this in with the app URLs and the live checks.
+| App | URL | Service principal |
+|---|---|---|
+| `undercover` | https://undercover-7474652877975675.aws.databricksapps.com | `fa1efafa…` |
+| `agent-bricks-uc-agent` | https://agent-bricks-uc-agent-7474652877975675.aws.databricksapps.com | `d98dc47e…` |
+| `agent-bricks-uc-copilot` | https://agent-bricks-uc-copilot-7474652877975675.aws.databricksapps.com | `a914a2cd…` |
+
+- **Lakebase:** project `undercover`, branch `production`. The schemas `undercover`,
+  `undercover_agent` and `undercover_copilot` are each owned by their app's SP. The
+  agents' Runtime Stores are the projects `agent-bricks-uc-agent-runtime-store` and
+  `agent-bricks-uc-copilot-runtime-store`; that makes 3 projects, the tier's limit.
+- **Secrets:** scope `undercover` with `api-key`, `sign-in-secret` and
+  `handler-emails`. The app reads them through its bundle resources, and the claim
+  agent through a `READ` ACL.
+- **Grants:** the app has `CAN_USE` on both agents (bundle), and both agents have
+  `CAN_USE` on the app. Both agents' roles have `CREATE` on `databricks_postgres`.
+- **Tracing:** experiments `/Shared/agentbricks_traces/uc-agent` (3404275464101959)
+  and `/Shared/agentbricks_traces/uc-copilot` (3404275464102025), bound and attached.
+
+### Live checks
+
+- [x] All 3 apps are RUNNING, and each schema is owned by its app's SP.
+- [x] Signing in through the workspace shows the dashboard as Dana (HND-01).
+- [x] The claim agent answers a health invocation with the key, and refuses one
+  without it (401).
+- [x] CLM-1001 was approved for $420 end to end: app, agent, API, context tools,
+  gpt-oss-120b, and memory in `undercover_agent`.
+- [x] A dispatch at 3 at a time worked 19 claims to a decision or sign-off. A
+  sample dispatch after an agent redeploy finished the 3 claims it had stranded.
+- [x] A held approval was signed off: CLM-1010, paid $1,300, signed off by HND-01.
+- [x] The Copilot answered through the hand-over, and a new conversation recalled
+  what the first one was told.
+- [ ] MLflow traces in the experiments. They don't arrive: Free Edition apps can't
+  reach `us-east-2.storage.cloud.databricks.com`, where MLflow uploads trace bodies
+  (the template agent's experiment is empty too). Traces are complete locally under
+  `agentbricks dev`. See the guide, step 12.
+- `agentbricks doctor`: 7 of 8 checks pass in both agents. The one failure is a
+  missing `.agentbricks/project.toml`, which records the template `agentbricks init`
+  used; these agents weren't made from a template.
+
+### Found and fixed while deploying
+
+- The claim agent refused every caller, because its key check ran before the key
+  was fetched; an empty key would also have matched a request without one.
+- The agents refused to connect, because `PGHOST` names the Runtime Store in an
+  Agent Bricks app. The `PG*` settings are now ignored.
+- Claims failed with `AdminShutdown` after Lakebase scaled to zero. The agents' pool
+  now tests each connection before handing it out. CLM-1011 was referred by that
+  failure before the fix and is left for a handler to decide.
+- The agents' roles needed `CREATE` on the database, and the scale-to-zero deploy
+  script can't use `--no-wait`. Both are in the guide.
+
+### Day to day
+
+Free Edition stops apps after 24 hours: `databricks apps start undercover`, and
+`agentbricks deployments start agent-bricks-uc-agent` (and `-uc-copilot`).
+Redeploying the claim agent ends work in progress; start a new dispatch afterwards.

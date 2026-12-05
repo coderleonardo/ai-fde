@@ -107,12 +107,12 @@ Built-ins used instead of hand-written code:**
    - [x] Each agent app answers on `/api/invocations` locally, and a claim is worked end to end on gpt-oss-120b against `dev`. Run with `uvicorn --app-dir apps/uc-agent runtime.main:app` (the same `DurableAgentServer` that `agentbricks dev` starts). A Copilot turn also answered, after recalling memory and listing claims through the hand-over, with no agent key.
    - [x] `grep -ri "bedrock_agentcore\|boto3\|langfuse\|groq" databricks/src` finds nothing
 5. **Deploy.** Deploy the two agents (the app's bundle grants it `CAN_USE` on them, so they must exist first), then the app. Its SP still creates and owns `undercover`, because the agents never touch it. Then run the live checks.
-   - [ ] All 3 apps are RUNNING, and Lakebase `production` has the three schemas, each owned by its app's SP
-   - [ ] Signing in through the workspace shows the dashboard as your mapped handler
-   - [ ] A dispatch works 3 claims
-   - [ ] A held approval is signed off
-   - [ ] A Copilot turn answers and remembers across a new conversation
-   - [ ] MLflow traces appear in the bound experiments
+   - [x] All 3 apps are RUNNING, and Lakebase `production` has the three schemas, each owned by its app's SP
+   - [x] Signing in through the workspace shows the dashboard as your mapped handler
+   - [x] A dispatch works 3 claims. Done: 19 claims at 3 at a time; a sample after a redeploy finished the 3 it stranded.
+   - [x] A held approval is signed off. Done: CLM-1010, $1,300.
+   - [x] A Copilot turn answers and remembers across a new conversation
+   - [ ] MLflow traces appear in the bound experiments. Blocked: Free Edition apps can't reach the storage host MLflow uploads trace bodies to. Traces are complete under `agentbricks dev`.
 4b. **One folder per agent.** At the student's request, `agentbricks dev`/`deploy` runs each agent, and the app runs with `databricks apps run-local`/`deploy`. `src/`, `apps/` and `scripts/bundle.py` became `app/`, `agents/uc-agent/` and `agents/uc-copilot/`.
    - [x] `databricks apps run-local` in `app/` serves the dashboard, `/api` and `/context/mcp` on 8001, signed in as Dana. A second `X-Forwarded-Email` gets a 401.
    - [x] `agentbricks dev --app-port 8080` in `uc-agent` and `--app-port 8081` in `uc-copilot` both start. Through the app, CLM-1002 was approved for $580 on `dev`, and a Copilot turn answered.

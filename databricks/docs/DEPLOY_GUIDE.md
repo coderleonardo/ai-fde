@@ -743,5 +743,6 @@ that allows the managed stores, binding them would mark those rows too.
 | The agent's experiment has no traces, and its logs show `Failed to send trace to MLflow backend ... storage.cloud.databricks.com ... Connection refused` | Free Edition apps can't reach the storage host MLflow uploads trace bodies to | nothing to fix in code; read traces under `agentbricks dev` (step 12) |
 | *Tracing: None declared* on the agent's page | `agent.toml` has no `[tracing]` | `agentbricks tracing bind` and redeploy (step 8) |
 | A dispatch stays *running* after an agent redeploy, its claims *in progress* | the redeploy restarted the agent, and the dispatcher runs inside it | start a new dispatch: the app marks the old run *The agent stopped answering* and works the stranded claims (step 13) |
+| `agentbricks doctor` fails `project_metadata: ... .agentbricks/project.toml` missing | that file records the template `agentbricks init` used; these agents weren't made from one, and `.agentbricks/` is git-ignored | nothing; the other 7 checks are the ones that matter |
 | `test_shared_code.py` fails | one folder's copy of shared code changed | copy the change to the other folders (see *Code shared between folders*) |
 
