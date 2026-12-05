@@ -1,7 +1,7 @@
 """One piece of the agent's work at a time: a dispatch, an evaluation, or a round of
-the improver while it works. The app keeps to it, since on AgentCore Runtime each
-piece runs in a session of its own. Work the agent hasn't spoken of for five minutes
-counts as stopped.
+the improver while it works. The app keeps to it, since the agent works each piece
+on a thread of its own, beside the others. Work the agent hasn't spoken of for five
+minutes counts as stopped, which the app notes when the next piece starts.
 
 Resuming a claim isn't a piece of work in this sense, and runs beside anything.
 """
@@ -126,7 +126,7 @@ def starting(db: Connection) -> None:
 def handing_to_the_agent(
     undo: Callable[[str], None], who: str = "The agent"
 ) -> Iterator[None]:
-    """Hand work the app has started to an AgentCore app, the agent or the Copilot,
+    """Hand work the app has started to an agent app, the claim agent or the Copilot,
     and turn its refusing it, not taking it or maybe taking it into a reply for the
     handler. Work it didn't take is undone with the reason; work it may have taken
     is left as it is."""

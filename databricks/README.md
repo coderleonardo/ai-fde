@@ -11,6 +11,8 @@ untouched.
 - **The plan and its checks:** [docs/PLAN_DATABRICKS.md](docs/PLAN_DATABRICKS.md).
 - **What's built and deployed now:** [docs/STATUS.md](docs/STATUS.md).
 
+How the apps, the agents and Lakebase connect: the diagrams at the top of the guide.
+
 ## Layout
 
 Agents and the app are separate projects, each run with its own tool. Agent Bricks

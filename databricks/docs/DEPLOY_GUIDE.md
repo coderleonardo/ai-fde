@@ -28,16 +28,85 @@ branch for the apps and a `dev` branch for your laptop. Each app owns a schema o
 own in `production`: `undercover` (the app's tables), `undercover_agent` and
 `undercover_copilot` (each agent's checkpoints and memory).
 
+On Databricks:
+
+```mermaid
+flowchart LR
+    browser["Handler's browser"] -->|"workspace sign-in"| proxy["Databricks Apps proxy<br/>adds X-Forwarded-Email"]
+
+    subgraph workspace["Databricks workspace"]
+        proxy --> app
+
+        app["<b>undercover</b> app<br/>dashboard + FastAPI backend<br/>+ context MCP at /context/mcp"]
+        agent["<b>agent-bricks-uc-agent</b><br/>claim agent, dispatcher, improver<br/>DurableAgentServer"]
+        copilot["<b>agent-bricks-uc-copilot</b><br/>the Copilot<br/>DurableAgentServer"]
+
+        app -->|"POST /api/invocations<br/>SP token + X-API-Key"| agent
+        app -->|"POST /api/invocations<br/>SP token + hand-over"| copilot
+        agent -->|"API + /context/mcp<br/>SP token + X-API-Key"| app
+        copilot -->|"API + context tools<br/>SP token + X-UnderCover-Sign-In"| app
+
+        subgraph lakebase["Lakebase project undercover, branch production"]
+            s_app[("schema undercover<br/>the app's 25 tables")]
+            s_agent[("schema undercover_agent<br/>checkpoints + memory")]
+            s_copilot[("schema undercover_copilot<br/>checkpoints + memory")]
+        end
+        app --> s_app
+        agent --> s_agent
+        copilot --> s_copilot
+
+        rs_agent[("Lakebase project<br/>agent-bricks-uc-agent-runtime-store")]
+        rs_copilot[("Lakebase project<br/>agent-bricks-uc-copilot-runtime-store")]
+        agent -->|"invocations"| rs_agent
+        copilot -->|"invocations"| rs_copilot
+
+        gateway["AI Gateway<br/>system.ai.gpt-oss-120b"]
+        agent --> gateway
+        copilot --> gateway
+
+        scope[("secret scope undercover")]
+        app -.->|"api-key, sign-in-secret,<br/>handler-emails"| scope
+        agent -.->|"api-key"| scope
+
+        mlflow["MLflow experiments<br/>/Shared/agentbricks_traces/*"]
+        agent -.->|"traces"| mlflow
+        copilot -.->|"traces"| mlflow
+    end
 ```
- browser ──► [Databricks proxy: sign-in] ──► undercover app ──► Lakebase: undercover
-                                              │      ▲
-                     X-API-Key + SP token     ▼      │ API calls + /context/mcp
-                                    agent-bricks-uc-agent ──► Lakebase: undercover_agent
-                                    agent-bricks-uc-copilot ─► Lakebase: undercover_copilot
-                                              │
-                                              ▼
-                               AI Gateway: system.ai.gpt-oss-120b
+
+Each app connects to Lakebase as its own service principal (SP) and owns only its
+schema; no app reads another's. The agents never touch the app's tables: they go
+through its API. Each agent's Runtime Store, where Agent Bricks keeps invocations, is
+a Lakebase project of its own, created by `agentbricks deploy`.
+
+On the laptop (step 5), the same three projects run as three processes, against the
+`dev` branch:
+
+```mermaid
+flowchart LR
+    you["Your browser"] --> proxy["run-local proxy :8001<br/>adds X-Forwarded-Email"]
+    proxy --> app["app/ :8000<br/>databricks apps run-local"]
+    app -->|"/api/invocations"| agent["agents/uc-agent :8080<br/>agentbricks dev"]
+    app -->|"/api/invocations"| copilot["agents/uc-copilot :8081<br/>agentbricks dev"]
+    agent -->|"API + /context/mcp<br/>X-API-Key"| app
+    copilot -->|"API<br/>X-UnderCover-Sign-In"| app
+
+    subgraph dev["Lakebase project undercover, branch dev"]
+        d_app[("undercover")]
+        d_agent[("undercover_agent")]
+        d_copilot[("undercover_copilot")]
+    end
+    app --> d_app
+    agent --> d_agent
+    copilot --> d_copilot
+
+    agent --> gateway["AI Gateway<br/>system.ai.gpt-oss-120b"]
+    copilot --> gateway
+    agent -.->|"traces"| mlflow["local MLflow<br/>(agentbricks dev)"]
 ```
+
+Every process signs in with your CLI profile, so locally you are the identity
+everywhere. Runtime Store state is in memory under `agentbricks dev`.
 
 **How each app finds the others.** No URL is written in any `app.yaml`. A deployed
 app knows its own URL (`DATABRICKS_APP_URL`, e.g.
@@ -273,8 +342,8 @@ one local key, and the app also holds the local hand-over secret:
 
 ```bash
 cd databricks
-KEY=$(python -c "import secrets; print(secrets.token_urlsafe(32))")
-SIGN=$(python -c "import secrets; print(secrets.token_urlsafe(32))")
+KEY=$(openssl rand -hex 32)
+SIGN=$(openssl rand -hex 32)
 ME=$(databricks --profile "$P" current-user me -o json | jq -r .userName)
 sed -e "s|you@example.com|$ME|" -e "s|^UNDERCOVER_API_KEY=$|UNDERCOVER_API_KEY=$KEY|" \
     -e "s|^UNDERCOVER_SIGN_IN_SECRET=$|UNDERCOVER_SIGN_IN_SECRET=$SIGN|" app/.env.example > app/.env
@@ -302,7 +371,10 @@ uv sync
 agentbricks --profile "$P" dev --app-port 8081
 ```
 
-Open http://localhost:8001 and work a claim; its steps, checkpoints and memory land in
+`run-local`'s proxy on 8001 answers before the app has started, with *Error
+forwarding request* until the app logs *Application startup complete* (it seeds on
+its first start, which takes a little longer). Then open http://localhost:8001 and
+work a claim; its steps, checkpoints and memory land in
 `dev`. `run-local` starts the app on port 8000 behind a local proxy on 8001 that signs
 you in as the workspace's would, adding `X-Forwarded-Email: <you>`. The backend
 refuses any request carrying a second `X-Forwarded-Email`, so a caller can't name
@@ -341,11 +413,11 @@ never call a model, Databricks or Lakebase; they use stubs and SQLite.
 
 ```bash
 databricks --profile "$P" secrets create-scope undercover
-python -c "import secrets; print(secrets.token_urlsafe(32))" | \
+openssl rand -hex 32 | tr -d '\n' | \
   databricks --profile "$P" secrets put-secret undercover api-key
-python -c "import secrets; print(secrets.token_urlsafe(32))" | \
+openssl rand -hex 32 | tr -d '\n' | \
   databricks --profile "$P" secrets put-secret undercover sign-in-secret
-echo "HND-01=$(databricks --profile "$P" current-user me -o json | jq -r .userName)" | \
+printf "HND-01=%s" "$(databricks --profile "$P" current-user me -o json | jq -r .userName)" | \
   databricks --profile "$P" secrets put-secret undercover handler-emails
 ```
 
@@ -358,6 +430,8 @@ echo "HND-01=$(databricks --profile "$P" current-user me -o json | jq -r .userNa
   emails out of git.
 
 The keys go straight from the generator into the scope, so they're never printed.
+`put-secret` stores exactly what it reads, so the commands drop the trailing newline:
+a key ending in one could never be sent in a header.
 
 **From the docs**
 

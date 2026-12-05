@@ -111,7 +111,7 @@ def remember(state: ClaimState, runtime: Runtime[ClaimContext]) -> dict:
     """Save the claim and the agent's decision to memory, in code, once.
 
     Without a store, as in an evaluation or with memory off, nothing is saved. When
-    AgentCore can't be reached, the claim keeps its decision.
+    Lakebase can't be reached, the claim keeps its decision.
     """
     if runtime.store is None:
         return {}
