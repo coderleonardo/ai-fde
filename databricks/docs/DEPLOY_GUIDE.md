@@ -622,9 +622,60 @@ agentbricks deployments logs agent-bricks-uc-agent --profile "$P"
 databricks --profile "$P" apps logs undercover
 ```
 
-Traces of every model call go to the MLflow experiment named in each agent's
-`agent.toml` (`[tracing]`, step 8). Open it from the workspace's *Experiments* page,
-or list them: `agentbricks --profile "$P" tracing list` in the agent's folder.
+### Tracing: what it records and how to read it
+
+A **trace** is the record of one piece of the agent's work as a tree of *spans*: one
+claim worked, from the first message to the decision. Each model call is a span with
+its prompt, answer, token counts and latency, and so is each tool call (`get_claim`,
+`read_section`, `calculate_payout`, memory) with its inputs and outputs. It is how you
+see *why* the agent decided what it did, and where the time and tokens went.
+
+**How it is wired**, from setting to span:
+
+1. `agentbricks tracing bind` (step 8) writes `[tracing] experiment_name` into
+   `agent.toml`.
+2. `agentbricks deploy` creates that MLflow experiment, attaches it to the app as a
+   resource (`agentbricks-trace-experiment`, `CAN_EDIT` for the app's SP), and
+   writes `MLFLOW_TRACKING_URI=databricks` and `MLFLOW_EXPERIMENT_ID=<id>` into the
+   folder's `app.yaml`. (The deploy rewrites `app.yaml` each time, dropping comments
+   and adding its Runtime Store settings; commit what it writes.)
+3. At startup, `configure_tracing()` (`agent/agentbricks.py`) finds those settings
+   and turns on MLflow's LangChain autologging. Without them it turns tracing off.
+4. Every LangGraph run is then recorded. `agent/tracing.py` names each claim's run
+   `<claim id>/<thread id>` and tags it with its dispatch run (and its improvement
+   round), so the traces of one claim, one dispatch or one round can be found
+   together. The improver's work is named `Improver <round id>`.
+
+**Where to read them**
+
+- **In the workspace:** *Experiments* in the left sidebar, then
+  `/Shared/agentbricks_traces/uc-agent` (or `uc-copilot`), then the **Traces** tab.
+  Click a trace for its tree of spans. The agent's page (*Agents*, then the agent)
+  links to the same experiment.
+- **In the terminal**, in the agent's folder:
+  `agentbricks --profile "$P" tracing list` for recent traces, and
+  `agentbricks --profile "$P" tracing get <trace id>` for one trace's status,
+  latency, span count and previews.
+- **On the laptop:** `agentbricks dev` starts a local MLflow server and sends the
+  traces there; its banner prints the address (`Traces http://127.0.0.1:...`). Open
+  it and choose the experiment named after the agent.
+
+**On Free Edition the deployed agents' experiments stay empty.** MLflow records each
+trace in the app, then uploads its body (`traces.json`) to the workspace's storage
+host, `<region>.storage.cloud.databricks.com`. A Free Edition app may reach only
+trusted domains, and that upload is refused. The agent's logs show it:
+
+```
+WARNING mlflow.tracing.export.mlflow_v3: Failed to send trace to MLflow backend:
+HTTPSConnectionPool(host='us-east-2.storage.cloud.databricks.com', port=443): ...
+[Errno 111] Connection refused
+```
+
+The agents work as normal; only the traces are lost. This is the workspace, not our
+code: the agent-bricks-test template agent's experiment on the same workspace is
+empty too. Read traces locally with `agentbricks dev` instead, which records them in
+full (a claim's trace holds every `ChatDatabricks` call and tool call). On a paid
+workspace the same deploy records them in the experiment.
 
 **The agent's page in the workspace** (*Agents*, then the agent) has a *Setup
 checklist*. It shows what the active deployment's `agent.toml` declares, not what
@@ -660,6 +711,9 @@ that allows the managed stores, binding them would mark those rows too.
   `agentbricks deployments start agent-bricks-uc-agent` (and the Copilot).
 - **Redeploy** after a change: in that folder, repeat its deploy command from step 8
   or 9. A change to shared code goes to every copy first (the drift test says which).
+  Redeploying the claim agent restarts it, which ends any dispatch, evaluation or
+  improvement round it was working. The app marks such work stopped only when new
+  work starts, so start a new dispatch afterwards; it picks up the stranded claims.
 - **Tear down**, in this order:
   - `databricks bundle destroy` in `app/` (deletes the `undercover` app);
   - `agentbricks deployments delete agent-bricks-uc-agent`, and the same for
@@ -686,5 +740,8 @@ that allows the managed stores, binding them would mark those rows too.
 | `run-local`: `exec: "python": executable file not found` | the shell has no `python` on its path | `app.yaml` runs `uv run python main.py`, which uses the folder's `.venv` |
 | `run-local` asks for a value for a `valueFrom` resource | `valueFrom` needs each resource supplied by hand locally | we don't use `valueFrom`; secrets come from `DATABRICKS_SECRET_*` at runtime (step 6) |
 | A second `X-Forwarded-Email` gets a 401 | the app refuses a request naming more than one person | send none yourself; the proxy adds yours |
+| The agent's experiment has no traces, and its logs show `Failed to send trace to MLflow backend ... storage.cloud.databricks.com ... Connection refused` | Free Edition apps can't reach the storage host MLflow uploads trace bodies to | nothing to fix in code; read traces under `agentbricks dev` (step 12) |
+| *Tracing: None declared* on the agent's page | `agent.toml` has no `[tracing]` | `agentbricks tracing bind` and redeploy (step 8) |
+| A dispatch stays *running* after an agent redeploy, its claims *in progress* | the redeploy restarted the agent, and the dispatcher runs inside it | start a new dispatch: the app marks the old run *The agent stopped answering* and works the stranded claims (step 13) |
 | `test_shared_code.py` fails | one folder's copy of shared code changed | copy the change to the other folders (see *Code shared between folders*) |
 
