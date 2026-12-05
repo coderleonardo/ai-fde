@@ -1,0 +1,9 @@
+.env
+.venv/
+__pycache__/
+.coverage
+coverage/
+*.db
+.agentbricks/
+app.agentbricksdev.yaml
+.databricks/

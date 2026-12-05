@@ -15,8 +15,6 @@ OPERATIONS = {
     "get_claim",
     "get_policy",
     "get_customer",
-    "list_sections",
-    "read_section",
     "calculate_payout",
     "record_decision",
     "pay_claim",

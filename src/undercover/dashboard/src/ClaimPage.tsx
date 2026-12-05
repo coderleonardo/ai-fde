@@ -1,21 +1,14 @@
 import { useEffect, useState } from "react";
-import {
-  api,
-  type Claim,
-  type Customer,
-  type Policy,
-  type Read,
-  type Step,
-} from "./api";
+import { api, type Claim, type Customer, type Policy, type Step } from "./api";
 import {
   ClaimDetails,
   DecisionPanel,
   History,
   PolicyPanel,
-  Reads,
+  SentBack,
   SignOff,
-  Steps,
 } from "./ClaimPanels";
+import { ContextUsed, Steps } from "./ClaimSteps";
 import { label, money } from "./format";
 import { StatusChip } from "./StatusChip";
 import { Loading } from "./ui/States";
@@ -39,6 +32,11 @@ function Notes({ claim }: Readonly<{ claim: Claim }>) {
             : "The agent failed on this claim twice, so it is left for a handler."}
         </p>
       )}
+      {claim.status === "sent_back" && (
+        <p className="notice" role="note">
+          Sent back to the agent and waiting for the next dispatch.
+        </p>
+      )}
     </>
   );
 }
@@ -46,7 +44,6 @@ function Notes({ claim }: Readonly<{ claim: Claim }>) {
 export function ClaimPage({ claimId }: Readonly<{ claimId: string }>) {
   const [claim, setClaim] = useState<Claim | null>(null);
   const [steps, setSteps] = useState<Step[]>([]);
-  const [reads, setReads] = useState<Read[]>([]);
   const [policy, setPolicy] = useState<Policy | null>(null);
   const [customer, setCustomer] = useState<Customer | null>(null);
   const live =
@@ -57,16 +54,13 @@ export function ClaimPage({ claimId }: Readonly<{ claimId: string }>) {
   useEffect(() => {
     let active = true;
     const load = () => {
-      void Promise.all([
-        api.claim(claimId),
-        api.steps(claimId),
-        api.reads(claimId),
-      ]).then(([nextClaim, nextSteps, nextReads]) => {
-        if (!active) return;
-        setClaim(nextClaim);
-        setSteps(nextSteps);
-        setReads(nextReads);
-      });
+      void Promise.all([api.claim(claimId), api.steps(claimId)]).then(
+        ([nextClaim, nextSteps]) => {
+          if (!active) return;
+          setClaim(nextClaim);
+          setSteps(nextSteps);
+        },
+      );
     };
     load();
     const timer = live ? setInterval(load, POLL_MS) : undefined;
@@ -120,9 +114,10 @@ export function ClaimPage({ claimId }: Readonly<{ claimId: string }>) {
         <div className="column">
           <DecisionPanel claim={claim} />
           {claim.status === "awaiting_signoff" && !evaluation && (
-            <SignOff claimId={claim.claim_id} onSignedOff={setClaim} />
+            <SignOff claim={claim} onAnswered={setClaim} />
           )}
-          <Reads reads={reads} />
+          <SentBack claim={claim} />
+          <ContextUsed steps={steps} />
           <Steps steps={steps} />
         </div>
         <div className="column">

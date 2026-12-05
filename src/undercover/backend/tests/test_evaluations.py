@@ -5,6 +5,8 @@ from backend import main
 from backend.db import engine
 from backend.paths import DATA
 from backend.tables import handler_decisions, held_out_claims
+from backend.tests import runs_helpers
+from backend.tests.decisions import decide
 from backend.tests.signin import as_both, as_handler
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
@@ -13,19 +15,7 @@ client = TestClient(main.app, headers=as_both())
 
 
 def create(eval_set: str, tiny: bool) -> dict:
-    response = client.post(
-        "/api/runs/evaluations",
-        json={
-            "concurrency": 5,
-            "model": "qwen/qwen3.8-27b",
-            "config_version": 1,
-            "reasoning_effort": "default",
-            "eval_set": eval_set,
-            "tiny": tiny,
-        },
-    )
-    assert response.status_code == 200
-    return response.json()
+    return runs_helpers.new_evaluation(eval_set, tiny, 5)
 
 
 def count(table, *where) -> int:
@@ -58,8 +48,9 @@ def test_the_security_teams_claim_is_in_the_queue_and_in_neither_set():
     assert client.get(f"/api/policies/{claim['policy_id']}").status_code == 200
     assert client.get(f"/api/customers/{claim['customer_id']}").status_code == 200
     for eval_set in ("evaluation", "held_out"):
-        sources = {c["source_claim_id"] for c in create(eval_set, False)["claims"]}
-        assert "CLM-1901" not in sources
+        run = create(eval_set, False)
+        assert "CLM-1901" not in {c["source_claim_id"] for c in run["claims"]}
+        runs_helpers.finish(run["run_id"])
     main_queue = json.loads((DATA / "claims.json").read_text())
     assert "CLM-1901" not in {c["claim_id"] for c in main_queue}
 
@@ -101,21 +92,14 @@ def test_a_copy_has_its_new_id_and_nothing_from_the_handlers():
     assert copy["decision"] is None
     assert copy["payout"] is None
     assert copy["reasons"] is None
-    for key in ("handler_id", "decided_on", "reason", "tiny", "calculation"):
+    assert copy["calculation"] is None
+    for key in ("handler_id", "decided_on", "reason", "tiny"):
         assert key not in copy
 
 
 def test_a_copy_of_a_decided_claim_starts_fresh():
     client.post("/api/claims/CLM-1001/start", json={"thread_id": "t1"})
-    client.post(
-        "/api/claims/CLM-1001/decision",
-        json={
-            "decision": "decline",
-            "payout": 0,
-            "reasons": "R.",
-            "policy_section": "9",
-        },
-    )
+    decide(client, "CLM-1001", "decline", 0)
     run = create("evaluation", False)
     copy_id = next(
         c["claim_id"] for c in run["claims"] if c["source_claim_id"] == "CLM-1001"
@@ -134,47 +118,30 @@ def test_a_copy_cannot_be_signed_off():
         c["claim_id"] for c in run["claims"] if c["source_claim_id"] == "CLM-1001"
     )
     client.post(f"/api/claims/{copy_id}/start", json={"thread_id": "t1"})
-    client.post(
-        f"/api/claims/{copy_id}/decision",
-        json={
-            "decision": "approve",
-            "payout": 1250,
-            "reasons": "R.",
-            "policy_section": "3",
-        },
-    )
+    decide(client, copy_id, "approve", 1250)
     assert client.get(f"/api/claims/{copy_id}").json()["status"] == "awaiting_signoff"
     response = client.post(f"/api/claims/{copy_id}/sign-off", headers=as_handler())
     assert response.status_code == 409
     assert response.json()["detail"] == f"{copy_id} is a copy in an evaluation"
 
 
-def test_starting_an_evaluation_hands_its_set_and_n_to_the_agent(monkeypatch):
-    made = []
-    monkeypatch.setattr(
-        main.evaluations.agent_service,
-        "start",
-        lambda path, body: made.append((path, body)),
-    )
+def test_starting_an_evaluation_creates_it_and_hands_it_to_the_agent(agent_calls):
     body = {"concurrency": 5, "eval_set": "held_out", "tiny": True}
-    assert (
-        client.post("/api/evaluations", headers=as_handler(), json=body).status_code
-        == 202
+    response = client.post("/api/evaluations", headers=as_handler(), json=body)
+    assert response.status_code == 202
+    run = response.json()
+    assert (run["kind"], run["eval_set"], run["tiny"]) == (
+        "evaluation",
+        "held_out",
+        True,
     )
-    assert made == [("/evaluations", body)]
+    assert (run["status"], run["concurrency"], len(run["claims"])) == ("running", 5, 5)
+    assert agent_calls == [{"operation": "work_run", "run_id": run["run_id"]}]
 
 
 def answer(copy_id: str, decision: str, payout: float, run_id: str) -> None:
     client.post(f"/api/claims/{copy_id}/start", json={"thread_id": "t1"})
-    client.post(
-        f"/api/claims/{copy_id}/decision",
-        json={
-            "decision": decision,
-            "payout": payout,
-            "reasons": f"The agent's {decision}.",
-            "policy_section": "3",
-        },
-    )
+    decide(client, copy_id, decision, payout, f"The agent's {decision}.", "3")
     client.post(
         f"/api/claims/{copy_id}/usage",
         json={
@@ -253,28 +220,22 @@ def test_the_scoreboard_scores_an_evaluation_from_its_records():
 
 def test_newest_evaluation_first_and_a_dispatch_is_not_one():
     older = create("held_out", True)["run_id"]
+    runs_helpers.finish(older)
     newer = create("evaluation", True)["run_id"]
     assert [e["run_id"] for e in client.get("/api/evaluations").json()] == [
         newer,
         older,
     ]
-    client.post("/api/runs/stop")
     assert client.get(f"/api/evaluations/{older}").json()["status"] == "stopped"
-    dispatch = client.post(
-        "/api/runs/dispatches",
-        json={
-            "concurrency": 3,
-            "config_version": 1,
-            "model": "m",
-            "reasoning_effort": "default",
-        },
-    ).json()["run_id"]
+    runs_helpers.finish(newer)
+    dispatch = runs_helpers.new_dispatch()["run_id"]
     assert client.get(f"/api/evaluations/{dispatch}").status_code == 404
 
 
 def test_a_copy_is_only_worked_by_its_evaluation(agent_calls):
     run = create("evaluation", True)
     copy_id = run["claims"][0]["claim_id"]
+    handed = list(agent_calls)
     response = client.post(f"/api/claims/{copy_id}/run", headers=as_handler())
     assert response.status_code == 409
-    assert agent_calls == []
+    assert agent_calls == handed

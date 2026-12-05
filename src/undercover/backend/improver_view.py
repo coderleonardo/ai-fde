@@ -7,7 +7,7 @@ set it sees only the scores, so a change can't be written for those claims.
 
 from sqlalchemy import Connection, select
 
-from backend.configuration import agent_view, current_version, load_version
+from backend.configuration import agent_view
 from backend.evaluations import load_evaluation
 from backend.models import EvaluationClaim, Round
 from backend.rule import RULE
@@ -15,6 +15,7 @@ from backend.settings import models_allowed
 from backend.spending import spent
 from backend.tables import claims, handler_decisions, runs
 from backend.version_scores import scores
+from backend.versions import current_version, load_version
 
 WEAKEST = 5
 

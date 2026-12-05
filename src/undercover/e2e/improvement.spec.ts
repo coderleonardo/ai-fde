@@ -1,19 +1,17 @@
-import { expect, test } from "./agent";
-import { signIn } from "./signin";
-
-const AGENT = "http://127.0.0.1:8003";
+import { agentCalls, expect, test } from "./agent";
+import { asHandler, signIn } from "./signin";
 
 test.beforeEach(async ({ page }) => {
   await signIn(page);
 });
 
-test("a senior handler approves the improver's proposal, which reaches the agent's service", async ({
+test("a senior handler approves the improver's proposal, which reaches the agent", async ({
   page,
   request,
 }) => {
-  // Played out through the API, as the agent's service records a round
-  const created = await request.post("/api/rounds", {
-    data: { thread_id: "e2e-round", started_by: "HND-01" },
+  // Started as Dana, then played out through the API, as the agent records it
+  const created = await request.post("/api/rounds/start", {
+    headers: await asHandler(request),
   });
   expect(created.ok()).toBe(true);
   const { round_id: roundId } = (await created.json()) as { round_id: string };
@@ -51,12 +49,15 @@ test("a senior handler approves the improver's proposal, which reaches the agent
     .getByRole("button", { name: "Approve" })
     .click();
   await expect
-    .poll(
-      async () =>
-        (await (await request.get(`${AGENT}/calls`)).json()) as unknown[],
-    )
+    .poll(async () => agentCalls(request))
     .toContainEqual({
-      path: `/rounds/${roundId}/proposals/${String(proposalId)}/answer`,
-      body: { decision: "approve", reason: "", handler_id: "HND-01" },
+      operation: "carry_round_on",
+      round_id: roundId,
+      proposal_id: proposalId,
     });
+  // The agent would carry the round on; the stand-in stops it instead
+  const stopped = await request.post(`/api/rounds/${roundId}/fail`, {
+    data: { error: "The end-to-end test stops here" },
+  });
+  expect(stopped.ok()).toBe(true);
 });

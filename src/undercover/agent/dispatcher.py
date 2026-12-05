@@ -68,7 +68,7 @@ def left_for_next_dispatch(state: Work, error: NodeError) -> dict:
     as the same attempt.
     """
     failure = f"{type(error.error).__name__}: {error.error}"
-    api.record_step(state["claim_id"], f"Left for the next dispatch: {failure}")
+    api.record_note(state["claim_id"], f"Left for the next dispatch: {failure}")
     return {}
 
 

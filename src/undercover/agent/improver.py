@@ -11,7 +11,6 @@ import contextvars
 import json
 from dataclasses import dataclass
 from typing import Any
-from uuid import uuid4
 
 from langchain.agents import AgentState, create_agent
 from langchain.agents.middleware import (
@@ -124,7 +123,7 @@ def evaluate_version(round_id: str) -> str:
     for progress, eval_set in enumerate(EVALUATIONS, 1):
         improver_api.record_stage(round_id, "evaluating", progress)
         try:
-            run = improver_api.create_evaluation(round_id, eval_set, settings)
+            run = improver_api.create_round_evaluation(round_id, eval_set, settings)
         except api.Refused as refusal:
             refused = f"{refusal} "
             break
@@ -249,18 +248,17 @@ def stretch(round_: dict, start: InputAgentState | Command) -> None:
         )
 
 
-def start_round(handler_id: str) -> None:
-    """Start a round: the first evaluations the current version needs, then the
-    improver's work up to its first proposal."""
-    round_ = improver_api.create_round(str(uuid4()), handler_id)
-    round_id = round_["round_id"]
+def start_round(round_id: str) -> None:
+    """Work a round the app has started: the first evaluations the current version
+    needs, then the improver's work up to its first proposal."""
+    round_ = improver_api.get_round(round_id)
     needed = improver_api.list_first_evaluations(round_id)
     settings = harness.run_settings(api.get_current_configuration())
     already = len(EVALUATIONS) - len(needed)
     for progress, eval_set in enumerate(needed, already + 1):
         improver_api.record_stage(round_id, "first_evaluations", progress)
         try:
-            run = improver_api.create_evaluation(round_id, eval_set, settings)
+            run = improver_api.create_round_evaluation(round_id, eval_set, settings)
         except api.Refused:
             improver_api.record_stage(round_id, "stopped", 0)
             return
@@ -268,14 +266,15 @@ def start_round(handler_id: str) -> None:
     stretch(round_, {"messages": [HumanMessage(START)]})
 
 
-def resume(round_id: str, decision: str, reason: str) -> None:
-    """Resume the improver with a handler's answer, which the service has recorded."""
-    answer = (
-        {"type": "approve"}
-        if decision == "approve"
-        else {
-            "type": "reject",
-            "message": reason,
-        }
-    )
-    stretch(improver_api.get_round(round_id), Command(resume={"decisions": [answer]}))
+def review(round_: dict, proposal_id: int) -> dict:
+    """A handler's review of one of a round's proposals, as the app recorded it."""
+    proposal = next(p for p in round_["proposals"] if p["proposal_id"] == proposal_id)
+    if proposal["status"] == "approved":
+        return {"type": "approve"}
+    return {"type": "reject", "message": proposal["rejection"]}
+
+
+def carry_on(round_id: str, proposal_id: int) -> None:
+    """Carry the improver on with a handler's review, which the app has recorded."""
+    round_ = improver_api.get_round(round_id)
+    stretch(round_, Command(resume={"decisions": [review(round_, proposal_id)]}))

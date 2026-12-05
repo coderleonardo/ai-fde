@@ -1,0 +1,44 @@
+# The undercover app as a Databricks Asset Bundle: `databricks apps deploy` from this
+# folder uploads it, attaches its resources and starts it.
+bundle:
+  name: undercover
+
+sync:
+  # The dashboard's build is git-ignored, so name it to upload it; its sources stay.
+  include:
+    - dashboard/dist/**
+  exclude:
+    - dashboard/src/**
+    - dashboard/node_modules/**
+    - "**/tests/**"
+    - conftest.py
+
+resources:
+  apps:
+    undercover:
+      name: undercover
+      description: "UnderCover: the handlers' dashboard, the backend and the context layer"
+      source_code_path: .
+      resources:
+        # A Postgres role for the app's identity, which creates and owns its schema
+        - name: postgres
+          postgres:
+            branch: projects/undercover/branches/production
+            database: projects/undercover/branches/production/databases/databricks-postgres
+            permission: CAN_CONNECT_AND_CREATE
+        # READ on the secrets app.yaml names
+        - name: api-key
+          secret: {scope: undercover, key: api-key, permission: READ}
+        - name: sign-in-secret
+          secret: {scope: undercover, key: sign-in-secret, permission: READ}
+        - name: handler-emails
+          secret: {scope: undercover, key: handler-emails, permission: READ}
+        # CAN_USE on both agents, which the app hands work to
+        - name: uc-agent
+          app: {name: agent-bricks-uc-agent, permission: CAN_USE}
+        - name: uc-copilot
+          app: {name: agent-bricks-uc-copilot, permission: CAN_USE}
+
+targets:
+  default:
+    default: true

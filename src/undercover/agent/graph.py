@@ -2,11 +2,12 @@
 
 The nodes take the place of the worker's middleware: the screen node checks the
 claim for hidden instructions before the model sees it, the agent node counts the
-model calls and retries the model, the tools node hands the backend's refusals to
-the model, and the graph pays an approval within the limit, or waits for the
-sign-off, which pays one over it.
+model calls and retries the model, the tools node records each call and hands any
+refusal to the model, and the graph pays an approval within the limit, or waits for the
+sign-off, which pays one over it. The work ends by remembering the decision.
 """
 
+import logging
 from typing import Annotated, TypedDict
 
 from langchain_core.language_models import BaseChatModel
@@ -23,14 +24,17 @@ from langgraph.graph.message import add_messages
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.prebuilt import ToolNode
 from langgraph.runtime import Runtime
-from langgraph.types import RetryPolicy, interrupt
+from langgraph.store.base import BaseStore
+from langgraph.types import Command, RetryPolicy, interrupt
 
-from agent import api, screening
-from agent.tools import CLAIM_TOOLS, ClaimContext
+from agent import api, claims, memory, screening, steps
+from agent.refusals import GatewayRefused
+from agent.tools import ClaimContext, claim_tools
 
 CALL_LIMIT = 30
 RETRY_DELAY = 5.0
 CHECK_ATTEMPTS = 3
+log = logging.getLogger(__name__)
 
 
 class ClaimState(TypedDict):
@@ -57,19 +61,19 @@ def opening(claim_id: str) -> ClaimState:
     )
 
 
-def refusal(error: api.Refused) -> str:
-    """Give the backend's refusal to the model. Any other error stops the claim."""
-    return str(error)
-
-
 def decided(messages: list[AnyMessage]) -> bool:
-    """Whether this thread recorded its decision. A refusal doesn't count."""
-    return any(
-        isinstance(m, ToolMessage)
-        and m.name == "record_decision"
-        and m.status != "error"
-        for m in messages
-    )
+    """Whether this thread recorded its decision since its latest instruction, the
+    opening or a handler's note sending a decision back. A refusal doesn't count."""
+    for message in reversed(messages):
+        if isinstance(message, HumanMessage):
+            return False
+        if (
+            isinstance(message, ToolMessage)
+            and message.name == "record_decision"
+            and message.status != "error"
+        ):
+            return True
+    return False
 
 
 def after_screen(state: ClaimState) -> str:
@@ -84,27 +88,78 @@ def after_agent(state: ClaimState) -> str:
     last = state["messages"][-1]
     if isinstance(last, AIMessage) and last.tool_calls:
         return "tools"
+    return after_decision(state)
+
+
+def after_decision(state: ClaimState) -> str:
+    """Follow the claim as the backend has it: wait for a sign-off, pay, or end the
+    work by remembering the decision.
+
+    An evaluation's copy never waits, since nobody signs off a copy.
+    """
     claim = api.get_claim(state["claim_id"])
+    if claim["decision"] is None:
+        return END
     if claim["status"] == "awaiting_signoff":
-        return "sign_off"
+        return "remember" if claim["evaluation_id"] else "sign_off"
     if claim["decision"] == "approve" and claim["payment"] is None:
         return "pay"
-    return END
+    return "remember"
 
 
-def sign_off(state: ClaimState) -> dict:
-    """Wait for a handler's sign-off, which pays the claim. The resume finishes."""
-    interrupt({"claim_id": state["claim_id"]})
+def remember(state: ClaimState, runtime: Runtime[ClaimContext]) -> dict:
+    """Save the claim and the agent's decision to memory, in code, once.
+
+    Without a store, as in an evaluation or with memory off, nothing is saved. When
+    AgentCore can't be reached, the claim keeps its decision.
+    """
+    if runtime.store is None:
+        return {}
+    claim_id = state["claim_id"]
+    try:
+        saved = memory.save(runtime.store, api.get_claim(claim_id))
+    except memory.UNREACHABLE as error:
+        log.warning("Couldn't save %s to memory: %s", claim_id, error)
+        return {}
+    steps.memory_save(claim_id, saved)
     return {}
 
 
-def pay(state: ClaimState) -> dict:
-    """Pay the approved payout. The backend treats a repeat as done."""
+def sign_off(state: ClaimState) -> Command:
+    """Wait for a handler's answer, which the backend records. After a sign-off, which
+    paid the claim, the work ends. After a send back, the model gets the handler's
+    note and its full allowance of calls, and decides again; the backend has already
+    cleared the decision, so nothing can pay it.
+
+    LangGraph runs this node again from the top when it resumes, so nothing goes
+    before the interrupt.
+    """
+    interrupt({"claim_id": state["claim_id"]})
+    claim = api.get_claim(state["claim_id"])
+    if claim["decision"] is not None:
+        return Command(goto="remember")
+    note = claims.handler_note(claim["sent_back"][-1])
+    return Command(
+        goto="agent", update={"messages": [HumanMessage(note)], "model_calls": 0}
+    )
+
+
+def pay(state: ClaimState, runtime: Runtime[ClaimContext]) -> Command:
+    """Pay the approved payout through the route. The backend treats a repeat as done.
+
+    When the Gateway's Policy refuses the payment, the claim waits for a handler's
+    sign-off instead, as an approval over the limit does.
+    """
     claim_id = state["claim_id"]
     payout = api.get_claim(claim_id)["payout"]
-    api.pay_claim(claim_id, payout)
-    api.record_step(claim_id, f"Paid ${payout:,.2f}")
-    return {}
+    try:
+        runtime.context.route.pay_claim(claim_id, payout)
+    except GatewayRefused as refusal:
+        steps.refusal(claim_id, "pay_claim", refusal)
+        api.hold_payment(claim_id)
+    else:
+        api.record_note(claim_id, f"Paid ${payout:,.2f}")
+    return Command(goto=after_decision(state))
 
 
 def record_usage(reply: AIMessage, context: ClaimContext) -> None:
@@ -124,10 +179,12 @@ def build(
     check: BaseChatModel,
     instructions: str,
     saver: BaseCheckpointSaver,
+    store: BaseStore | None,
 ) -> ClaimGraph:
     """Build the claim worker around a model, the check's model and the instructions,
-    saving every step."""
-    bound = model.bind_tools(CLAIM_TOOLS)
+    saving every step, with the memory of each customer when there's a store."""
+    tools = claim_tools(store is not None)
+    bound = model.bind_tools(tools)
     system = SystemMessage(instructions)
     screener = screening.screener(check)
 
@@ -143,7 +200,7 @@ def build(
         found = result["parsed"]
         if found is None:
             raise screening.UnreadableCheck(str(result["parsing_error"]))
-        api.record_step(claim_id, screening.step(found))
+        api.record_note(claim_id, screening.step(found))
         if found.instructions_found:
             api.record_decision(claim_id, screening.referral(found))
         return {}
@@ -175,13 +232,16 @@ def build(
     builder.add_node(
         "agent", agent, retry_policy=RetryPolicy(initial_interval=RETRY_DELAY)
     )
-    builder.add_node("tools", ToolNode(CLAIM_TOOLS, handle_tool_errors=refusal))
-    builder.add_node("sign_off", sign_off)
-    builder.add_node("pay", pay)
+    builder.add_node(
+        "tools",
+        ToolNode(tools, handle_tool_errors=False, wrap_tool_call=steps.record),
+    )
+    builder.add_node("remember", remember)
+    builder.add_node("sign_off", sign_off, destinations=("remember", "agent"))
+    builder.add_node("pay", pay, destinations=("sign_off", "remember"))
     builder.add_edge(START, "screen")
     builder.add_conditional_edges("screen", after_screen)
     builder.add_conditional_edges("agent", after_agent)
     builder.add_edge("tools", "agent")
-    builder.add_edge("sign_off", END)
-    builder.add_edge("pay", END)
-    return builder.compile(checkpointer=saver)
+    builder.add_edge("remember", END)
+    return builder.compile(checkpointer=saver, store=store)

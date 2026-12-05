@@ -11,36 +11,24 @@ from uuid import uuid4
 from fastapi import APIRouter, HTTPException
 from sqlalchemy import Connection, func, insert, select, update
 
-from backend import agent_service
+from backend import agent_service, work
 from backend.auth import AGENT, SIGNED_IN, Senior
-from backend.configuration import (
-    CURRENT_CONFIG,
-    CURRENT_RECIPE,
-    current_recipe_version,
-    current_version,
-    diff,
-    load_recipe,
-    load_version,
-    make_current,
-)
+from backend.configuration import diff
 from backend.db import Db, now
 from backend.evaluations import new_evaluation, set_claims
 from backend.improver_view import read_results
 from backend.models import (
     ENDED_STAGES,
-    WAITING_STAGES,
     AnswerIn,
     ChangeIn,
     EvaluationIn,
     ImproverUsageIn,
     Proposal,
-    ProposalDecisionIn,
     ProposalDiff,
     ProposalKind,
     RecipeIn,
     Round,
     RoundEvaluationIn,
-    RoundIn,
     Run,
     Settings,
     StageIn,
@@ -48,7 +36,7 @@ from backend.models import (
 )
 from backend.records import INSTRUCTIONS
 from backend.rule import keep_or_roll_back
-from backend.runs import handing_to_the_agent, load_run
+from backend.runs import load_run
 from backend.settings import models_allowed, price, read_settings
 from backend.spending import estimate, spent
 from backend.tables import (
@@ -65,6 +53,15 @@ from backend.version_scores import (
     first_evaluations_needed,
     round_runs,
     scores,
+)
+from backend.versions import (
+    CURRENT_CONFIG,
+    CURRENT_RECIPE,
+    current_recipe_version,
+    current_version,
+    load_recipe,
+    load_version,
+    make_current,
 )
 
 router = APIRouter()
@@ -149,15 +146,38 @@ def waiting_proposal(db: Connection, round_: Round, proposal_id: int) -> Proposa
 
 
 @router.post("/api/rounds/start", operation_id="start_round", status_code=202)
-def start_round(handler: Senior, db: Db) -> dict[str, str]:
-    """Ask the agent's service to start a round of the improver."""
+def start_round(handler: Senior, db: Db) -> Round:
+    """Start a round of the improver, which the agent works, unless a round is open
+    or the agent's work is going."""
     if (open_id := the_open_round(db)) is not None:
         raise HTTPException(
             409, f"Round {load_round(db, open_id).number} is still open"
         )
-    with handing_to_the_agent():
-        agent_service.start_round(handler.handler_id)
-    return {"started_by": handler.name}
+    work.starting(db)
+    round_id = f"ROUND-{uuid4().hex[:8]}"
+    db.execute(
+        insert(rounds).values(
+            round_id=round_id,
+            position=db.scalar(select(func.count()).select_from(rounds)),
+            thread_id=str(uuid4()),
+            stage="first_evaluations",
+            progress=0,
+            recipe_version=current_recipe_version(db),
+            settings=read_settings(db).model_dump_json(),
+            version_before=current_version(db),
+            started_by=handler.name,
+            started_at=now(),
+        )
+    )
+    db.commit()
+
+    def undo(reason: str) -> None:
+        work.stop_round(db, round_id, reason)
+        db.commit()
+
+    with work.handing_to_the_agent(undo):
+        agent_service.work_round(round_id)
+    return load_round(db, round_id)
 
 
 @router.post("/api/rounds/{round_id}/stop", operation_id="stop_round")
@@ -180,16 +200,48 @@ def stop_round(round_id: str, handler: Senior, db: Db) -> Round:
 )
 def answer_proposal(
     round_id: str, proposal_id: int, answer: AnswerIn, handler: Senior, db: Db
-) -> AnswerIn:
-    """Approve or reject the improver's proposal, through the agent's service."""
-    waiting_proposal(db, open_round(db, round_id), proposal_id)
+) -> Round:
+    """Approve or reject the improver's proposal, as the signed-in handler; the
+    agent then carries the round on, unless the agent's work is going."""
+    round_ = open_round(db, round_id)
+    proposal = waiting_proposal(db, round_, proposal_id)
     if answer.decision == "reject" and not answer.reason.strip():
         raise HTTPException(422, "Say why, so the improver can do better")
-    with handing_to_the_agent():
-        agent_service.answer_proposal(
-            round_id, proposal_id, answer.decision, answer.reason, handler.handler_id
+    work.starting(db)
+    approved = answer.decision == "approve"
+    set_proposal(
+        db,
+        proposal_id,
+        status="approved" if approved else "rejected",
+        decided_by=handler.name,
+        decided_at=now(),
+        rejection=None if approved else answer.reason,
+    )
+    set_round(db, round_id, stage="improving", progress=0)
+    db.commit()
+
+    def undo(reason: str) -> None:
+        """Clear the review, so the proposal waits for one again."""
+        set_proposal(
+            db,
+            proposal_id,
+            status="waiting",
+            decided_by=None,
+            decided_at=None,
+            rejection=None,
         )
-    return answer
+        set_round(db, round_id, stage=f"awaiting_{proposal.kind}", progress=0)
+        db.commit()
+
+    with work.handing_to_the_agent(undo):
+        agent_service.carry_round_on(round_id, proposal_id)
+    return load_round(db, round_id)
+
+
+def set_proposal(db: Connection, proposal_id: int, **values: object) -> None:
+    db.execute(
+        update(proposals).where(proposals.c.proposal_id == proposal_id).values(**values)
+    )
 
 
 # What the dashboard and the improver read.
@@ -281,32 +333,6 @@ def list_first_evaluations(round_id: str, db: Db) -> list[str]:
 # What the agent's service records as the improver works.
 
 
-@router.post("/api/rounds", operation_id="create_round", dependencies=[AGENT])
-def create_round(round_in: RoundIn, db: Db) -> Round:
-    """Record a new round, working to the settings and recipe as they stand now."""
-    if (open_id := the_open_round(db)) is not None:
-        raise HTTPException(
-            409, f"Round {load_round(db, open_id).number} is still open"
-        )
-    round_id = f"ROUND-{uuid4().hex[:8]}"
-    db.execute(
-        insert(rounds).values(
-            round_id=round_id,
-            position=db.scalar(select(func.count()).select_from(rounds)),
-            thread_id=round_in.thread_id,
-            stage="first_evaluations",
-            progress=0,
-            recipe_version=current_recipe_version(db),
-            settings=read_settings(db).model_dump_json(),
-            version_before=current_version(db),
-            started_by=handler_name(db, round_in.started_by),
-            started_at=now(),
-        )
-    )
-    db.commit()
-    return load_round(db, round_id)
-
-
 @router.post(
     "/api/rounds/{round_id}/stage",
     operation_id="record_round_stage",
@@ -321,18 +347,6 @@ def record_round_stage(round_id: str, stage: StageIn, db: Db) -> Round:
     set_round(db, round_id, **values)
     db.commit()
     return load_round(db, round_id)
-
-
-@router.post(
-    "/api/rounds/stop-open", operation_id="stop_open_rounds", dependencies=[AGENT]
-)
-def stop_open_rounds(db: Db) -> list[str]:
-    """Mark the rounds a restart cut off as stopped; any waiting for a handler wait."""
-    cut_off = rounds.c.stage.not_in((*ENDED_STAGES, *WAITING_STAGES))
-    stopped = list(db.scalars(select(rounds.c.round_id).where(cut_off)))
-    db.execute(update(rounds).where(cut_off).values(stage="stopped", ended_at=now()))
-    db.commit()
-    return stopped
 
 
 def record_proposal(
@@ -374,32 +388,6 @@ def record_recipe_proposal(round_id: str, recipe: RecipeIn, db: Db) -> Round:
     """Record the improver's proposed recipe, to wait for a handler's approval."""
     open_round(db, round_id)
     return record_proposal(db, round_id, "recipe", **recipe.model_dump())
-
-
-@router.post(
-    "/api/rounds/{round_id}/proposals/{proposal_id}/decision",
-    operation_id="record_proposal_decision",
-    dependencies=[AGENT],
-)
-def record_proposal_decision(
-    round_id: str, proposal_id: int, decision: ProposalDecisionIn, db: Db
-) -> Round:
-    """Record a handler's approval or rejection, as the service resumes the improver."""
-    waiting_proposal(db, open_round(db, round_id), proposal_id)
-    approved = decision.decision == "approve"
-    db.execute(
-        update(proposals)
-        .where(proposals.c.proposal_id == proposal_id)
-        .values(
-            status="approved" if approved else "rejected",
-            decided_by=handler_name(db, decision.handler_id),
-            decided_at=now(),
-            rejection=None if approved else decision.reason,
-        )
-    )
-    set_round(db, round_id, stage="improving", progress=0)
-    db.commit()
-    return load_round(db, round_id)
 
 
 @router.post(

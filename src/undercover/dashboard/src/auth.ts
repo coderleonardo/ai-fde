@@ -12,10 +12,21 @@ supabase.auth.onAuthStateChange((_event, session) => {
   accessToken = session?.access_token ?? null;
 });
 
+// A sign-in lasts an hour; one sent to the Copilot should outlast its turn.
+const FRESH_FOR_SECONDS = 20 * 60;
+
 export const auth = {
   /** The signed-in handler's access token, or null when nobody is signed in. */
   token(): string | null {
     return accessToken;
+  },
+
+  /** Renew the sign-in when it has less than 20 minutes left. */
+  async freshToken(): Promise<void> {
+    const { data } = await supabase.auth.getSession();
+    const expiresAt = data.session?.expires_at ?? 0;
+    if (expiresAt - Date.now() / 1000 < FRESH_FOR_SECONDS)
+      await supabase.auth.refreshSession();
   },
 
   /** Sign in with an email and password: null once signed in, or why not. */

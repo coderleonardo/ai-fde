@@ -1,5 +1,5 @@
 import { type APIRequestContext } from "@playwright/test";
-import { expect, test } from "./agent";
+import { agentCalls, expect, recordDecision, test } from "./agent";
 import { signIn } from "./signin";
 
 async function decide(
@@ -11,13 +11,11 @@ async function decide(
   await request.post(`/api/claims/${claimId}/start`, {
     data: { thread_id: "e2e" },
   });
-  const response = await request.post(`/api/claims/${claimId}/decision`, {
-    data: {
-      decision,
-      payout,
-      reasons: `Recorded by the end-to-end test as a ${decision}.`,
-      policy_section: "9. General exclusions",
-    },
+  const response = await recordDecision(request, claimId, {
+    decision,
+    payout,
+    reasons: `Recorded by the end-to-end test as a ${decision}.`,
+    section: "9. General exclusions",
   });
   expect(response.ok()).toBe(true);
 }
@@ -67,7 +65,9 @@ test("a sign-off on the dashboard pays the claim, and the agent is told", async 
   await page.goto("/#/claims/CLM-1003");
   await expect(page.locator(".chip.awaiting_signoff")).toBeVisible();
   await expect(page.getByText(/^Paid/)).toHaveCount(0);
-  await expect(page.getByText("as Dana Whitfield")).toBeVisible();
+  await expect(
+    page.getByRole("main").getByText("as Dana Whitfield"),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Sign off and pay" }).click();
   await expect(page.locator(".chip.decided")).toBeVisible();
   await expect(
@@ -76,11 +76,39 @@ test("a sign-off on the dashboard pays the claim, and the agent is told", async 
     ),
   ).toBeVisible();
   await expect
-    .poll(async () => {
-      const calls = await request.get("http://127.0.0.1:8003/calls");
-      return ((await calls.json()) as { path: string }[]).map((c) => c.path);
-    })
-    .toContain("/claims/CLM-1003/resume");
+    .poll(async () => agentCalls(request))
+    .toContainEqual({ operation: "resume_claim", claim_id: "CLM-1003" });
+});
+
+test("a payout sent back with a note keeps the decision, and the agent is told", async ({
+  page,
+  request,
+}) => {
+  await decide(request, "CLM-1004", "approve", 1250);
+  await page.goto("/#/claims/CLM-1004");
+  await expect(page.locator(".chip.awaiting_signoff")).toBeVisible();
+  const send = page.getByRole("button", { name: "Send back" });
+  await expect(send).toBeDisabled();
+  await page
+    .getByLabel(/send it back to the agent/)
+    .fill("The receipt covers one night, not two.");
+  await send.click();
+  await expect(page.locator(".chip.sent_back")).toBeVisible();
+  await expect(page.getByText("No decision yet.")).toBeVisible();
+  const sentBack = page.getByRole("region", { name: "Sent back" });
+  await expect(sentBack.getByText("$1,250.00")).toBeVisible();
+  await expect(
+    sentBack.getByText(/^Sent back by Dana Whitfield on .* UTC:$/),
+  ).toBeVisible();
+  await expect(
+    sentBack.getByText("The receipt covers one night, not two."),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Sent back to the agent and waiting for the next dispatch."),
+  ).toBeVisible();
+  await expect
+    .poll(async () => agentCalls(request))
+    .toContainEqual({ operation: "resume_claim", claim_id: "CLM-1004" });
 });
 
 test("the configuration shows version 1 read only, in place of the instructions", async ({
@@ -92,27 +120,52 @@ test("the configuration shows version 1 read only, in place of the instructions"
   ).toBeVisible();
   await expect(page.getByText("qwen/qwen3.8-27b").first()).toBeVisible();
   await expect(page.getByText(/You are the UnderCover Agent/)).toHaveCount(1);
-  await expect(page.getByRole("textbox")).toHaveCount(0);
+  await expect(page.getByRole("main").getByRole("textbox")).toHaveCount(0);
   await page.getByRole("button", { name: "Show changes" }).click();
   await expect(
     page.getByRole("list", { name: "Changes to the instructions" }),
   ).toBeVisible();
 });
 
-test("a claim shows the sections the agent read", async ({ page, request }) => {
-  for (const [document, number] of [
-    ["wording", 3],
-    ["manual", 10],
-  ] as const) {
-    const response = await request.post("/api/claims/CLM-1012/reads", {
-      data: { document, number },
+test("a claim shows the context the agent used and its whole decision", async ({
+  page,
+  request,
+}) => {
+  const source = {
+    system: "The policy wording",
+    owner: "Legal",
+    reviewed: "2026-09-01",
+  };
+  for (const text of ["The term Carrier", "The term Carrier"]) {
+    const step = await request.post("/api/claims/CLM-1012/steps", {
+      data: {
+        kind: "lookup",
+        text,
+        detail: {
+          tool: "lookup_term",
+          looked_up: text,
+          files: [{ file: "glossary.yaml", source }],
+        },
+      },
     });
-    expect(response.ok()).toBe(true);
+    expect(step.ok()).toBe(true);
   }
+  await request.post("/api/claims/CLM-1012/steps", {
+    data: {
+      kind: "refusal",
+      text: "Tool Execution Denied",
+      detail: { by: "gateway", tool: "pay_claim" },
+    },
+  });
+  await decide(request, "CLM-1012", "approve", 120);
   await page.goto("/#/claims/CLM-1012");
-  const reads = page.locator('section[aria-labelledby="reads"] li');
-  await expect(reads).toHaveText([
-    "Policy wording 3. Trip Delay",
-    "Claims manual 10. Meals without receipts",
-  ]);
+  await expect(
+    page
+      .getByRole("list", { name: "Looked up in glossary.yaml" })
+      .getByRole("listitem"),
+  ).toHaveText(["The term Carrier"]);
+  await expect(page.getByText("Refused by the Gateway")).toBeVisible();
+  const calculation = page.getByRole("table", { name: "Calculation" });
+  await expect(calculation.getByText("Payout")).toBeVisible();
+  await expect(page.getByText(/Decided by UnderCover Agent/)).toBeVisible();
 });

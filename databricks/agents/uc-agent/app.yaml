@@ -1,0 +1,27 @@
+command:
+- uv
+- run
+- start-server
+env:
+- name: LAKEBASE_ENDPOINT
+  value: projects/undercover/branches/production/endpoints/primary
+- name: LAKEBASE_SCHEMA
+  value: undercover_agent
+- name: MODEL_NAME
+  value: system.ai.gpt-oss-120b
+- name: DATABRICKS_SECRET_UNDERCOVER_API_KEY
+  value: undercover/api-key
+- name: PIP_INDEX_URL
+  value: https://pypi.org/simple/
+- name: UV_INDEX_URL
+  value: https://pypi.org/simple/
+- name: UV_DEFAULT_INDEX
+  value: https://pypi.org/simple/
+- name: DATABRICKS_AGENTBRICKS_RUNTIME_STORE_LAKEBASE_ENDPOINT
+  value: projects/agent-bricks-uc-agent-runtime-store/branches/production/endpoints/primary
+- name: DATABRICKS_AGENTBRICKS_RUNTIME_STORE_SCHEMA
+  value: databricks_agentkit_runtime_c3f8fc01bfab
+- name: MLFLOW_TRACKING_URI
+  value: databricks
+- name: MLFLOW_EXPERIMENT_ID
+  value: '3404275464101959'

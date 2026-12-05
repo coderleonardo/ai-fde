@@ -1,0 +1,9 @@
+# Each project folder (app/, agents/*) has its own .gitignore too.
+.env
+.venv/
+node_modules/
+__pycache__/
+.coverage
+coverage/
+*.db
+.ruff_cache/

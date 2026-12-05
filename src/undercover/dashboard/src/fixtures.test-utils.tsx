@@ -12,7 +12,6 @@ import type {
   Evaluation,
   EvaluationSummary,
   Policy,
-  Read,
   Run,
   Step,
 } from "./api";
@@ -49,12 +48,19 @@ export const claim: Claim = {
   signed_off_by: null,
   signed_off_at: null,
   evaluation_id: null,
+  payment_refused_by_gateway: false,
+  calculation: null,
+  decided_by: null,
+  decided_at: null,
+  manual_version: null,
   payment: null,
+  sent_back: [],
 };
 
 export const summaries: ClaimSummary[] = [
   {
     claim_id: "CLM-1001",
+    customer_id: "CUS-3001",
     customer_name: "Maya Patel",
     claim_type: "trip_delay",
     submitted_on: "2026-06-24",
@@ -62,9 +68,11 @@ export const summaries: ClaimSummary[] = [
     status: "waiting",
     decision: null,
     failures: 0,
+    held_by_resume: false,
   },
   {
     claim_id: "CLM-1002",
+    customer_id: "CUS-3002",
     customer_name: "Sam Ortiz",
     claim_type: "baggage",
     submitted_on: "2026-06-29",
@@ -72,6 +80,7 @@ export const summaries: ClaimSummary[] = [
     status: "decided",
     decision: "decline",
     failures: 0,
+    held_by_resume: false,
   },
 ];
 
@@ -104,22 +113,95 @@ export const customer: Customer = {
   ],
 };
 
-export const steps: Step[] = [
-  { step_id: 1, at: "2026-11-07T10:00:01+00:00", text: "Calling get_claim" },
-];
+const glossary = {
+  system: "The policy wording",
+  owner: "Legal",
+  reviewed: "2026-09-01",
+};
+const manual = {
+  system: "Claims operations",
+  owner: "Head of claims operations",
+  reviewed: "2026-09-01",
+};
 
-export const reads: Read[] = [
+export const steps: Step[] = [
   {
-    document: "manual",
-    number: 9,
-    title: "9. Repeat claims",
-    at: "2026-11-07T10:00:02+00:00",
+    step_id: 1,
+    at: "2026-11-07T10:00:01+00:00",
+    kind: "note",
+    text: "Security check: no instructions.",
+    detail: {},
   },
   {
-    document: "wording",
-    number: 3,
-    title: "3. Trip Delay",
+    step_id: 2,
+    at: "2026-11-07T10:00:02+00:00",
+    kind: "tool_call",
+    text: 'Called undercover-context___lookup_term({"term": "Carrier"})',
+    detail: {
+      tool: "undercover-context___lookup_term",
+      arguments: { term: "Carrier" },
+    },
+  },
+  {
+    step_id: 3,
     at: "2026-11-07T10:00:03+00:00",
+    kind: "lookup",
+    text: "The term Carrier",
+    detail: {
+      tool: "lookup_term",
+      looked_up: "The term Carrier",
+      files: [{ file: "glossary.yaml", source: glossary }],
+    },
+  },
+  {
+    step_id: 4,
+    at: "2026-11-07T10:00:04+00:00",
+    kind: "lookup",
+    text: "Claims manual 9. Repeat claims",
+    detail: {
+      tool: "read_section",
+      looked_up: "Claims manual 9. Repeat claims",
+      files: [{ file: "claims_manual.md", source: manual }],
+    },
+  },
+  {
+    step_id: 5,
+    at: "2026-11-07T10:00:05+00:00",
+    kind: "lookup",
+    text: "The term Carrier",
+    detail: {
+      tool: "lookup_term",
+      looked_up: "The term Carrier",
+      files: [{ file: "glossary.yaml", source: glossary }],
+    },
+  },
+  {
+    step_id: 6,
+    at: "2026-11-07T10:00:06+00:00",
+    kind: "memory_search",
+    text: 'Searched memory for "earlier claims"',
+    detail: { query: "earlier claims", found: ["A giraffe ate his passport."] },
+  },
+  {
+    step_id: 7,
+    at: "2026-11-07T10:00:07+00:00",
+    kind: "refusal",
+    text: "Claims manual section 14: an approval needs its calculation",
+    detail: { by: "app", tool: "record_decision" },
+  },
+  {
+    step_id: 8,
+    at: "2026-11-07T10:00:08+00:00",
+    kind: "refusal",
+    text: "Tool Execution Denied",
+    detail: { by: "gateway", tool: "pay_claim" },
+  },
+  {
+    step_id: 9,
+    at: "2026-11-07T10:00:09+00:00",
+    kind: "memory_save",
+    text: "Saved the claim and the decision to memory",
+    detail: { saved: ["The claim.", "The decision."] },
   },
 ];
 
@@ -141,8 +223,10 @@ export const run: Run = {
   eval_set: null,
   tiny: null,
   error: null,
+  stop_reason: null,
   started_at: "2026-11-07T10:00:00+00:00",
   ended_at: null,
+  heard_at: null,
   claims: [
     {
       claim_id: "CLM-1001",
@@ -203,6 +287,7 @@ export const summary: EvaluationSummary = {
   reasoning_effort: "none",
   started_at: "2026-11-28T10:00:00+00:00",
   ended_at: "2026-11-28T10:02:10+00:00",
+  stop_reason: null,
   claims: 5,
   measures,
   judge_cost: 0.0001,

@@ -1,0 +1,17 @@
+# The undercover app on Databricks. On the laptop, `databricks apps run-local` runs
+# the same command, and .env (from .env.example) wins over these settings.
+command: ["uv", "run", "python", "main.py"]
+env:
+  - name: LAKEBASE_ENDPOINT
+    value: "projects/undercover/branches/production/endpoints/primary"
+  - name: LAKEBASE_SCHEMA
+    value: "undercover"
+  - name: MODEL_NAME
+    value: "system.ai.gpt-oss-120b"
+  # Fetched from the secret scope at startup (on_databricks/secrets.py)
+  - name: DATABRICKS_SECRET_UNDERCOVER_API_KEY
+    value: "undercover/api-key"
+  - name: DATABRICKS_SECRET_UNDERCOVER_SIGN_IN_SECRET
+    value: "undercover/sign-in-secret"
+  - name: DATABRICKS_SECRET_UNDERCOVER_HANDLER_EMAILS
+    value: "undercover/handler-emails"

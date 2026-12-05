@@ -55,6 +55,7 @@ export function EvaluationPage({ runId }: Readonly<{ runId: string }>) {
             {evaluation.concurrency} at once, on{" "}
             <span className="mono">{evaluation.model}</span> with reasoning
             effort {evaluation.reasoning_effort}.
+            {evaluation.stop_reason && ` Stopped: ${evaluation.stop_reason}.`}
           </>
         }
       />

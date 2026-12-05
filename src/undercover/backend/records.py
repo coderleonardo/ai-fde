@@ -1,42 +1,19 @@
-"""UnderCover's records: policies, customers, documents and instructions."""
+"""UnderCover's records: policies, customers and the instructions."""
 
 import json
-import re
 from pathlib import Path
 
-from fastapi import APIRouter, HTTPException
-from sqlalchemy import Connection
+from fastapi import APIRouter
+from sqlalchemy import select
 
-from backend.auth import AGENT, AGENT_OR_HANDLER
+from backend.auth import AGENT_OR_HANDLER, SIGNED_IN
 from backend.db import Db, record, setting
-from backend.models import (
-    Customer,
-    Policy,
-    Section,
-    SectionText,
-)
+from backend.models import Customer, FoundCustomer, Policy
 from backend.tables import customers, policies
 
 router = APIRouter()
 
 INSTRUCTIONS = Path(__file__).parent / "instructions"
-DOCUMENTS = {"wording": "policy_wording", "manual": "claims_manual"}
-
-
-def sections(db: Connection, document: str) -> list[SectionText]:
-    """Split the wording or the manual into its numbered sections, or raise a 404."""
-    if document not in DOCUMENTS:
-        raise HTTPException(404, f"No document {document}")
-    chunks = re.split(r"^## ", setting(db, DOCUMENTS[document]), flags=re.MULTILINE)
-    return [
-        SectionText(
-            document=document,
-            number=int(chunk.split(".", 1)[0]),
-            title=chunk.splitlines()[0],
-            text=f"## {chunk.strip()}",
-        )
-        for chunk in chunks[1:]
-    ]
 
 
 @router.get(
@@ -57,6 +34,29 @@ def get_policy(policy_id: str, db: Db) -> Policy:
 
 
 @router.get(
+    "/api/customers/search",
+    operation_id="find_customers",
+    dependencies=[SIGNED_IN],
+)
+def find_customers(name: str, db: Db) -> list[FoundCustomer]:
+    """Find the customers whose name holds every word given, whatever the case."""
+    words = name.lower().split()
+    found = []
+    for row in db.execute(select(customers.c.data)):
+        customer = Customer.model_validate_json(row.data)
+        if words and all(word in customer.name.lower() for word in words):
+            found.append(customer)
+    owned = [json.loads(row.data) for row in db.execute(select(policies.c.data))]
+
+    def policies_of(customer: Customer) -> list[str]:
+        return [
+            p["policy_id"] for p in owned if p["customer_id"] == customer.customer_id
+        ]
+
+    return [FoundCustomer(customer=c, policy_ids=policies_of(c)) for c in found]
+
+
+@router.get(
     "/api/customers/{customer_id}",
     operation_id="get_customer",
     dependencies=[AGENT_OR_HANDLER],
@@ -64,13 +64,3 @@ def get_policy(policy_id: str, db: Db) -> Policy:
 def get_customer(customer_id: str, db: Db) -> Customer:
     """Read a customer and their claim history."""
     return Customer(**record(db, customers, customer_id))
-
-
-@router.get(
-    "/api/documents/{document}/sections",
-    operation_id="list_sections",
-    dependencies=[AGENT],
-)
-def list_sections(document: str, db: Db) -> list[Section]:
-    """List the numbered sections of the policy wording or the claims manual."""
-    return [Section(number=s.number, title=s.title) for s in sections(db, document)]

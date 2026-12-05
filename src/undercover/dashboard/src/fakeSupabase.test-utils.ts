@@ -8,6 +8,21 @@ type Listener = (
 /** A stand-in for Supabase Auth in the unit tests: signed in until told otherwise. */
 export const fakeAuth = {
   session: { access_token: "test-token" } as { access_token: string } | null,
+  expiresAt: Date.now() / 1000 + 3600,
+  getSession: vi.fn(() =>
+    Promise.resolve({
+      data: {
+        session: fakeAuth.session && {
+          ...fakeAuth.session,
+          expires_at: fakeAuth.expiresAt,
+        },
+      },
+    }),
+  ),
+  refreshSession: vi.fn(() => {
+    fakeAuth.expiresAt = Date.now() / 1000 + 3600;
+    return Promise.resolve({ error: null });
+  }),
   signInError: null as { status: number } | null,
   listeners: [] as Listener[],
   signInWithPassword: vi.fn(() => {
@@ -41,6 +56,7 @@ export const fakeAuth = {
   },
   reset() {
     fakeAuth.signInError = null;
+    fakeAuth.expiresAt = Date.now() / 1000 + 3600;
     fakeAuth.tell({ access_token: "test-token" });
   },
 };

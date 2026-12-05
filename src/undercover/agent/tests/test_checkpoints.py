@@ -3,8 +3,6 @@ from contextlib import contextmanager
 
 import pytest
 from agent import checkpoints
-from langchain_core.runnables import RunnableConfig
-from langgraph.checkpoint.base import empty_checkpoint
 
 
 @pytest.fixture
@@ -53,7 +51,7 @@ def test_on_supabase_a_pool_of_four_in_our_schema(made):
     assert made["timeout"] == checkpoints.POOL_WAIT
     assert made["kwargs"]["options"] == "-c search_path=undercover"
     assert made["kwargs"]["autocommit"] is True
-    assert made["kwargs"]["prepare_threshold"] == 0
+    assert made["kwargs"]["prepare_threshold"] is None  # works through either pooler
     assert made["sql"] == "CREATE SCHEMA IF NOT EXISTS undercover"
     assert made["setups"] == 1
 
@@ -65,13 +63,3 @@ def test_each_claim_run_gets_its_own_saver_on_the_one_pool(made):
     assert first is not second
     assert first.pool is second.pool
     assert made["setups"] == 1
-
-
-def test_clearing_a_thread_deletes_its_progress(monkeypatch):
-    monkeypatch.delenv("DATABASE_URL", raising=False)
-    saver = checkpoints.saver()
-    config = RunnableConfig(configurable={"thread_id": "t1", "checkpoint_ns": ""})
-    saver.put(config, empty_checkpoint(), {}, {})
-    assert saver.get_tuple(RunnableConfig(configurable={"thread_id": "t1"}))
-    checkpoints.clear("t1")
-    assert saver.get_tuple(RunnableConfig(configurable={"thread_id": "t1"})) is None

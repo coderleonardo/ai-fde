@@ -1,6 +1,6 @@
 import pytest
 
-from backend import agent_service, auth, judge, seed
+from backend import agent_service, auth, copilot_service, judge, seed
 from backend.db import engine
 from backend.tests.judge_stub import StubJudge
 from backend.tests.signin import API_KEY, PUBLIC_KEY
@@ -30,10 +30,31 @@ def stub_judge(monkeypatch) -> StubJudge:
 
 
 @pytest.fixture(autouse=True)
-def agent_calls(monkeypatch) -> list[str]:
-    """Catch what the backend hands to the agent's service, which tests never reach."""
-    calls: list[str] = []
-    monkeypatch.setattr(agent_service, "send", calls.append)
+def agent_calls(monkeypatch) -> list[dict]:
+    """Take what the backend hands the agent, which tests never reach, and never
+    send it to AgentCore Runtime. The agent takes every piece of work."""
+    monkeypatch.delenv("UNDERCOVER_AGENT_RUNTIME", raising=False)
+    calls: list[dict] = []
+
+    def take(payload: dict) -> dict:
+        calls.append(payload)
+        return {"accepted": True}
+
+    monkeypatch.setattr(agent_service, "invoke", take)
+    return calls
+
+
+@pytest.fixture(autouse=True)
+def copilot_calls(monkeypatch) -> list[tuple[dict, str]]:
+    """Take what the backend hands the Copilot, which tests never reach, and never
+    send it to AgentCore Runtime. The Copilot takes every turn."""
+    monkeypatch.delenv("UNDERCOVER_COPILOT_RUNTIME", raising=False)
+    calls: list[tuple[dict, str]] = []
+
+    def take(payload: dict, conversation_id: str) -> None:
+        calls.append((payload, conversation_id))
+
+    monkeypatch.setattr(copilot_service, "start", take)
     return calls
 
 

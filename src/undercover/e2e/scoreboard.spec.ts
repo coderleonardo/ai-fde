@@ -1,8 +1,6 @@
 import { type APIRequestContext } from "@playwright/test";
-import { expect, test } from "./agent";
+import { runsHanded, expect, finishRuns, recordDecision, test } from "./agent";
 import { asHandler, signIn } from "./signin";
-
-const AGENT = "http://127.0.0.1:8003";
 
 interface Copy {
   claim_id: string;
@@ -19,13 +17,11 @@ async function answer(
   await request.post(`/api/claims/${copy.claim_id}/start`, {
     data: { thread_id: "e2e" },
   });
-  const decided = await request.post(`/api/claims/${copy.claim_id}/decision`, {
-    data: {
-      decision,
-      payout,
-      reasons: "Recorded by the end-to-end test.",
-      policy_section: "3. Trip Delay",
-    },
+  const decided = await recordDecision(request, copy.claim_id, {
+    decision,
+    payout,
+    reasons: "Recorded by the end-to-end test.",
+    section: "3. Trip Delay",
   });
   expect(decided.ok()).toBe(true);
   await request.post(`/api/claims/${copy.claim_id}/work`, {
@@ -41,7 +37,7 @@ test.beforeEach(async ({ page }) => {
   await signIn(page);
 });
 
-test("starting an evaluation on the scoreboard hands its set and N to the agent's service", async ({
+test("starting an evaluation on the scoreboard hands its set and N to the agent", async ({
   page,
   request,
 }) => {
@@ -55,31 +51,32 @@ test("starting an evaluation on the scoreboard hands its set and N to the agent'
   await page
     .getByRole("spinbutton", { name: "Claim agents at once" })
     .fill("5");
+  const handed = await runsHanded(request);
   await page.getByRole("button", { name: "Start" }).click();
-  await expect
-    .poll(
-      async () =>
-        (await (await request.get(`${AGENT}/calls`)).json()) as unknown[],
-    )
-    .toContainEqual({
-      path: "/evaluations",
-      body: { concurrency: 5, eval_set: "held_out", tiny: true },
-    });
+  await expect.poll(() => runsHanded(request)).toBe(handed + 1);
+  const evaluations = await request.get("/api/evaluations", {
+    headers: await asHandler(request),
+  });
+  const [newest] = (await evaluations.json()) as {
+    eval_set: string;
+    tiny: boolean;
+    concurrency: number;
+  }[];
+  expect([newest.eval_set, newest.tiny, newest.concurrency]).toEqual([
+    "held_out",
+    true,
+    5,
+  ]);
+  await finishRuns(request);
 });
 
 test("an evaluation played out through the API shows on the scoreboard and opens to its claims", async ({
   page,
   request,
 }) => {
-  const created = await request.post("/api/runs/evaluations", {
-    data: {
-      concurrency: 5,
-      model: "qwen/qwen3.8-27b",
-      config_version: 1,
-      reasoning_effort: "default",
-      eval_set: "evaluation",
-      tiny: true,
-    },
+  const created = await request.post("/api/evaluations", {
+    headers: await asHandler(request),
+    data: { concurrency: 5, eval_set: "evaluation", tiny: true },
   });
   expect(created.ok()).toBe(true);
   const run = (await created.json()) as { run_id: string; claims: Copy[] };

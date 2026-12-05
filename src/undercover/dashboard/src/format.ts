@@ -1,4 +1,4 @@
-import type { Decision, DocumentName, EvalSet, RunStatus, Status } from "./api";
+import type { Decision, EvalSet, RunStatus, Status } from "./api";
 
 const usd = new Intl.NumberFormat("en-US", {
   style: "currency",
@@ -22,6 +22,7 @@ export const statusLabels: Record<Status, string> = {
   waiting: "Waiting",
   in_progress: "In progress",
   awaiting_signoff: "Waiting for sign-off",
+  sent_back: "Sent back",
   decided: "Decided",
 };
 
@@ -63,11 +64,6 @@ export function modelCost(amount: number): string {
   return cents.format(amount);
 }
 
-export const documentLabels: Record<DocumentName, string> = {
-  wording: "Policy wording",
-  manual: "Claims manual",
-};
-
 /** The judge's grade, from 0 (F) to 3 (A), or that there's none. */
 export function grade(score: number | null): string {
   return score === null ? "Not graded" : `${score.toFixed(2)} of 3`;
@@ -76,4 +72,15 @@ export function grade(score: number | null): string {
 export function yesNo(value: boolean | null): string {
   if (value === null) return "";
   return value ? "Yes" : "No";
+}
+
+// A claim id not already inside a link becomes a link to the claim's page. Models
+// often write its hyphen as a non-breaking one, which the link straightens out.
+const CLAIM_ID = /(?<![[/])\b(CLM[-\u2010\u2011\u2012\u2013](\d{4,}))\b(?!\])/g;
+
+export function linkClaims(markdown: string): string {
+  return markdown.replace(
+    CLAIM_ID,
+    (_, id: string, digits: string) => `[${id}](#/claims/CLM-${digits})`,
+  );
 }

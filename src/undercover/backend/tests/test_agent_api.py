@@ -28,8 +28,6 @@ def test_the_document_has_exactly_the_claim_agents_operations():
         "get_claim",
         "get_policy",
         "get_customer",
-        "list_sections",
-        "read_section",
         "calculate_payout",
         "record_decision",
         "pay_claim",

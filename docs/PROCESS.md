@@ -1,15 +1,17 @@
 # Process
 
-`uv sync` and `npm install` at the repo root install everything, including a git pre-commit hook. `npm run dev` starts the backend (port 8000), the agent's service (port 8002) and the dashboard (port 5173), with `.env`. `npm run seed` reseeds the database: Supabase when `DATABASE_URL` is in `.env`, otherwise the SQLite file.
+`uv sync` and `npm install` at the repo root install everything, including a git pre-commit hook. `npm run dev` starts the backend (port 8000), the agent's AgentCore app (127.0.0.1:8080, `uvicorn agent.entrypoint:app` with reload), the Copilot's AgentCore app (127.0.0.1:8081, `uvicorn agent.copilot.entrypoint:app` with reload), the context layer (port 8006, `uv run -m context`) and the dashboard (port 5173), with `.env`. AgentCore's own `agentcore dev` also serves on port 8080, so stop it first. `npm run seed` reseeds the database: Supabase when `DATABASE_URL` is in `.env`, otherwise the SQLite file.
 
 `npm run build` builds the dashboard into `src/undercover/dashboard/dist`, which the backend then serves at `/` (see Deployment in `docs/TECH_STACK.md`).
 
 `npm run check` runs every check:
 
-- Python: ruff (lint and format), pyright, and pytest with 80% coverage
+- Python: ruff (lint and format), pyright, and pytest with 80% coverage, over `src/undercover/` and `context/`
 - The server group: `backend.main` imports with only the `server` dependency group, in a temporary environment that leaves `.venv` alone
+- The context group: `context.server` imports with only the `context` dependency group, in the same way
+- The runtime group: `runtime.main` and `runtime.copilot` import with only the `runtime` dependency group, in the same way, with `src/undercover` on the path as the deployment puts `agent/` beside `runtime/`
 - TypeScript: ESLint, Prettier, tsc, and vitest with 80% coverage
-- Playwright end-to-end tests
+- Playwright end-to-end tests, one at a time, since they share one database and the app keeps one piece of the agent's work going at a time
 
 The pre-commit hook runs the format, lint, type and unit test checks on every commit.
 
@@ -53,7 +55,7 @@ Write each finding and its fix into the plan, under "Review before handover", th
 - Outside a plan, commit each change once you have checked it.
 - Run `npm run check` before you hand work over, and review the diff, as above.
 - Never use `git commit --no-verify`.
-- Tests never call a model, the judge or Supabase Auth: they use stub models, a stub judge and test-signed tokens, and the end-to-end tests stand-ins for each.
+- Tests never call a model, the judge, Supabase Auth, AWS or the Gateway: they use stub models, a stub judge, test-signed tokens, a stand-in Gateway and a stand-in memory, and the end-to-end tests stand-ins for each.
 - Run npm on a Node version the project's `engines` allows (`.npmrc` has `engine-strict`); with nvm, `nvm use 22.23.4` or later.
 - Never lower a threshold, turn off a rule or exclude a file to get a green run. If a rule looks wrong, stop and ask.
 - Keep `docs/STATUS.md` up to date.

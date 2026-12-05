@@ -11,6 +11,7 @@ from backend import (
     auth,
     claims,
     configuration,
+    conversations,
     dashboard,
     evaluations,
     payouts,
@@ -18,8 +19,10 @@ from backend import (
     rounds,
     runs,
     seed,
+    send_backs,
     settings,
     usage,
+    work,
 )
 from backend.db import engine
 
@@ -38,6 +41,7 @@ app = FastAPI(title="UnderCover", lifespan=lifespan)
 app.include_router(auth.router)
 app.include_router(records.router)
 app.include_router(claims.router)
+app.include_router(send_backs.router)
 app.include_router(runs.router)
 app.include_router(payouts.router)
 app.include_router(usage.router)
@@ -46,6 +50,8 @@ app.include_router(settings.router)
 app.include_router(configuration.router)
 app.include_router(rounds.router)
 app.include_router(agent_api.router)
+app.include_router(work.router)
+app.include_router(conversations.router)
 
 
 @app.get("/api/health", operation_id="health")

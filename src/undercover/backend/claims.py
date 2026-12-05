@@ -8,28 +8,33 @@ from sqlalchemy import Connection, insert, select, update
 from backend import agent_service
 from backend.auth import AGENT, AGENT_OR_HANDLER, SIGNED_IN, SignedIn
 from backend.db import Db, now
+from backend.decision_record import (
+    calculation_on_record,
+    decided,
+    latest_calculation,
+    require_complete,
+)
 from backend.models import (
     Claim,
     ClaimSummary,
     DecisionIn,
     Payment,
     PaymentIn,
-    Read,
-    ReadIn,
     ReleaseIn,
-    SectionText,
+    SendBack,
     StartIn,
     Status,
     Step,
     StepIn,
 )
-from backend.records import sections
 from backend.settings import approval_limit
-from backend.tables import claims, customers, payments, reads, steps
+from backend.tables import claims, customers, payments, send_backs, steps
+from backend.work import quiet
 
 router = APIRouter()
 
 MAX_FAILURES = 2
+PLATFORM = "UnderCover claims platform"
 
 
 def load_claim(db: Connection, claim_id: str) -> Claim:
@@ -50,8 +55,37 @@ def load_claim(db: Connection, claim_id: str) -> Claim:
             **row._asdict(),
             "items": json.loads(row.items),
             "documents": json.loads(row.documents),
+            "calculation": json.loads(row.calculation) if row.calculation else None,
         },
         payment=Payment(**paid._asdict()) if paid else None,
+        sent_back=sent_back_of(db, claim_id),
+    )
+
+
+def sent_back_of(db: Connection, claim_id: str) -> list[SendBack]:
+    """The decisions handlers sent back on a claim, oldest first."""
+    rows = db.execute(
+        select(send_backs)
+        .where(send_backs.c.claim_id == claim_id)
+        .order_by(send_backs.c.position)
+    ).all()
+    return [
+        SendBack(
+            **{
+                **row._asdict(),
+                "calculation": json.loads(row.calculation) if row.calculation else None,
+            }
+        )
+        for row in rows
+    ]
+
+
+def held_by_resume(status: Status, resume_heard_at: str | None) -> bool:
+    """Whether a resume in progress holds a claim, so a dispatch leaves it alone."""
+    return (
+        status == "in_progress"
+        and resume_heard_at is not None
+        and not quiet(resume_heard_at)
     )
 
 
@@ -72,15 +106,26 @@ def require_not_a_copy(claim: Claim) -> None:
         raise HTTPException(409, f"{claim.claim_id} is a copy in an evaluation")
 
 
-def add_step(db: Connection, claim_id: str, text: str) -> Step:
+def add_step(db: Connection, claim_id: str, step: StepIn) -> Step:
     """Add a step to a claim's record."""
     at = now()
     step_id = db.execute(
         insert(steps)
-        .values(claim_id=claim_id, at=at, text=text)
+        .values(
+            claim_id=claim_id,
+            at=at,
+            kind=step.kind,
+            text=step.text,
+            detail=json.dumps(step.detail),
+        )
         .returning(steps.c.step_id)
     ).scalar_one()
-    return Step(step_id=step_id, at=at, text=text)
+    return Step(step_id=step_id, at=at, **step.model_dump())
+
+
+def add_note(db: Connection, claim_id: str, text: str) -> Step:
+    """Add a step with no kind of its own to a claim's record."""
+    return add_step(db, claim_id, StepIn(kind="note", text=text, detail={}))
 
 
 def pay(db: Connection, claim: Claim) -> None:
@@ -101,7 +146,13 @@ def pay(db: Connection, claim: Claim) -> None:
 def start(db: Connection, claim_id: str, thread_id: str) -> Claim:
     """Mark a waiting claim as in progress on the agent's thread, or raise a 409."""
     require_status(load_claim(db, claim_id), "waiting")
-    set_claim(db, claim_id, status="in_progress", thread_id=thread_id)
+    set_claim(
+        db,
+        claim_id,
+        status="in_progress",
+        thread_id=thread_id,
+        latest_calculation=None,
+    )
     db.commit()
     return load_claim(db, claim_id)
 
@@ -116,7 +167,11 @@ def list_claims(db: Db) -> list[ClaimSummary]:
         .order_by(claims.c.claim_id)
     ).all()
     return [
-        ClaimSummary(**row._asdict(), customer_name=json.loads(row.customer)["name"])
+        ClaimSummary(
+            **row._asdict(),
+            customer_name=json.loads(row.customer)["name"],
+            held_by_resume=held_by_resume(row.status, row.resume_heard_at),
+        )
         for row in rows
     ]
 
@@ -136,11 +191,11 @@ def list_steps(claim_id: str, db: Db) -> list[Step]:
     """List the agent's steps on a claim, in order."""
     load_claim(db, claim_id)
     rows = db.execute(
-        select(steps.c.step_id, steps.c.at, steps.c.text)
+        select(steps.c.step_id, steps.c.at, steps.c.kind, steps.c.text, steps.c.detail)
         .where(steps.c.claim_id == claim_id)
         .order_by(steps.c.step_id)
     ).all()
-    return [Step(**row._asdict()) for row in rows]
+    return [Step(**{**row._asdict(), "detail": json.loads(row.detail)}) for row in rows]
 
 
 @router.post(
@@ -161,11 +216,13 @@ def release_claim(claim_id: str, release: ReleaseIn, db: Db) -> Claim:
     if claim.decision is not None:
         raise HTTPException(409, f"{claim_id} already has a decision")
     failures = claim.failures + 1
-    add_step(
+    add_note(
         db, claim_id, f"Failed (try {failures} of {MAX_FAILURES}): {release.error}"
     )
     if failures < MAX_FAILURES:
-        set_claim(db, claim_id, status="waiting", failures=failures)
+        set_claim(
+            db, claim_id, status="waiting", failures=failures, latest_calculation=None
+        )
     else:
         reasons = (
             f"The agent could not decide this claim after {MAX_FAILURES} tries "
@@ -180,47 +237,11 @@ def release_claim(claim_id: str, release: ReleaseIn, db: Db) -> Claim:
             reasons=reasons,
             policy_section="Not decided by the agent",
             failures=failures,
+            decided_by=PLATFORM,
+            **decided(db),
         )
     db.commit()
     return load_claim(db, claim_id)
-
-
-@router.post(
-    "/api/claims/{claim_id}/reads", operation_id="read_section", dependencies=[AGENT]
-)
-def read_section(claim_id: str, read: ReadIn, db: Db) -> SectionText:
-    """Read one section of the wording or the manual, recording the read on a claim."""
-    load_claim(db, claim_id)
-    section = next(
-        (s for s in sections(db, read.document) if s.number == read.number), None
-    )
-    if section is None:
-        raise HTTPException(404, f"No section {read.number} in the {read.document}")
-    db.execute(
-        insert(reads).values(
-            claim_id=claim_id,
-            at=now(),
-            document=section.document,
-            number=section.number,
-            title=section.title,
-        )
-    )
-    db.commit()
-    return section
-
-
-@router.get(
-    "/api/claims/{claim_id}/reads", operation_id="list_reads", dependencies=[SIGNED_IN]
-)
-def list_reads(claim_id: str, db: Db) -> list[Read]:
-    """List the sections of the wording and the manual read on a claim, in order."""
-    load_claim(db, claim_id)
-    rows = db.execute(
-        select(reads.c.document, reads.c.number, reads.c.title, reads.c.at)
-        .where(reads.c.claim_id == claim_id)
-        .order_by(reads.c.read_id)
-    ).all()
-    return [Read(**row._asdict()) for row in rows]
 
 
 @router.post(
@@ -229,7 +250,7 @@ def list_reads(claim_id: str, db: Db) -> list[Read]:
 def record_step(claim_id: str, step: StepIn, db: Db) -> Step:
     """Add a step to the agent's record of its work on a claim."""
     load_claim(db, claim_id)
-    recorded = add_step(db, claim_id, step.text)
+    recorded = add_step(db, claim_id, step)
     db.commit()
     return recorded
 
@@ -240,22 +261,27 @@ def record_step(claim_id: str, step: StepIn, db: Db) -> Step:
     dependencies=[AGENT],
 )
 def record_decision(claim_id: str, decision: DecisionIn, db: Db) -> Claim:
-    """Record the decision on a claim in progress. A repeat of it counts as done."""
+    """Record a complete decision on a claim in progress. A repeat counts as done."""
+    require_complete(decision)
     claim = load_claim(db, claim_id)
     if (claim.decision, claim.payout) == (decision.decision, decision.payout):
         return claim
     require_status(claim, "in_progress")
     if claim.decision is not None:
         raise HTTPException(409, f"{claim_id} already has a decision")
-    if decision.decision == "approve" and decision.payout <= 0:
-        raise HTTPException(422, "An approval needs a payout above 0")
-    if decision.decision != "approve" and decision.payout != 0:
-        raise HTTPException(422, f"A {decision.decision} has a payout of 0")
+    calculation = calculation_on_record(decision, latest_calculation(db, claim_id))
     status = "decided"
     if decision.decision == "approve":
         over = decision.payout > approval_limit(db)
         status = "awaiting_signoff" if over else "in_progress"
-    set_claim(db, claim_id, status=status, **decision.model_dump())
+    set_claim(
+        db,
+        claim_id,
+        status=status,
+        **decision.model_dump(),
+        calculation=calculation,
+        **decided(db),
+    )
     db.commit()
     return load_claim(db, claim_id)
 
@@ -284,6 +310,21 @@ def pay_claim(claim_id: str, payment: PaymentIn, db: Db) -> Claim:
     return load_claim(db, claim_id)
 
 
+@router.post(
+    "/api/claims/{claim_id}/hold", operation_id="hold_payment", dependencies=[AGENT]
+)
+def hold_payment(claim_id: str, db: Db) -> Claim:
+    """Hold an approved, unpaid claim for a handler's sign-off, after the Gateway
+    refused its payment."""
+    claim = load_claim(db, claim_id)
+    require_status(claim, "in_progress")
+    if claim.decision != "approve" or claim.payment is not None:
+        raise HTTPException(409, f"{claim_id} is not an approved, unpaid claim")
+    set_claim(db, claim_id, status="awaiting_signoff", payment_refused_by_gateway=True)
+    db.commit()
+    return load_claim(db, claim_id)
+
+
 @router.post("/api/claims/{claim_id}/sign-off", operation_id="sign_off_claim")
 def sign_off_claim(
     claim_id: str, handler: SignedIn, tasks: BackgroundTasks, db: Db
@@ -297,9 +338,15 @@ def sign_off_claim(
         raise HTTPException(
             403, f"{handler.name} can't sign off payouts over the approval limit"
         )
-    set_claim(db, claim_id, signed_off_by=handler.handler_id, signed_off_at=now())
+    signed = db.execute(
+        update(claims)
+        .where(claims.c.claim_id == claim_id, claims.c.status == "awaiting_signoff")
+        .values(signed_off_by=handler.handler_id, signed_off_at=now())
+    )
+    if signed.rowcount != 1:
+        raise HTTPException(409, f"{claim_id} is no longer waiting for sign-off")
     pay(db, load_claim(db, claim_id))
-    add_step(
+    add_note(
         db, claim_id, f"Signed off by {handler.name} and paid ${claim.payout:,.2f}"
     )
     db.commit()

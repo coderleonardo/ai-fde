@@ -34,7 +34,7 @@ exactly that.
 |---|---|---|
 | `week3day2_lab1.ipynb` / `free` | Guardrail against hidden instructions, run locally | Teaches the check. It deploys nothing |
 | `week3day2_lab2.ipynb` | App on Lambda, Gateway, Policy (built step by step) | `aws.deploy_app()` and `aws.create_gateway()` do the same in Day 4 and 5 |
-| `week3day3.ipynb` | Day 2 again, plus the context layer and the Memory | `aws.deploy_context()` and `aws.create_memory()` do the same |
+| `week3day3.ipynb` | Day 2 again, plus the context layer and the Memory | `aws.deploy_context()` and `aws.create_memory()` do the same. It's still useful to check the CONTEXT build (below) |
 | `week3day4_lab1.ipynb` | A small hello-world agent on Runtime, sessions, pause and resume | Teaches Runtime. The UnderCover agent is deployed by 3a or 3b |
 | `*free.ipynb` | The Render route | Only if you aren't using AWS |
 
@@ -57,14 +57,54 @@ Both 3a and 3b follow the same steps:
 Every helper creates what's missing and updates what's there. If a cell fails, fix the cause
 and run it again.
 
+## What gets packaged
+
+You never make a zip by hand. The helpers and `agentcore deploy` build each package, but it
+helps to know what goes in each one when a deploy fails.
+
+| Piece | Built by | What's in it | Runs as |
+|---|---|---|---|
+| The app | `aws.deploy_app()` → `build/lambda.zip` | The `server` group's packages for Linux x86_64 and Python 3.12, with `backend/` (from `src/undercover/backend`), `data/` and `dashboard/dist/` (from `src/undercover/dashboard/dist`) side by side at the top, tests left out | Lambda, handler `backend.main.handler`, public Function URL, `DATABASE_URL` (port 6543), `VITE_SUPABASE_URL` and `UNDERCOVER_API_KEY` |
+| The context layer | `aws.deploy_context()` → `build/context.zip` | The `context` group's packages for Linux x86_64 and Python 3.12, with `context/` (the seven files and the server's code), tests left out | Lambda, handler `context.server.handler`, `AWS_IAM` Function URL, no environment variables |
+| The agent | `agentcore deploy` (the CDK stack in `agentcore/cdk`) | The stack stages `runtime/main.py`, `src/undercover/agent/` (tests left out) and a `pyproject.toml` it writes from the `runtime` group's locked versions into `agentcore/.cache/source`. The CLI then builds the CodeZip and installs the packages | AgentCore Runtime, entry point `main.py`, with the credentials from AgentCore Identity and the settings from `agentcore/.env.local` |
+
+Each package helper does the same four things: `uv export --only-group <group>`, then
+`uv pip install --target build/<name> --python-platform x86_64-manylinux2014 --python-version 3.12 --only-binary :all:`,
+then it copies the folders in and zips them. The app's zip is about 20 MB; Lambda takes up to
+50 MB uploaded directly. `build/` and `agentcore/.cache/` are ignored by git.
+
+Two things the packages rely on:
+
+- **The groups must exist in `pyproject.toml`.** `server`, `context` and `runtime` are all
+  there now; the helpers fail at `uv export` without them.
+- **The runtime's permissions are tied to names.** `runtime/policy.json` lets the agent call
+  only a Gateway named `undercover-gateway-*` and use only a Memory named `undercover_memory-*`.
+  If you rename either in `week3day4_aws.py`, the agent on Runtime is refused.
+
+## What you need installed
+
+- `uv`, which the package helpers run to export and install the Linux packages
+- Node and npm (a version `package.json`'s `engines` allows), for `npm run build`, the CDK
+  project and the AgentCore CLI
+- The AWS CLI, configured in us-east-1 by `week3day1.ipynb`
+
+## Trying a build before the agent is on Runtime
+
+3a and 3b need the RUNTIME build, which this repo now has. Before it, with CONTEXT built but
+not RUNTIME, you could still try it on AWS with `labs/week3day3.ipynb`. It deploys the app and the context layer, creates the
+Gateway and the Memory, and runs the agent on your laptop against them, signed with your IAM
+user. Its Part 6 deletes the AgentCore pieces and keeps the two functions, which 3a updates in
+place later. Use it as a check of the CONTEXT build, not as a step on the short path.
+
 ## Before you run it in this repo
 
 These are the gaps between the notebooks and this repo as it stands.
 
-1. **The product must have the build the notebook expects.** This repo is at the SECURE build
-   (Week 3 Day 2). 3a needs CONTEXT and RUNTIME: the `context` dependency group and
-   `context/server.py`, `agent/entrypoint.py`, and the `runtime` dependency group that
-   `agentcore/cdk` exports. 3b also needs COPILOT. There are two ways to get there:
+1. **The product must have the build the notebook expects.** This repo is at the RUNTIME build
+   (Week 3 Day 4) and the COPILOT build (Week 3 Day 5), so 3a and 3b can both run: it has
+   the `context` dependency group and `context/server.py`, `agent/entrypoint.py`, the
+   Copilot's `agent/copilot/entrypoint.py` and `runtime/copilot.py`, and the `runtime`
+   dependency group that `agentcore/cdk` exports. There are two ways to get there:
    - build them: copy `labs/week3day3_product_CONTEXT.md` and then `week3day4_product_RUNTIME.md`
      into `docs/`, and plan and implement each one
    - or commit your work and run `git checkout week3day4-end` (or `week3day5-end`), then
@@ -79,8 +119,8 @@ These are the gaps between the notebooks and this repo as it stands.
    `AGENTCORE_CREDENTIAL_GROQ_API_KEY`. Outside these notebooks, the check for hidden
    instructions runs on OpenRouter. If `MODEL_NAME` is set in `.env`, the notebooks pass it
    to the runtimes too (the CDK stack lists it in `SETTINGS`), and then every model call,
-   the check included, runs on that Groq model. When you build COPILOT, its brief names
-   `OPENROUTER_API_KEY`, so that build has to adapt the same way.
+   the check included, runs on that Groq model. The COPILOT build adapted the same way: its
+   brief names `OPENROUTER_API_KEY`, but on Runtime the Copilot runs on `MODEL_NAME` on Groq.
 4. **`.env` needs** `DATABASE_URL` (Supabase), `VITE_SUPABASE_URL` and `UNDERCOVER_API_KEY`,
    plus the model key. The notebook uses Supabase's transaction pooler (port 6543), which the
    app on Lambda and the runtimes share.

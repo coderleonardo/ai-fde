@@ -2,11 +2,11 @@
 
 import difflib
 
-from fastapi import APIRouter, HTTPException
-from sqlalchemy import Connection, select, update
+from fastapi import APIRouter
+from sqlalchemy import select
 
 from backend.auth import AGENT, SIGNED_IN
-from backend.db import Db, setting
+from backend.db import Db
 from backend.models import (
     ConfigDiff,
     ConfigVersion,
@@ -16,47 +16,17 @@ from backend.models import (
     VersionRecord,
     VersionWithScores,
 )
-from backend.tables import config_versions, recipes, settings
+from backend.tables import config_versions, recipes
 from backend.version_scores import scores
+from backend.versions import (
+    current_version,
+    load_recipe,
+    load_version,
+)
 
 router = APIRouter()
 
-CURRENT_CONFIG = "current_config_version"
-CURRENT_RECIPE = "current_recipe_version"
 CONTEXT_LINES = 3
-
-
-def current_version(db: Connection) -> int:
-    """The version of the configuration the claim agent works from now."""
-    return int(setting(db, CURRENT_CONFIG))
-
-
-def current_recipe_version(db: Connection) -> int:
-    """The version of the recipe the improver follows now."""
-    return int(setting(db, CURRENT_RECIPE))
-
-
-def make_current(db: Connection, key: str, version: int) -> None:
-    """Make a version the current one. Uncommitted."""
-    db.execute(update(settings).where(settings.c.key == key).values(value=str(version)))
-
-
-def load_version(db: Connection, version: int) -> VersionRecord:
-    """Read one version of the configuration, or raise a 404."""
-    row = db.execute(
-        select(config_versions).where(config_versions.c.version == version)
-    ).first()
-    if row is None:
-        raise HTTPException(404, f"No configuration version {version}")
-    return VersionRecord(**row._asdict(), current=version == current_version(db))
-
-
-def load_recipe(db: Connection, version: int) -> Recipe:
-    """Read one version of the recipe, or raise a 404."""
-    row = db.execute(select(recipes).where(recipes.c.version == version)).first()
-    if row is None:
-        raise HTTPException(404, f"No recipe version {version}")
-    return Recipe(**row._asdict(), current=version == current_recipe_version(db))
 
 
 def diff(old: str, new: str) -> list[DiffLine]:

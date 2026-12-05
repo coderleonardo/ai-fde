@@ -2,9 +2,17 @@ import time
 from threading import Lock
 
 import pytest
-from agent import api, checkpoints, claims, dispatcher, harness
-from agent.tests.stubs import LimitedModel, decision, stub
+from agent import api, claims, dispatcher, harness
+from agent.tests.stubs import (
+    LimitedModel,
+    approval,
+    carry_on_in_progress,
+    decision,
+    stub,
+)
 from backend.main import app
+from backend.tests import runs_helpers
+from backend.tests.decisions import decide
 from backend.tests.signin import as_both
 from fastapi.testclient import TestClient
 from langchain_core.exceptions import ModelRateLimitError
@@ -31,15 +39,7 @@ def steps(claim_id: str) -> list[str]:
 def decline(claim_id: str, thread_id: str = "t0") -> None:
     """Decide a claim through the API, as a claim agent would."""
     client.post(f"/api/claims/{claim_id}/start", json={"thread_id": thread_id})
-    client.post(
-        f"/api/claims/{claim_id}/decision",
-        json={
-            "decision": "decline",
-            "payout": 0,
-            "reasons": "The reasons.",
-            "policy_section": "9. General exclusions",
-        },
-    )
+    decide(client, claim_id, "decline", 0, section="9. General exclusions")
 
 
 def queue_order() -> list[str]:
@@ -54,7 +54,7 @@ def leave_waiting(*kept: str) -> None:
 
 
 def new_dispatch(concurrency: int) -> str:
-    return api.create_dispatch(concurrency, SETTINGS)["run_id"]
+    return runs_helpers.new_dispatch(concurrency)["run_id"]
 
 
 def test_never_more_than_n_claims_are_worked_at_once(monkeypatch):
@@ -79,15 +79,25 @@ def test_never_more_than_n_claims_are_worked_at_once(monkeypatch):
     assert all(c["status"] == "decided" for c in api.list_claims())
 
 
-def test_a_dispatch_takes_claims_in_progress_and_waiting_oldest_first():
+def test_a_dispatch_takes_claims_in_progress_sent_back_and_waiting_oldest_first():
+    def summary(claim_id: str, status: str, on: str, held: bool = False) -> dict:
+        return {
+            "claim_id": claim_id,
+            "status": status,
+            "submitted_on": on,
+            "held_by_resume": held,
+        }
+
     summaries = [
-        {"claim_id": "C-3", "status": "waiting", "submitted_on": "2026-07-03"},
-        {"claim_id": "C-1", "status": "in_progress", "submitted_on": "2026-07-01"},
-        {"claim_id": "C-2", "status": "awaiting_signoff", "submitted_on": "2026-06-01"},
-        {"claim_id": "C-4", "status": "decided", "submitted_on": "2026-06-01"},
-        {"claim_id": "C-0", "status": "waiting", "submitted_on": "2026-07-01"},
+        summary("C-3", "waiting", "2026-07-03"),
+        summary("C-1", "in_progress", "2026-07-01"),
+        summary("C-2", "awaiting_signoff", "2026-06-01"),
+        summary("C-4", "decided", "2026-06-01"),
+        summary("C-0", "waiting", "2026-07-01"),
+        summary("C-5", "sent_back", "2026-07-02"),
+        summary("C-6", "in_progress", "2026-06-01", held=True),
     ]
-    assert claims.to_dispatch(summaries) == ["C-0", "C-1", "C-3"]
+    assert claims.to_dispatch(summaries) == ["C-0", "C-1", "C-5", "C-3"]
 
 
 def test_a_rate_limit_carries_the_claim_on_as_the_same_attempt(models):
@@ -158,7 +168,9 @@ def test_the_retries_wait_out_only_the_providers_limits(monkeypatch):
         raise ModelRateLimitError("429 Too Many Requests")
 
     monkeypatch.setattr(harness, "work_in_run", limited)
-    dispatcher.dispatch(new_dispatch(1), 1)
+    first = new_dispatch(1)
+    dispatcher.dispatch(first, 1)
+    runs_helpers.finish(first)
     assert len(tries) == dispatcher.RETRY_ATTEMPTS
     assert steps(claim_id) == [
         "Left for the next dispatch: ModelRateLimitError: 429 Too Many Requests"
@@ -209,7 +221,7 @@ def test_the_dispatcher_is_a_graph_with_no_model():
 
 
 def new_evaluation(eval_set: str, tiny: bool) -> dict:
-    return api.create_evaluation(2, SETTINGS, eval_set, tiny)
+    return runs_helpers.new_evaluation(eval_set, tiny, 2)
 
 
 def queue_counts() -> dict[str, int]:
@@ -234,18 +246,19 @@ def test_an_evaluation_leaves_the_queue_as_it_was(monkeypatch):
     assert all(c["status"] == "waiting" for c in api.list_claims())
 
 
-def test_a_held_copy_is_finished_and_its_progress_cleared(models):
+def test_a_held_copy_ends_its_work_without_pausing(models):
     run = new_evaluation("evaluation", True)
     copy_id = run["claims"][0]["claim_id"]
-    models(stub(decision("approve", 1250)))
-    harness.work_in_run(copy_id, run["run_id"])
+    models(stub(*approval(copy_id, 1250)))
+    line = harness.work_in_run(copy_id, run["run_id"])
+    assert line.endswith("waiting for a handler's sign-off.")
     copy = get(copy_id)
     assert copy["status"] == "awaiting_signoff"
     assert copy["payment"] is None
-    saved = checkpoints.saver().get_tuple(
-        {"configurable": {"thread_id": copy["thread_id"]}}
-    )
-    assert saved is None
+    models(stub())
+    worker = harness.claim_worker(run["run_id"])
+    assert not harness.paused(worker, copy["thread_id"])
+    assert worker.graph.get_state(harness.thread_config(copy["thread_id"])).next == ()
 
 
 def test_a_dispatch_never_carries_on_a_copy(models):
@@ -255,5 +268,5 @@ def test_a_dispatch_never_carries_on_a_copy(models):
     client.post("/api/runs/stop")
     assert copy_id not in claims.to_dispatch(api.list_claims())
     assert all(not c["claim_id"].endswith(run["run_id"][4:]) for c in api.list_claims())
-    assert harness.recover() == []
+    assert carry_on_in_progress() == []
     assert get(copy_id)["status"] == "in_progress"

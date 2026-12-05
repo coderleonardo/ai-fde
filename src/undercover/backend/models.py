@@ -4,7 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-Status = Literal["waiting", "in_progress", "awaiting_signoff", "decided"]
+Status = Literal["waiting", "in_progress", "awaiting_signoff", "sent_back", "decided"]
 Decision = Literal["approve", "decline", "refer"]
 RunStatus = Literal["running", "finished", "stopped", "failed"]
 RunKind = Literal["dispatch", "evaluation"]
@@ -30,8 +30,21 @@ class Payment(BaseModel):
     signed_off_at: str | None
 
 
+class PayoutStep(BaseModel):
+    step: str
+    amount: float
+
+
+class Calculation(BaseModel):
+    """How an approval's payout was worked out, as calculate_payout gave it."""
+
+    lines: list[PayoutStep]
+    payout: float
+
+
 class ClaimSummary(BaseModel):
     claim_id: str
+    customer_id: str
     customer_name: str
     claim_type: str
     submitted_on: str
@@ -39,6 +52,23 @@ class ClaimSummary(BaseModel):
     status: Status
     decision: Decision | None
     failures: int
+    held_by_resume: bool
+
+
+class SendBack(BaseModel):
+    """A decision a handler sent back to the agent, with their note."""
+
+    decision: Decision
+    payout: float
+    reasons: str
+    policy_section: str
+    calculation: Calculation | None
+    decided_by: str
+    decided_at: str
+    manual_version: str
+    note: str
+    sent_back_by: str
+    sent_back_at: str
 
 
 class Claim(BaseModel):
@@ -64,7 +94,13 @@ class Claim(BaseModel):
     signed_off_by: str | None
     signed_off_at: str | None
     evaluation_id: str | None
+    payment_refused_by_gateway: bool
+    calculation: Calculation | None
+    decided_by: str | None
+    decided_at: str | None
+    manual_version: str | None
     payment: Payment | None
+    sent_back: list[SendBack]
 
 
 class Plan(BaseModel):
@@ -144,14 +180,22 @@ class Handler(BaseModel):
     can_approve_over_limit: bool
 
 
-class Step(BaseModel):
-    step_id: int
-    at: str
-    text: str
+# A note is any step without a kind of its own, such as the check's result or a
+# payment; a lookup is one in the context layer.
+StepKind = Literal[
+    "note", "tool_call", "lookup", "memory_search", "memory_save", "refusal"
+]
 
 
 class StepIn(BaseModel):
+    kind: StepKind
     text: str
+    detail: dict
+
+
+class Step(StepIn):
+    step_id: int
+    at: str
 
 
 class DecisionIn(BaseModel):
@@ -159,6 +203,7 @@ class DecisionIn(BaseModel):
     payout: float
     reasons: str
     policy_section: str
+    decided_by: str
 
 
 class PaymentIn(BaseModel):
@@ -169,28 +214,16 @@ class StartIn(BaseModel):
     thread_id: str
 
 
-class Section(BaseModel):
-    number: int
-    title: str
-
-
-class SectionText(Section):
-    document: str
-    text: str
-
-
-class ReadIn(BaseModel):
-    document: str
-    number: int
-
-
-class Read(Section):
-    document: str
-    at: str
-
-
 class ReleaseIn(BaseModel):
     error: str
+
+
+class SendBackIn(BaseModel):
+    note: str = Field(min_length=1, max_length=1000)
+
+
+class TakeIn(BaseModel):
+    resuming: bool  # a resume holds the claim; a dispatch works it in its run
 
 
 class UsageIn(BaseModel):
@@ -243,6 +276,11 @@ class FailIn(BaseModel):
     error: str
 
 
+class RunModelIn(BaseModel):
+    model: str
+    reasoning_effort: str
+
+
 class RunClaim(BaseModel):
     """One of a run's claims, and where it stands."""
 
@@ -278,8 +316,10 @@ class Run(BaseModel):
     eval_set: EvalSet | None
     tiny: bool | None
     error: str | None
+    stop_reason: str | None
     started_at: str
     ended_at: str | None
+    heard_at: str | None
     claims: list[RunClaim]
     summary: RunSummary
     totals: Totals
@@ -314,11 +354,6 @@ class PayoutIn(BaseModel):
     paid_by_others: float
 
 
-class PayoutStep(BaseModel):
-    step: str
-    amount: float
-
-
 class Payout(BaseModel):
     calculation: list[PayoutStep]
     payout: float
@@ -346,6 +381,7 @@ class EvaluationSummary(BaseModel):
     reasoning_effort: str
     started_at: str
     ended_at: str | None
+    stop_reason: str | None
     claims: int
     measures: Measures
     judge_cost: float
@@ -536,14 +572,11 @@ class Round(BaseModel):
     started_at: str
     ended_at: str | None
     stopped_by: str | None
+    stop_reason: str | None
+    heard_at: str | None
     cost: float
     spending_left: float
     proposals: list[Proposal]
-
-
-class RoundIn(BaseModel):
-    thread_id: str
-    started_by: str
 
 
 class StageIn(BaseModel):
@@ -560,12 +593,6 @@ class ChangeIn(BaseModel):
 
 class RecipeIn(BaseModel):
     recipe: str
-    reason: str
-
-
-class ProposalDecisionIn(BaseModel):
-    decision: Answer
-    handler_id: str
     reason: str
 
 
@@ -592,3 +619,108 @@ class VersionWithScores(VersionRecord):
 
     held_out: VersionScores | None
     evaluation: VersionScores | None
+
+
+class FoundCustomer(BaseModel):
+    """A customer found by name, with the ids of their policies."""
+
+    customer: Customer
+    policy_ids: list[str]
+
+
+class PayoutsOverLimit(BaseModel):
+    """The claims in the queue paid more than the approval limit, and how many of
+    them carry a handler's sign-off on their payment."""
+
+    approval_limit: float
+    paid_over_limit: int
+    signed_off: int
+
+
+TurnStatus = Literal["working", "waiting", "done", "failed", "stopped"]
+CopilotStepKind = Literal["memory", "claims", "customers", "context", "work", "action"]
+StepState = Literal["working", "done", "refused", "failed"]
+ConfirmationAnswer = Literal["sign_off", "cancel"]
+
+
+class Confirmation(BaseModel):
+    """What the card waiting for a handler's go-ahead shows, read from the records."""
+
+    claim_id: str
+    customer: str
+    amount: float
+    reason: str
+
+
+class CopilotStepIn(BaseModel):
+    kind: CopilotStepKind
+    tool: str
+    input: str
+    detail: str
+
+
+class CopilotStepEnd(BaseModel):
+    state: StepState
+    detail: str
+    reason: str | None
+
+
+class CopilotStep(BaseModel):
+    step_id: int
+    turn_id: str
+    kind: CopilotStepKind
+    tool: str
+    input: str
+    detail: str
+    state: StepState
+    reason: str | None
+    started_at: str
+    ended_at: str | None
+
+
+class CopilotUsageIn(BaseModel):
+    model: str
+    input_tokens: int = Field(ge=0)
+    output_tokens: int = Field(ge=0)
+
+
+class TurnAnswer(BaseModel):
+    answer: str
+
+
+class TurnFailure(BaseModel):
+    error: str
+
+
+class Turn(BaseModel):
+    turn_id: str
+    position: int
+    question: str
+    status: TurnStatus
+    answer: str | None
+    confirmation: Confirmation | None
+    error: str | None
+    model_calls: int
+    cost: float
+    started_at: str
+    answered_at: str | None
+    ended_at: str | None
+
+
+class ConversationSummary(BaseModel):
+    conversation_id: str
+    title: str
+    created_at: str
+
+
+class Conversation(ConversationSummary):
+    turns: list[Turn]
+    steps: list[CopilotStep]
+
+
+class MessageIn(BaseModel):
+    message: str = Field(min_length=1, max_length=4000)
+
+
+class ConfirmationIn(BaseModel):
+    answer: ConfirmationAnswer

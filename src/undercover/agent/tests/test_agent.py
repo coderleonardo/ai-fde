@@ -1,18 +1,23 @@
+import json
 from itertools import count
 from uuid import uuid4
 
 import pytest
 from agent import api, graph, harness
-from agent.tests.stubs import FailingModel, StubModel, decision, reply, stub
+from agent.tests.stubs import FailingModel, StubModel, approval, decision, reply, stub
 from backend.db import engine
 from backend.main import app
 from backend.records import INSTRUCTIONS
 from backend.tables import config_versions
+from backend.tests import runs_helpers
 from backend.tests.signin import as_both
+from backend.versions import CURRENT_CONFIG, make_current
 from fastapi.testclient import TestClient
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import ToolMessage
 from sqlalchemy import insert
+
+from context import files
 
 client = TestClient(app, headers=as_both())
 CLAIM = "CLM-1001"
@@ -45,14 +50,15 @@ def failing() -> FailingModel:
     return FailingModel(messages=iter([]))
 
 
-def test_a_full_run_looks_up_sections_and_records_the_decision(run):
+def test_a_full_run_looks_things_up_and_records_the_decision(run):
     llm = stub(
         ("get_claim", {}),
-        ("get_policy", {"policy_id": "POL-2001"}),
-        ("get_customer", {"customer_id": "CUS-3001"}),
-        ("list_sections", {"document": "manual"}),
+        ("get_policy", {}),
+        ("get_customer", {}),
+        ("search_documents", {"query": "repeat claims"}),
         read("wording", 3),
         read("manual", 9),
+        ("get_plan", {"plan": "premium"}),
         decision("decline", 0),
         final="Declined, $0.00.",
     )
@@ -60,52 +66,53 @@ def test_a_full_run_looks_up_sections_and_records_the_decision(run):
     claim = get()
     assert claim["status"] == "decided"
     assert claim["reasons"] == "The reasons."
-    reads = client.get(f"/api/claims/{CLAIM}/reads").json()
-    assert [r["title"] for r in reads] == ["3. Trip Delay", "9. Repeat claims"]
-    sections = llm.seen[4][-1]
-    assert isinstance(sections, ToolMessage)
-    assert sections.text.startswith("1. Purpose and scope\n2. The three decisions")
+    assert claim["decided_by"] == "UnderCover Agent, configuration version 1"
+    assert claim["manual_version"] == "2026.2"
+    section = llm.seen[5][-1]
+    assert isinstance(section, ToolMessage)
+    assert json.loads(section.text)["title"] == "3. Trip Delay"
+    search = json.loads(llm.seen[4][-1].text)
+    assert ("manual", 9) in {(s["document"], s["number"]) for s in search["sections"]}
 
 
 def test_the_worker_reads_its_own_claim(run):
     run(stub(("get_claim", {})))
-    assert steps()[2].startswith('get_claim returned: {"claim_id": "CLM-1001"')
+    assert steps()[2].startswith('get_claim returned: {\n  "claim_id": "CLM-1001"')
 
 
 def test_steps_are_recorded_in_order(run):
     run(stub(read("manual", 99)))
     assert steps()[:4] == [
         "Security check: no instructions. The customer only describes the loss.",
-        'Calling read_section({"document": "manual", "number": 99})',
-        "read_section returned: Refused (404): No section 99 in the manual",
+        'Called read_section({"document": "manual", "number": 99})',
+        "No section 99 in the manual. It has: "
+        + "; ".join(s["title"] for s in files.SECTIONS if s["document"] == "manual"),
         "Finished: Done.",
     ]
 
 
 def test_an_approval_within_the_limit_is_paid_by_the_graph(run):
-    llm = stub(decision("approve", 420))
+    llm = stub(*approval(CLAIM, 420))
     assert run(llm) == "CLM-1001: approve, $420.00, paid."
     claim = get()
     assert claim["status"] == "decided"
     assert claim["payment"]["amount"] == 420
+    assert claim["calculation"]["payout"] == 420
     assert steps()[-1] == "Paid $420.00"
-    assert len(llm.seen) == 1, "once the decision is recorded, the model isn't called"
+    assert len(llm.seen) == 2, "once the decision is recorded, the model isn't called"
 
 
 def test_the_worker_works_out_the_payout_with_the_payout_tool(run):
     lines = [{"description": "Hotel", "amount": 5000, "kind": "hotel", "nights": 2}]
     llm = stub(
-        (
-            "calculate_payout",
-            {"policy_id": "POL-2015", "benefit": "trip_delay", "lines": lines},
-        ),
+        ("calculate_payout", {"benefit": "trip_delay", "lines": lines}),
         decision("approve", 1500),
     )
-    run(llm)
+    run(llm, "CLM-1015")
     result = llm.seen[1][-1]
     assert isinstance(result, ToolMessage)
     assert '"payout": 1500.0' in result.text
-    assert get()["payout"] == 1500
+    assert get("CLM-1015")["payout"] == 1500
 
 
 def test_the_system_prompt_is_the_claim_instructions(run):
@@ -200,8 +207,10 @@ def test_a_claim_agent_works_from_its_runs_version(models):
                 created_at="2026-11-28T10:00:00+00:00",
             )
         )
-    settings = harness.run_settings(api.get_configuration_version(2))
-    run_id = api.create_dispatch(1, settings)["run_id"]
+        make_current(db, CURRENT_CONFIG, 2)
+    run_id = runs_helpers.new_dispatch()["run_id"]  # on version 2
+    with engine().begin() as db:
+        make_current(db, CURRENT_CONFIG, 1)
     llm = stub(decision("decline", 0))
     models(llm)
     harness.work_in_run(CLAIM, run_id)

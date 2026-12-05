@@ -1,14 +1,12 @@
 """Runs of the dispatcher: dispatches of the queue and evaluations, and their claims."""
 
-from collections.abc import Iterator
-from contextlib import contextmanager
 from uuid import uuid4
 
 from fastapi import APIRouter, HTTPException
 from sqlalchemy import Connection, func, insert, select, update
 
-from backend import agent_service, grading
-from backend.auth import AGENT, SIGNED_IN
+from backend import agent_service, grading, work
+from backend.auth import AGENT, AGENT_OR_HANDLER, SIGNED_IN
 from backend.claims import MAX_FAILURES, load_claim
 from backend.db import Db, now
 from backend.models import (
@@ -17,12 +15,14 @@ from backend.models import (
     Run,
     RunClaim,
     RunKind,
+    RunModelIn,
     RunSummary,
     StartDispatchIn,
 )
 from backend.spending import why_no_more_claims
 from backend.tables import claims, run_claims, runs
 from backend.usage import run_totals
+from backend.versions import current_version, load_version
 
 router = APIRouter()
 
@@ -141,15 +141,27 @@ def add_claim(db: Connection, run_id: str, claim_id: str, source_claim_id: str) 
     )
 
 
-@contextmanager
-def handing_to_the_agent() -> Iterator[None]:
-    """Turn the agent's service refusing a run, or not answering, into a reply."""
-    try:
-        yield
-    except agent_service.AgentBusy as busy:
-        raise HTTPException(409, str(busy)) from busy
-    except agent_service.AgentUnavailable as down:
-        raise HTTPException(503, "The agent's service isn't running") from down
+def version_settings(db: Connection) -> dict:
+    """The current version of the configuration, as a new run records it. The agent
+    records the model it works with once it starts."""
+    version = load_version(db, current_version(db))
+    return {
+        "config_version": version.version,
+        "model": version.model,
+        "reasoning_effort": version.reasoning_effort,
+    }
+
+
+def hand_run_to_the_agent(db: Connection, run_id: str) -> None:
+    """Ask the agent to work a run the app has created and committed; a run it
+    didn't take is stopped with the reason."""
+
+    def undo(reason: str) -> None:
+        work.stop_run(db, run_id, reason)
+        db.commit()
+
+    with work.handing_to_the_agent(undo):
+        agent_service.work_run(run_id)
 
 
 @router.post(
@@ -158,24 +170,31 @@ def handing_to_the_agent() -> Iterator[None]:
     status_code=202,
     dependencies=[SIGNED_IN],
 )
-def start_dispatch(start: StartDispatchIn) -> StartDispatchIn:
-    """Ask the agent's service to start a dispatch with N claim agents at once."""
-    with handing_to_the_agent():
-        agent_service.start_dispatch(start.concurrency)
-    return start
+def start_dispatch(start: StartDispatchIn, db: Db) -> Run:
+    """Start a dispatch of the queue with N claim agents at once, which the agent
+    works, unless the agent's work is going."""
+    work.starting(db)
+    dispatch = DispatchIn(concurrency=start.concurrency, **version_settings(db))
+    run_id = new_run(db, "dispatch", dispatch, None)
+    db.commit()
+    hand_run_to_the_agent(db, run_id)
+    return load_run(db, run_id)
 
 
 @router.post(
-    "/api/runs/dispatches", operation_id="create_dispatch", dependencies=[AGENT]
+    "/api/runs/{run_id}/model", operation_id="record_run_model", dependencies=[AGENT]
 )
-def create_dispatch(dispatch: DispatchIn, db: Db) -> Run:
-    """Record a dispatch of the queue that the agent's service is starting."""
-    run_id = new_run(db, "dispatch", dispatch, None)
+def record_run_model(run_id: str, model: RunModelIn, db: Db) -> Run:
+    """Record the model and reasoning effort the agent works a running run with."""
+    running_run(db, run_id)
+    set_run(db, run_id, **model.model_dump())
     db.commit()
     return load_run(db, run_id)
 
 
-@router.get("/api/runs/{run_id}", operation_id="get_run", dependencies=[AGENT])
+@router.get(
+    "/api/runs/{run_id}", operation_id="get_run", dependencies=[AGENT_OR_HANDLER]
+)
 def get_run(run_id: str, db: Db) -> Run:
     """Read a run with its claims, its summary and what it used."""
     return load_run(db, run_id)
@@ -244,13 +263,3 @@ def fail_run(run_id: str, fail: FailIn, db: Db) -> Run:
     set_run(db, run_id, status="failed", error=fail.error, ended_at=now())
     db.commit()
     return load_run(db, run_id)
-
-
-@router.post("/api/runs/stop", operation_id="stop_runs", dependencies=[AGENT])
-def stop_runs(db: Db) -> list[str]:
-    """Mark every run still running as stopped, when the agent's service starts."""
-    running = runs.c.status == "running"
-    stopped = list(db.scalars(select(runs.c.run_id).where(running)))
-    db.execute(update(runs).where(running).values(status="stopped", ended_at=now()))
-    db.commit()
-    return stopped

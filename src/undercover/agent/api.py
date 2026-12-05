@@ -5,11 +5,13 @@ from typing import Any
 
 import httpx
 
+from agent.refusals import Refusal
+
 DEFAULT_URL = "http://127.0.0.1:8000"
 CONNECT_RETRIES = 7  # about 30 seconds of backoff
 
 
-class Refused(Exception):
+class Refused(Refusal):
     """The backend refused a request, with its status and reason."""
 
     def __init__(self, status: int, reason: str) -> None:
@@ -41,13 +43,19 @@ def client() -> httpx.Client:
     return httpx.Client(base_url=base_url(), timeout=30, transport=transport)
 
 
-def request(method: str, path: str, body: dict | None = None) -> Any:
-    """Call the backend and return its JSON reply, or raise Refused."""
+def send(method: str, path: str, headers: dict[str, str], body: dict | None) -> Any:
+    """Call the backend with some headers and return its JSON reply, or raise
+    Refused."""
     with client() as http:
-        response = http.request(method, path, json=body, headers=key_header())
+        response = http.request(method, path, json=body, headers=headers)
     if response.is_error:
         raise Refused(response.status_code, str(response.json()["detail"]))
     return response.json()
+
+
+def request(method: str, path: str, body: dict | None = None) -> Any:
+    """Call the backend as the agent, with its key."""
+    return send(method, path, key_header(), body)
 
 
 def get_current_configuration() -> dict:
@@ -74,17 +82,8 @@ def get_customer(customer_id: str) -> dict:
     return request("GET", f"/api/customers/{customer_id}")
 
 
-def calculate_payout(policy_id: str, body: dict) -> dict:
-    return request("POST", f"/api/policies/{policy_id}/payout", body)
-
-
-def list_sections(document: str) -> list[dict]:
-    return request("GET", f"/api/documents/{document}/sections")
-
-
-def read_section(claim_id: str, document: str, number: int) -> dict:
-    body = {"document": document, "number": number}
-    return request("POST", f"/api/claims/{claim_id}/reads", body)
+def calculate_payout(claim_id: str, body: dict) -> dict:
+    return request("POST", f"/api/claims/{claim_id}/payout", body)
 
 
 def start_claim(claim_id: str, thread_id: str) -> dict:
@@ -92,8 +91,25 @@ def start_claim(claim_id: str, thread_id: str) -> dict:
     return request("POST", f"/api/claims/{claim_id}/start", body)
 
 
-def record_step(claim_id: str, text: str) -> dict:
-    return request("POST", f"/api/claims/{claim_id}/steps", {"text": text})
+def take_claim(claim_id: str, resuming: bool) -> dict:
+    """Take a sent-back claim to decide it again. Raises Refused unless this caller
+    is the first."""
+    body = {"resuming": resuming}
+    return request("POST", f"/api/claims/{claim_id}/take", body)
+
+
+def heartbeat_claim(claim_id: str) -> dict:
+    return request("POST", f"/api/claims/{claim_id}/heartbeat")
+
+
+def record_step(claim_id: str, kind: str, text: str, detail: dict) -> dict:
+    body = {"kind": kind, "text": text, "detail": detail}
+    return request("POST", f"/api/claims/{claim_id}/steps", body)
+
+
+def record_note(claim_id: str, text: str) -> dict:
+    """Record a step with no kind of its own, such as the check's result."""
+    return record_step(claim_id, "note", text, {})
 
 
 def record_decision(claim_id: str, decision: dict) -> dict:
@@ -104,20 +120,12 @@ def pay_claim(claim_id: str, amount: float) -> dict:
     return request("POST", f"/api/claims/{claim_id}/pay", {"amount": amount})
 
 
+def hold_payment(claim_id: str) -> dict:
+    return request("POST", f"/api/claims/{claim_id}/hold")
+
+
 def release_claim(claim_id: str, error: str) -> dict:
     return request("POST", f"/api/claims/{claim_id}/release", {"error": error})
-
-
-def create_dispatch(concurrency: int, settings: dict) -> dict:
-    body = {"concurrency": concurrency, **settings}
-    return request("POST", "/api/runs/dispatches", body)
-
-
-def create_evaluation(
-    concurrency: int, settings: dict, eval_set: str, tiny: bool
-) -> dict:
-    body = {"concurrency": concurrency, **settings, "eval_set": eval_set, "tiny": tiny}
-    return request("POST", "/api/runs/evaluations", body)
 
 
 def get_run(run_id: str) -> dict:
@@ -136,8 +144,14 @@ def fail_run(run_id: str, error: str) -> dict:
     return request("POST", f"/api/runs/{run_id}/fail", {"error": error})
 
 
-def stop_runs() -> list[str]:
-    return request("POST", "/api/runs/stop")
+def record_run_model(run_id: str, settings: dict) -> dict:
+    """Record the model and effort the agent works a run with."""
+    body = {k: settings[k] for k in ("model", "reasoning_effort")}
+    return request("POST", f"/api/runs/{run_id}/model", body)
+
+
+def heartbeat_run(run_id: str) -> dict:
+    return request("POST", f"/api/runs/{run_id}/heartbeat")
 
 
 def record_usage(claim_id: str, run_id: str | None, call: dict) -> dict:

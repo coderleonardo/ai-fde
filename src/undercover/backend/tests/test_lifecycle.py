@@ -1,8 +1,9 @@
 import pytest
-from backend import agent_service
+from backend import agent_runtime, agent_service, main
 from backend.db import engine
 from backend.main import app
 from backend.tables import claims, payments
+from backend.tests import decisions
 from backend.tests.signin import DANA, MARCUS, PRIYA, as_agent, as_both, as_handler
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select, update
@@ -10,19 +11,10 @@ from sqlalchemy import func, select, update
 client = TestClient(app, headers=as_both())
 key_only = TestClient(app, headers=as_agent())
 CLAIM = "/api/claims/CLM-1001"
-REAL_SEND = agent_service.send
 
 
 def decide(decision: str, payout: float):
-    return client.post(
-        f"{CLAIM}/decision",
-        json={
-            "decision": decision,
-            "payout": payout,
-            "reasons": "The reasons.",
-            "policy_section": "3. Trip Delay",
-        },
-    )
+    return decisions.decide(client, "CLM-1001", decision, payout)
 
 
 @pytest.fixture
@@ -72,7 +64,7 @@ def test_a_payout_over_the_limit_is_paid_once_by_the_sign_off(agent_calls):
     assert paid["payment"]["amount"] == 1250
     assert paid["payment"]["signed_off_by"] == "HND-01"
     assert paid["payment"]["signed_off_at"] == paid["signed_off_at"]
-    assert agent_calls == ["/claims/CLM-1001/resume"]
+    assert agent_calls == [{"operation": "resume_claim", "claim_id": "CLM-1001"}]
     steps = [s["text"] for s in client.get(f"{CLAIM}/steps").json()]
     assert steps[-1] == "Signed off by Dana Whitfield and paid $1,250.00"
 
@@ -84,13 +76,34 @@ def test_a_payout_over_the_limit_is_paid_once_by_the_sign_off(agent_calls):
 
 
 @pytest.mark.usefixtures("started")
-def test_a_sign_off_stands_if_the_agent_cant_be_reached(monkeypatch):
-    monkeypatch.setattr(agent_service, "send", REAL_SEND)
+def test_a_sign_off_stands_if_the_agent_cant_be_reached(monkeypatch, caplog):
+    monkeypatch.setattr(agent_service, "invoke", agent_runtime.invoke)
     monkeypatch.setenv("UNDERCOVER_AGENT", "http://127.0.0.1:9")
     decide("approve", 1250)
     response = client.post(f"{CLAIM}/sign-off", headers=as_handler())
     assert response.status_code == 200
+    assert response.json()["payment"]["amount"] == 1250
     assert client.get(CLAIM).json()["signed_off_by"] == "HND-01"
+    assert "didn't take" in caplog.text
+
+
+@pytest.mark.usefixtures("started")
+def test_a_sign_off_goes_through_only_while_the_claim_waits_for_it(monkeypatch):
+    """Two answers at the same moment both read the claim as waiting; the update
+    that changes it lets only the first through."""
+    decide("approve", 1250)
+    monkeypatch.setattr(main.claims, "require_status", lambda claim, status: None)
+    with engine().begin() as conn:  # another answer got there first
+        conn.execute(
+            update(claims)
+            .where(claims.c.claim_id == "CLM-1001")
+            .values(status="decided")
+        )
+    response = client.post(f"{CLAIM}/sign-off", headers=as_handler())
+    assert response.status_code == 409
+    assert response.json()["detail"] == "CLM-1001 is no longer waiting for sign-off"
+    with engine().connect() as db:
+        assert db.execute(select(func.count()).select_from(payments)).scalar() == 0
 
 
 @pytest.mark.usefixtures("started")
@@ -171,12 +184,57 @@ def test_sign_off_needs_a_claim_waiting_for_it():
 
 def test_steps_are_listed_in_order():
     for text in ["First", "Second"]:
-        client.post(f"{CLAIM}/steps", json={"text": text})
+        client.post(f"{CLAIM}/steps", json={"kind": "note", "text": text, "detail": {}})
     assert [s["text"] for s in client.get(f"{CLAIM}/steps").json()] == [
         "First",
         "Second",
     ]
     assert client.get("/api/claims/CLM-0000/steps").status_code == 404
+
+
+LOOKUP = {
+    "tool": "lookup_term",
+    "looked_up": "The term Carrier",
+    "files": [
+        {
+            "file": "glossary.yaml",
+            "source": {
+                "system": "The policy wording",
+                "owner": "Legal",
+                "reviewed": "2026-09-01",
+            },
+        }
+    ],
+}
+
+
+@pytest.mark.parametrize(
+    ("kind", "detail"),
+    [
+        ("note", {}),
+        (
+            "tool_call",
+            {
+                "tool": "undercover-context___lookup_term",
+                "arguments": {"term": "Carrier"},
+            },
+        ),
+        ("lookup", LOOKUP),
+        ("memory_search", {"query": "earlier claims", "found": ["A fact."]}),
+        ("memory_save", {"saved": ["The claim.", "The decision."]}),
+        ("refusal", {"by": "gateway", "tool": "pay_claim"}),
+    ],
+)
+def test_each_kind_of_step_keeps_its_detail(kind, detail):
+    body = {"kind": kind, "text": "A step", "detail": detail}
+    assert client.post(f"{CLAIM}/steps", json=body).status_code == 200
+    step = client.get(f"{CLAIM}/steps").json()[-1]
+    assert (step["kind"], step["detail"]) == (kind, detail)
+
+
+def test_a_step_of_an_unknown_kind_is_refused():
+    body = {"kind": "reading", "text": "A step", "detail": {}}
+    assert client.post(f"{CLAIM}/steps", json=body).status_code == 422
 
 
 def release():
@@ -236,3 +294,33 @@ def test_a_repeated_decision_counts_as_done(decision, payout):
 def test_starting_stores_the_agents_thread():
     claim = client.post(f"{CLAIM}/start", json={"thread_id": "t1"}).json()
     assert claim["thread_id"] == "t1"
+
+
+@pytest.mark.usefixtures("started")
+def test_a_payment_the_gateway_refused_waits_for_a_sign_off():
+    decide("approve", 420)
+    held = client.post(f"{CLAIM}/hold").json()
+    assert held["status"] == "awaiting_signoff"
+    assert held["payment_refused_by_gateway"] is True
+    paid = client.post(f"{CLAIM}/sign-off", headers=as_handler()).json()
+    assert paid["payment"]["amount"] == 420
+
+
+def test_only_the_agent_holds_a_payment():
+    response = TestClient(app, headers=as_handler()).post(f"{CLAIM}/hold")
+    assert response.status_code == 401
+
+
+@pytest.mark.usefixtures("started")
+@pytest.mark.parametrize("decision", ["decline", "refer"])
+def test_only_an_approved_unpaid_claim_in_progress_is_held(decision):
+    assert client.post(f"{CLAIM}/hold").status_code == 409
+    decide(decision, 0)
+    assert client.post(f"{CLAIM}/hold").status_code == 409
+
+
+@pytest.mark.usefixtures("started")
+def test_a_paid_claim_is_not_held():
+    decide("approve", 420)
+    client.post(f"{CLAIM}/pay", json={"amount": 420})
+    assert client.post(f"{CLAIM}/hold").status_code == 409

@@ -1,10 +1,13 @@
 import { auth } from "./auth";
+import type { Conversation, ConversationSummary } from "./copilotTypes";
 
-export type Status = "waiting" | "in_progress" | "awaiting_signoff" | "decided";
+export type Status =
+  "waiting" | "in_progress" | "awaiting_signoff" | "sent_back" | "decided";
 export type Decision = "approve" | "decline" | "refer";
 
 export interface ClaimSummary {
   claim_id: string;
+  customer_id: string;
   customer_name: string;
   claim_type: string;
   submitted_on: string;
@@ -12,6 +15,7 @@ export interface ClaimSummary {
   status: Status;
   decision: Decision | null;
   failures: number;
+  held_by_resume: boolean;
 }
 
 export interface Item {
@@ -56,7 +60,27 @@ export interface Claim {
   signed_off_by: string | null;
   signed_off_at: string | null;
   evaluation_id: string | null;
+  payment_refused_by_gateway: boolean;
+  calculation: Calculation | null;
+  decided_by: string | null;
+  decided_at: string | null;
+  manual_version: string | null;
   payment: Payment | null;
+  sent_back: SendBack[];
+}
+
+export interface SendBack {
+  decision: Decision;
+  payout: number;
+  reasons: string;
+  policy_section: string;
+  calculation: Calculation | null;
+  decided_by: string;
+  decided_at: string;
+  manual_version: string;
+  note: string;
+  sent_back_by: string;
+  sent_back_at: string;
 }
 
 export interface Policy {
@@ -94,19 +118,52 @@ export interface Handler {
   can_approve_over_limit: boolean;
 }
 
-export interface Step {
+/** Where a file in the context layer comes from. */
+export interface Source {
+  system: string;
+  owner: string;
+  reviewed: string;
+}
+
+export interface LookupFile {
+  file: string;
+  source: Source;
+}
+
+export type RefusedBy = "app" | "context" | "gateway" | "memory";
+
+interface StepBase {
   step_id: number;
   at: string;
   text: string;
 }
 
-export type DocumentName = "wording" | "manual";
+/** A step of the agent's work, with a detail shaped by its kind. */
+export type Step = StepBase &
+  (
+    | { kind: "note"; detail: Record<string, never> }
+    | {
+        kind: "tool_call";
+        detail: { tool: string; arguments: Record<string, unknown> };
+      }
+    | {
+        kind: "lookup";
+        detail: { tool: string; looked_up: string; files: LookupFile[] };
+      }
+    | { kind: "memory_search"; detail: { query: string; found: string[] } }
+    | { kind: "memory_save"; detail: { saved: string[] } }
+    | { kind: "refusal"; detail: { by: RefusedBy; tool: string } }
+  );
 
-export interface Read {
-  document: DocumentName;
-  number: number;
-  title: string;
-  at: string;
+export interface CalculationLine {
+  step: string;
+  amount: number;
+}
+
+/** How an approval's payout was worked out, as the payout rules gave it. */
+export interface Calculation {
+  lines: CalculationLine[];
+  payout: number;
 }
 
 export type RunStatus = "running" | "finished" | "stopped" | "failed";
@@ -148,8 +205,10 @@ export interface Run {
   eval_set: EvalSet | null;
   tiny: boolean | null;
   error: string | null;
+  stop_reason: string | null;
   started_at: string;
   ended_at: string | null;
+  heard_at: string | null;
   claims: RunClaim[];
   summary: RunSummary;
   totals: Totals;
@@ -178,6 +237,7 @@ export interface EvaluationSummary {
   reasoning_effort: string;
   started_at: string;
   ended_at: string | null;
+  stop_reason: string | null;
   claims: number;
   measures: Measures;
   judge_cost: number;
@@ -274,6 +334,8 @@ export interface Round {
   started_at: string;
   ended_at: string | null;
   stopped_by: string | null;
+  stop_reason: string | null;
+  heard_at: string | null;
   cost: number;
   spending_left: number;
   proposals: Proposal[];
@@ -395,11 +457,31 @@ async function send(
     : "That didn't go through. Try again in a moment.";
 }
 
+/** Ask the Copilot something, with a sign-in fresh enough to last the turn: the
+ * conversation once the app has handed it on, or why it didn't. */
+async function ask(
+  path: string,
+  body: unknown,
+): Promise<Conversation | string> {
+  await auth.freshToken();
+  const response = await call(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (response.ok) return (await response.json()) as Conversation;
+  const reply = (await response.json().catch(() => null)) as {
+    detail?: unknown;
+  } | null;
+  return typeof reply?.detail === "string"
+    ? reply.detail
+    : "That didn't reach the Copilot. Try again in a moment.";
+}
+
 export const api = {
   claims: () => request<ClaimSummary[]>("/api/claims"),
   claim: (id: string) => request<Claim>(`/api/claims/${id}`),
   steps: (id: string) => request<Step[]>(`/api/claims/${id}/steps`),
-  reads: (id: string) => request<Read[]>(`/api/claims/${id}/reads`),
   policy: (id: string) => request<Policy>(`/api/policies/${id}`),
   customer: (id: string) => request<Customer>(`/api/customers/${id}`),
   me: () => request<Handler>("/api/me"),
@@ -448,4 +530,18 @@ export const api = {
     }),
   run: (id: string) => post<Claim>(`/api/claims/${id}/run`, {}),
   signOff: (id: string) => post<Claim>(`/api/claims/${id}/sign-off`, {}),
+  sendBack: (id: string, note: string) =>
+    post<Claim>(`/api/claims/${id}/send-back`, { note }),
+  conversations: () => request<ConversationSummary[]>("/api/conversations"),
+  conversation: (id: string) =>
+    request<Conversation>(`/api/conversations/${id}`),
+  startConversation: (message: string) =>
+    ask("/api/conversations", { message }),
+  sendMessage: (id: string, message: string) =>
+    ask(`/api/conversations/${id}/messages`, { message }),
+  answerConfirmation: (
+    id: string,
+    turnId: string,
+    answer: "sign_off" | "cancel",
+  ) => ask(`/api/conversations/${id}/turns/${turnId}/confirmation`, { answer }),
 };

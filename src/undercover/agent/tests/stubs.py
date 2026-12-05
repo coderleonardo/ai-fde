@@ -2,7 +2,9 @@
 
 from typing import Any
 
+from agent import api, claims, harness, routes
 from agent.screening import Screening
+from agent.tools import ClaimContext
 from langchain_core.exceptions import ModelRateLimitError
 from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage, BaseMessage
@@ -16,9 +18,11 @@ class StubModel(GenericFakeChatModel):
 
     seen: list[list[BaseMessage]] = Field(default_factory=list)
     bound_with: dict = Field(default_factory=dict)
+    tool_names: list[str] = Field(default_factory=list)
 
     def bind_tools(self, tools, **kwargs):
         self.bound_with.update(kwargs)
+        self.tool_names = [t.name for t in tools]
         return self
 
     def _generate(self, messages, *args, **kwargs):
@@ -134,3 +138,48 @@ class StubCheck(StubModel):
 
 def check(*answers) -> StubCheck:
     return StubCheck(messages=iter([]), answers=list(answers))
+
+
+def context(claim_id: str, run_id: str | None = None) -> ClaimContext:
+    """A claim's context on the direct route, as the harness builds it."""
+    claim = api.get_claim(claim_id)
+    return ClaimContext(
+        claim_id,
+        run_id,
+        claim["policy_id"],
+        claim["customer_id"],
+        claims.maker(1),
+        routes.current(),
+    )
+
+
+def approval(claim_id: str, payout: float) -> list[tuple[str, dict]]:
+    """The tool calls of an approval: a calculation of the payout, then the decision.
+
+    One expense under emergency medical, for the payout plus the plan's deductible,
+    works on any claim; a first calculation of the payout alone shows the deductible.
+    """
+
+    def calculation(amount: float) -> dict:
+        line = {"description": "Medical bill", "amount": amount, "kind": "expense"}
+        return {"benefit": "emergency_medical", "lines": [line]}
+
+    probe = calculation(payout)
+    lines = [{**probe["lines"][0], "quantity": 1, "nights": 0, "hours": 0}]
+    first = api.calculate_payout(
+        claim_id, {**probe, "lines": lines, "paid_by_others": 0}
+    )
+    deductible = payout - first["payout"]
+    return [
+        ("calculate_payout", calculation(payout + deductible)),
+        decision("approve", payout),
+    ]
+
+
+def carry_on_in_progress() -> list[str]:
+    """Carry on every claim left in progress, as the next dispatch does."""
+    return [
+        harness.carry_on(api.get_claim(s["claim_id"]), None)
+        for s in api.list_claims()
+        if s["status"] == "in_progress"
+    ]

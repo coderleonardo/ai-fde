@@ -1,7 +1,7 @@
-"""A stand-in for the agent's service in the end-to-end tests.
+"""A stand-in for the agent's AgentCore app in the end-to-end tests.
 
-It records what the backend hands it, the path and the body, and does nothing else,
-so no test reaches the service that `npm run dev` starts, or a model.
+It records each payload the backend sends and takes the work, doing nothing else,
+so no test reaches the agent that `npm run dev` starts, or a model.
 """
 
 import sys
@@ -13,16 +13,21 @@ app = FastAPI(title="Agent stand-in")
 calls: list[dict] = []
 
 
-@app.post("/{path:path}", status_code=202)
-async def record(request: Request) -> dict[str, str]:
-    """Record a call from the backend."""
-    calls.append({"path": request.url.path, "body": await request.json()})
-    return {"recorded": request.url.path}
+@app.post("/invocations")
+async def invoke(request: Request) -> dict[str, bool]:
+    """Record a payload from the backend and take its work."""
+    calls.append(await request.json())
+    return {"accepted": True}
+
+
+@app.get("/ping")
+def ping() -> dict[str, str]:
+    return {"status": "Healthy"}
 
 
 @app.get("/calls")
 def list_calls() -> list[dict]:
-    """The calls the backend has made, in order."""
+    """The payloads the backend has sent, in order."""
     return calls
 
 
