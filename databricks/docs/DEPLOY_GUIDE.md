@@ -161,6 +161,11 @@ model, but on Databricks every version runs on `MODEL_NAME`. The evaluation judg
 left off for the same reason (it was an OpenRouter model); evaluations are still
 scored, just not graded.
 
+`agentbricks experimental models upgrade` (searching other models and prompt
+rewrites against an eval set) is not used: it needs each model call to resolve a
+model *role* bound in `agent.toml`, and ours call `MODEL_NAME` directly. UnderCover's
+own improver does that job in the dashboard.
+
 **From the docs**
 
 - [What is Agent Bricks?](https://developers.databricks.com/docs/agents/overview),
@@ -714,6 +719,39 @@ that allows the managed stores, binding them would mark those rows too.
   Redeploying the claim agent restarts it, which ends any dispatch, evaluation or
   improvement round it was working. The app marks such work stopped only when new
   work starts, so start a new dispatch afterwards; it picks up the stranded claims.
+- **Look inside Lakebase.** You are the project's owner, so you can read every schema
+  on both branches. Read; don't create or change tables on `production`, which the
+  apps' SPs own (step 3). Three ways in:
+  - *In the workspace:* open **Lakebase** from the sidebar, then the UnderCover
+    project, pick a branch, and use its **SQL editor** or table browser. Nothing to
+    install.
+  - *From Python*, in `app/` (uses the same OAuth token code as the apps):
+
+    ```bash
+    cd databricks/app
+    DATABRICKS_CONFIG_PROFILE="$P" uv run python -c '
+    import psycopg
+    from on_databricks import lakebase
+    ep = "projects/undercover/branches/production/endpoints/primary"
+    with psycopg.connect(lakebase.conninfo(ep), password=lakebase.password(ep)) as db:
+        print(db.execute("select status, count(*) from undercover.claims group by 1").fetchall())'
+    ```
+
+  - *With `psql` 14 or later* (older ones fail with *"Connection does not have SNI"*,
+    as Ubuntu 20.04's `psql` 12 does). The password is a 1-hour OAuth token:
+
+    ```bash
+    EP=projects/undercover/branches/production/endpoints/primary
+    export PGPASSWORD=$(databricks --profile "$P" postgres generate-database-credential $EP -o json | jq -r .token)
+    HOST=$(databricks --profile "$P" postgres get-endpoint $EP -o json | jq -r .status.hosts.host)
+    psql "host=$HOST dbname=databricks_postgres user=<your workspace email> sslmode=require"
+    ```
+
+  Swap `production` for `dev` to see the laptop's data. The schemas: `undercover`
+  (the app's 25 tables: claims, steps, runs, payments...), `undercover_agent` and
+  `undercover_copilot` (LangGraph's `checkpoints*` tables and `store`, where memory
+  lives). A suspended compute wakes on the first connection, which takes a few
+  seconds.
 - **Tear down**, in this order:
   - `databricks bundle destroy` in `app/` (deletes the `undercover` app);
   - `agentbricks deployments delete agent-bricks-uc-agent`, and the same for
