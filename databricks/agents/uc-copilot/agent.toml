@@ -4,3 +4,6 @@ schema_version = 1
 framework = "langgraph"
 server = "agentbricks"
 deployment_name = "uc-copilot"
+
+[tracing]
+experiment_name = "/Shared/agentbricks_traces/uc-copilot"

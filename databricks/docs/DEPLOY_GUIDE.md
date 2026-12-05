@@ -224,8 +224,7 @@ every app uses (each project folder has the same copy).
   uses a SQLite file and the agents keep checkpoints in memory, which is how the
   tests run.
 - The host comes from `w.postgres.get_endpoint(...)`, and the database is
-  `databricks_postgres`. The `PG*` variables a `postgres` resource sets are ignored:
-  in an Agent Bricks app they name its Runtime Store, a different Lakebase project.
+  `databricks_postgres`.
 - The user is the identity's own name: your email on the laptop, the SP's client id
   once deployed.
 - The password is an OAuth token from `w.postgres.generate_database_credential(...)`.
@@ -236,6 +235,17 @@ every app uses (each project folder has the same copy).
 - SSL is required (`sslmode=require`). Each app sets `search_path` to its own schema
   (`LAKEBASE_SCHEMA`) and creates that schema if it's missing.
 - Pools stay small: 4 connections per app. A 0.5 CU compute allows about 105.
+- **Scale to zero ends connections.** After 5 idle minutes the compute suspends and
+  ends every open connection (*"AdminShutdown: terminating connection due to
+  administrator command"*), then wakes on the next connection. A pool that keeps a
+  dead connection and hands it out fails the next request. So both pools test a
+  connection before handing it out and replace a dead one: the app's SQLAlchemy
+  engine with `pool_pre_ping=True`, the agents' psycopg pool with
+  `check=alive` (`agent/checkpoints.py`). The agents' pool also closes connections
+  idle for 4 minutes, before the suspend.
+- **The `PG*` variables are ignored.** A `postgres` resource sets `PGHOST`,
+  `PGDATABASE` and others, but in an Agent Bricks app they name its Runtime Store, a
+  different Lakebase project. The code reads only `LAKEBASE_ENDPOINT`.
 
 **From the docs**
 
@@ -448,6 +458,28 @@ GRANT CREATE ON DATABASE databricks_postgres TO "<agent SP client id>";
 
 The grant creates no tables, so each agent still owns the schema it creates.
 
+**Turn on tracing**, once per agent, before its first deploy (or redeploy after):
+
+```bash
+cd databricks/agents/uc-agent
+agentbricks --profile "$P" tracing bind --experiment-name /Shared/agentbricks_traces/uc-agent
+cd ../uc-copilot
+agentbricks --profile "$P" tracing bind --experiment-name /Shared/agentbricks_traces/uc-copilot
+```
+
+This writes `[tracing] experiment_name` into `agent.toml`, and the next deploy
+binds that experiment to the agent's app. `configure_tracing()` in
+`agent/agentbricks.py` reads the experiment from the app's environment and turns
+tracing off when there is none, so without the binding the agent runs fine but
+records no traces. Commit the
+changed `agent.toml`: it is part of the agent's configuration.
+
+**How the claim agent checks its key.** Its `X-API-Key` check runs before any
+invocation, and on Databricks the key is only in the secret scope until something
+fetches it. So the check fetches the secrets once (`readiness.key()`) before
+comparing, and it refuses every invocation if there's still no key: an empty key
+would otherwise match a request that sends none.
+
 No `@app.recover` handler is registered. Each invocation only checks the work, hands
 it to a background thread and answers `{"accepted": true}` at once. A stale
 invocation fails instead of starting the work twice. The app notices work it hasn't
@@ -490,6 +522,11 @@ and starts it. The resources:
   so the app can call them.
 
 Redeploy the same way after a change, rebuilding the dashboard first if it changed.
+
+The app's logs may show `[BUILD] [ERROR] Security scan failed: scanner run failed`.
+That is Databricks' own dependency scanner failing to run, not our code; the deploy
+goes on and the app starts. Check `databricks apps get undercover` shows it
+`RUNNING`.
 
 **From the docs**
 
@@ -585,7 +622,23 @@ databricks --profile "$P" apps logs undercover
 ```
 
 Traces of every model call go to the MLflow experiment named in each agent's
-`agent.toml` (`[tracing]`). Open it from the workspace's *Experiments* page.
+`agent.toml` (`[tracing]`, step 8). Open it from the workspace's *Experiments* page,
+or list them: `agentbricks --profile "$P" tracing list` in the agent's folder.
+
+**The agent's page in the workspace** (*Agents*, then the agent) has a *Setup
+checklist*. It shows what the active deployment's `agent.toml` declares, not what
+the code does, so on this build expect:
+
+| Row | Shows | Why |
+|---|---|---|
+| Tools | 0 tools | our tools are LangGraph tools in the code (`agent/tools.py`, `agent/copilot/tools.py`); the row counts only tools declared with `agentbricks tools add` (MCP servers, UC functions) |
+| Memory store | None declared | the managed memory store is refused on this tier (step 8); memory is LangGraph's `PostgresStore` in our schema |
+| Session store | None declared | likewise refused; checkpoints are LangGraph's `PostgresSaver` in our schema |
+| Tracing | configured, once bound | *None declared* means `agent.toml` has no `[tracing]`: run `tracing bind` (step 8) and redeploy |
+| Deploy | Deployed | |
+
+So *2 of 5 configured* (tracing and deploy) is right for this build. On a workspace
+that allows the managed stores, binding them would mark those rows too.
 
 **From the docs**
 
@@ -613,3 +666,24 @@ Traces of every model call go to the MLflow experiment named in each agent's
   - `databricks postgres delete-project undercover`, and the two
     `agent-bricks-uc-*-runtime-store` projects;
   - `databricks secrets delete-scope undercover`.
+
+---
+
+## Troubleshooting: every error met while deploying this build
+
+| What you see | Why | Fix |
+|---|---|---|
+| `Scale-to-zero must be enabled for this workspace tier` from `agentbricks deploy` | the tier refuses the managed Runtime Store | deploy with `scripts/deploy_scale_to_zero.py` (step 8) |
+| `Deployment ... has no deployed source` after `deploy_scale_to_zero.py ... --no-wait` | `--no-wait` hands the deploy to a fresh `agentbricks` process without the script's switch, which hits the error above | run the script again without `--no-wait`; the app is reused |
+| `workspace projects limit exceeded ... limit:"3"` | each agent's Runtime Store is a Lakebase project, beside `undercover` | delete Runtime Stores of agents that no longer exist (`databricks postgres list-projects`) |
+| `{"detail":"The agent's key is missing or wrong"}` | the caller sent no `X-API-Key`, or the wrong one; `agentbricks endpoint invoke` can't send it | call with curl and the key (step 11); check the claim agent has `READ` on the scope (step 8) |
+| `permission denied for database databricks_postgres` from an agent | its role can log in but not create its schema | `GRANT CREATE ON DATABASE databricks_postgres TO "<SP client id>"` (step 8) |
+| `PGHOST ... isn't LAKEBASE_ENDPOINT ...` | an older copy of `lakebase.py` compared them; an agent's `PGHOST` is its Runtime Store's | update `on_databricks/lakebase.py` from `app/` in every folder |
+| A claim *Refer*red with `AdminShutdown: terminating connection due to administrator command` | the compute scaled to zero and ended a pooled connection the agent then used | fixed by the pool's connection check (step 4); redeploy the agents if they predate it, then decide the claim as a handler |
+| `[BUILD] [ERROR] Security scan failed` in the app's logs | Databricks' scanner didn't run | nothing; the app still starts (step 9) |
+| `databricks apps run-local --prepare-environment`: `A virtual environment already exists` | `uv sync` already made `.venv` | leave out `--prepare-environment` (step 5) |
+| `run-local`: `exec: "python": executable file not found` | the shell has no `python` on its path | `app.yaml` runs `uv run python main.py`, which uses the folder's `.venv` |
+| `run-local` asks for a value for a `valueFrom` resource | `valueFrom` needs each resource supplied by hand locally | we don't use `valueFrom`; secrets come from `DATABRICKS_SECRET_*` at runtime (step 6) |
+| A second `X-Forwarded-Email` gets a 401 | the app refuses a request naming more than one person | send none yourself; the proxy adds yours |
+| `test_shared_code.py` fails | one folder's copy of shared code changed | copy the change to the other folders (see *Code shared between folders*) |
+
