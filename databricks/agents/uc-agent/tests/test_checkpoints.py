@@ -1,5 +1,6 @@
 from collections.abc import Iterator
 from contextlib import contextmanager
+from types import SimpleNamespace
 
 import pytest
 
@@ -56,6 +57,8 @@ def test_on_lakebase_a_pool_of_four_in_the_agents_schema(made):
     assert made["connection_class"] is checkpoints.LakebaseConnection
     assert made["max_size"] == 4
     assert made["timeout"] == checkpoints.POOL_WAIT
+    assert made["check"] is checkpoints.alive  # survives scale to zero
+    assert made["max_idle"] < 300  # closes before the compute suspends
     assert made["kwargs"]["options"] == "-c search_path=undercover_agent"
     assert made["kwargs"]["autocommit"] is True
     assert made["sql"] == 'CREATE SCHEMA IF NOT EXISTS "undercover_agent"'
@@ -91,3 +94,11 @@ def test_each_claim_run_gets_its_own_saver_on_the_one_pool(made):
     assert first is not second
     assert first.pool is second.pool
     assert made["setups"] == 1
+
+
+def test_a_connection_is_tested_before_its_handed_out():
+    """A dead one raises, and the pool opens a new one in its place."""
+    ran = []
+    conn = SimpleNamespace(execute=ran.append)
+    checkpoints.alive(conn)  # pyright: ignore[reportArgumentType]
+    assert ran == [""]

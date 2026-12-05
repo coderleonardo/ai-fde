@@ -16,6 +16,7 @@ from on_databricks import lakebase
 
 POOL_SIZE = 4
 POOL_WAIT = 300  # seconds a claim agent waits for a connection before it fails
+MAX_IDLE = 240  # seconds: idle connections close before the compute's 5-minute suspend
 
 Pool = ConnectionPool[Connection[DictRow]]
 
@@ -37,6 +38,13 @@ def schema() -> str:
     return os.getenv("LAKEBASE_SCHEMA", "undercover_agent")
 
 
+def alive(conn: Connection[DictRow]) -> None:
+    """Raise if the connection is dead, so the pool replaces it before handing it out.
+    Lakebase scales to zero, and a suspended compute ends every connection. This is
+    psycopg_pool's own check for an autocommit connection."""
+    conn.execute("")
+
+
 @cache
 def lakebase_pool(endpoint: str, in_schema: str) -> Pool:
     """The process's one pool on Lakebase, in our schema, with the tables set up."""
@@ -46,6 +54,8 @@ def lakebase_pool(endpoint: str, in_schema: str) -> Pool:
         min_size=1,
         max_size=POOL_SIZE,
         timeout=POOL_WAIT,
+        check=alive,
+        max_idle=MAX_IDLE,
         kwargs={
             "autocommit": True,
             "row_factory": dict_row,
