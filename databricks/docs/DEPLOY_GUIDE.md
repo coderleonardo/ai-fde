@@ -1,6 +1,6 @@
 # Deploying UnderCover on Databricks, step by step
 
-This guide deploys the copy of UnderCover in `databricks/` to a Databricks workspace:
+This guide deploys UnderCover to a Databricks workspace:
 the backend and dashboard as a plain Databricks App, the claim agent and the Copilot
 as two Agent Bricks agents, and every table, checkpoint and memory in Lakebase
 Postgres. Each step gives the commands, what they do, and **From the docs**: the
@@ -14,8 +14,7 @@ Agents and the app are two separate things, run with their own tools:
 | `agents/uc-agent/` | the claim agent, the dispatcher and the improver, behind `DurableAgentServer` | `agentbricks dev` | `agentbricks deploy uc-agent` |
 | `agents/uc-copilot/` | the Copilot, behind `DurableAgentServer` | `agentbricks dev` | `agentbricks deploy uc-copilot` |
 
-Nothing outside `databricks/` is touched; the AWS build in `src/undercover/` stays as
-it was.
+The AWS deployment is documented with the project, in [docs/TECH_STACK.md, Deployment](../../docs/TECH_STACK.md#deployment).
 
 > Commands below use `P` for your Databricks CLI profile name. Set it once per
 > shell: `export P=<your-profile>`. Each step says which folder it runs from.
@@ -172,9 +171,9 @@ Read these once; every later step refers back to them.
   only to trusted domains. That last limit is why the models come from Databricks,
   not Groq or OpenRouter.
 
-**What changed from the AWS build, and why**
+**How it differs from the AWS deployment, and why**
 
-| AWS build | Databricks copy | Why |
+| On AWS | On Databricks | Why |
 |---|---|---|
 | Supabase sign-in | the Apps proxy's `X-Forwarded-Email` | every app visitor is already signed in to the workspace |
 | Supabase Postgres | Lakebase, one schema per app | managed Postgres in the workspace, reached with OAuth tokens |
@@ -728,7 +727,7 @@ see *why* the agent decided what it did, and where the time and tokens went.
    resource (`agentbricks-trace-experiment`, `CAN_EDIT` for the app's SP), and
    writes `MLFLOW_TRACKING_URI=databricks` and `MLFLOW_EXPERIMENT_ID=<id>` into the
    folder's `app.yaml`. (The deploy rewrites `app.yaml` each time, dropping comments
-   and adding its Runtime Store settings. The committed copies keep
+   and adding its Runtime Store settings. The committed `app.yaml` files keep
    `<experiment-id>` instead of the real id, which identifies your workspace in a
    public repository: after a deploy, run `git checkout -- app.yaml` in the agent's
    folder rather than commit the id. The deployed app keeps the real one.)

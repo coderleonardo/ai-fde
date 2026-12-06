@@ -1,10 +1,10 @@
 # UnderCover on Databricks
 
-A copy of UnderCover that runs on Databricks instead of AWS. The handlers' dashboard and
-the backend run as a Databricks App, the claim agent and the Copilot run on Agent
-Bricks, and every table, checkpoint and memory lives in Lakebase Postgres. Everything
-here is a copy, edited for Databricks; the AWS build in `../src/undercover/` is
-untouched.
+UnderCover deployed on Databricks. The handlers' dashboard and the backend run as a
+Databricks App, the claim agent and the Copilot run on Agent Bricks, every table,
+checkpoint and memory lives in Lakebase Postgres, the models come through the AI
+Gateway, and traces go to MLflow. The AWS deployment is documented with the project,
+in [docs/TECH_STACK.md, Deployment](../docs/TECH_STACK.md#deployment).
 
 - **Deploy it yourself:** [docs/DEPLOY_GUIDE.md](docs/DEPLOY_GUIDE.md), step by step,
   with the Databricks docs behind each step.

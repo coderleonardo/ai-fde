@@ -2,7 +2,7 @@
 
 ## Built
 
-The Databricks copy is built, deployed and reviewed: `docs/PLAN_DATABRICKS.md`,
+The Databricks deployment is built, deployed and reviewed: `docs/PLAN_DATABRICKS.md`,
 Phases 1 to 6, are done. The guide was walked through in a clean checkout, and the
 code reviewed against `docs/CODE_STANDARDS.md`.
 
@@ -26,7 +26,7 @@ code reviewed against `docs/CODE_STANDARDS.md`.
   Models are `ChatDatabricks` on `system.ai.gpt-oss-120b` through the AI Gateway.
   Memory is LangGraph's `PostgresStore` and checkpoints are its `PostgresSaver`, both
   in Lakebase.
-- **Removed in the copy:** Supabase, AgentCore (Runtime, Gateway, Memory,
+- **Not used on Databricks:** Supabase, AgentCore (Runtime, Gateway, Memory,
   credentials), Mangum, Langfuse, Groq and OpenRouter models. The OpenRouter judge is
   kept but never called, because `MODEL_NAME` is always set, so evaluations are
   scored but not graded.
@@ -56,7 +56,7 @@ On the final code (2026-12-05):
 
 ### Open, for you to decide
 
-- The OpenRouter judge never runs in this copy, because `MODEL_NAME` is always set,
+- The OpenRouter judge never runs on Databricks, because `MODEL_NAME` is always set,
   so evaluations are scored but not graded. It is kept, as the plan decided;
   removing it would touch evaluations, scoring and the dashboard.
 - CLM-1011 was referred by the scale-to-zero failure before its fix; decide it as a
