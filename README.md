@@ -228,7 +228,49 @@ Databricks docs behind each step. The layers stay; the boxes become Databricks s
 | Models | OpenRouter or Groq | Databricks-served models through the AI Gateway |
 | Observability | Langfuse | MLflow tracing |
 
-![UnderCover's architecture on Databricks](databricks/docs/images/architecture.png)
+```mermaid
+flowchart LR
+    browser["Handler's browser"] -->|"workspace sign-in"| proxy["Databricks Apps proxy<br/>adds X-Forwarded-Email"]
+
+    subgraph workspace["Databricks workspace"]
+        proxy --> app
+
+        app["<b>undercover</b> app<br/>dashboard + FastAPI backend<br/>+ context MCP at /context/mcp"]
+        agent["<b>agent-bricks-uc-agent</b><br/>claim agent, dispatcher, improver<br/>DurableAgentServer"]
+        copilot["<b>agent-bricks-uc-copilot</b><br/>the Copilot<br/>DurableAgentServer"]
+
+        app -->|"POST /api/invocations<br/>SP token + X-API-Key"| agent
+        app -->|"POST /api/invocations<br/>SP token + hand-over"| copilot
+        agent -->|"API + /context/mcp<br/>SP token + X-API-Key"| app
+        copilot -->|"API + context tools<br/>SP token + X-UnderCover-Sign-In"| app
+
+        subgraph lakebase["Lakebase project undercover, branch production"]
+            s_app[("schema undercover<br/>the app's 25 tables")]
+            s_agent[("schema undercover_agent<br/>checkpoints + memory")]
+            s_copilot[("schema undercover_copilot<br/>checkpoints + memory")]
+        end
+        app --> s_app
+        agent --> s_agent
+        copilot --> s_copilot
+
+        rs_agent[("Lakebase project<br/>agent-bricks-uc-agent-runtime-store")]
+        rs_copilot[("Lakebase project<br/>agent-bricks-uc-copilot-runtime-store")]
+        agent -->|"invocations"| rs_agent
+        copilot -->|"invocations"| rs_copilot
+
+        gateway["AI Gateway<br/>system.ai.gpt-oss-120b"]
+        agent --> gateway
+        copilot --> gateway
+
+        scope[("secret scope undercover")]
+        app -.->|"api-key, sign-in-secret,<br/>handler-emails"| scope
+        agent -.->|"api-key"| scope
+
+        mlflow["MLflow experiments<br/>/Shared/agentbricks_traces/*"]
+        agent -.->|"traces"| mlflow
+        copilot -.->|"traces"| mlflow
+    end
+```
 
 ---
 
