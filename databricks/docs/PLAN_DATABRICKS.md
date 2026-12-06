@@ -120,7 +120,7 @@ Built-ins used instead of hand-written code:**
    - [x] `databricks bundle validate` passes in `app/`, and its sync dry run uploads `dashboard/dist`, with no `.env` and no tests.
 6. **Guide and review before handover.** Finish `databricks/docs/DEPLOY_GUIDE.md` and walk through it from a clean shell. Review the whole `databricks/` diff against `docs/CODE_STANDARDS.md` and fix what the review finds.
    - [x] The guide was walked through in a clean checkout of the branch. Step 5 ran as written (the app under `run-local`, both agents under `agentbricks dev`, a claim and a Copilot turn on `dev`), and every other step's commands were checked against the installed CLIs. Fixed from it: keys stored with a trailing newline (step 6), keys made with a bare `python`, Prettier checking the built dashboard, and a note on `run-local`'s proxy starting first.
-   - [x] The review against `docs/CODE_STANDARDS.md` removed `/api/agent/openapi.json` (only the AgentCore Gateway read it) and AgentCore wording in docstrings. Open, for you: the OpenRouter judge never runs here (`MODEL_NAME` is always set); it is kept, as this plan decided.
+   - [x] The review against `docs/CODE_STANDARDS.md` removed `/api/agent/openapi.json` (only the AgentCore Gateway read it) and AgentCore wording in docstrings. The OpenRouter judge, which never ran here, was later replaced by a judge on the AI Gateway (see Evaluations under the risks).
    - [x] `npm run check` at the root is still green, so the AWS deployment still passes its checks: 454 Python, 73 dashboard and 18 end-to-end tests pass.
    - [x] The `databricks/` checks are green on the final code: `app` 284 tests (97%), `uc-agent` 124 (93%), `uc-copilot` 36 (92%, with the drift test), ruff and pyright clean, and the dashboard's 71 tests and `npm run check`.
    - [x] The app was redeployed with the review's changes and checked live.
@@ -201,7 +201,7 @@ Each step gives the command, what it does, and **"From the docs"**: the Databric
 - **Free Edition caps.** 3 apps uses the whole allowance. The docs allow one Lakebase project, and we need `undercover` plus 2 Runtime Stores. This session already held two projects at once, but the Phase 1 spike decides.
 - **Ownership.** If anything creates `production` tables as your user, the app SPs get `permission denied`. Local work stays on `dev`, and only the app creates `undercover`.
 - **The legacy Runtime Store switch.** It is a private CLI setting (`_USE_MANAGED_RUNTIME_STORE`) and may break with a CLI upgrade; the CLI is pinned to 0.11.0 in the guide.
-- **Evaluations.** They run and are scored, but the OpenRouter judge's grading is off on Databricks.
+- **Evaluations.** Resolved: the judge runs on a Databricks-served model through the AI Gateway (`JUDGE_MODEL`, `system.ai.llama-4-maverick`), one grade per claim, so evaluations are graded and the improver's rule can keep a version.
 - **Memory.** It loses AgentCore's semantic extraction. It recalls the newest saved items per customer and handler, with no semantic search.
 - **Apps stop after 24 h** on Free Edition; the guide covers restarting them.
 - **Copied code drifts.** A fix made in one folder's copy and not the others. The drift test in `uc-copilot` catches it.

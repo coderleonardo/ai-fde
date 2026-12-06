@@ -27,9 +27,11 @@ code reviewed against `docs/CODE_STANDARDS.md`.
   Memory is LangGraph's `PostgresStore` and checkpoints are its `PostgresSaver`, both
   in Lakebase.
 - **Not used on Databricks:** Supabase, AgentCore (Runtime, Gateway, Memory,
-  credentials), Mangum, Langfuse, Groq and OpenRouter models. The OpenRouter judge is
-  kept but never called, because `MODEL_NAME` is always set, so evaluations are
-  scored but not graded.
+  credentials), Mangum, Langfuse, Groq and OpenRouter models.
+- **The evaluations' judge** runs on `system.ai.llama-4-maverick` (`JUDGE_MODEL`)
+  through the AI Gateway: one grade per claim, from a JSON schema, given as each
+  claim is decided (4 calls at most at once, with retries on the Gateway's rate
+  limit). It replaces OpenRouter's Jev.
 - **Behavior changes:**
   - every configuration version runs on `MODEL_NAME`, so an improvement round can
     only improve accuracy, not cost;
@@ -54,13 +56,10 @@ On the final code (2026-12-05):
   `databricks apps run-local` and both agents under `agentbricks dev`; CLM-1003 was
   approved for $3,750 and held for sign-off, and the Copilot found it.
 
-### Open, for you to decide
+Production was reset to the seed data on 2026-12-04: no claim had been handled.
 
-- The OpenRouter judge never runs on Databricks, because `MODEL_NAME` is always set,
-  so evaluations are scored but not graded. It is kept, as the plan decided;
-  removing it would touch evaluations, scoring and the dashboard.
-- CLM-1011 was referred by the scale-to-zero failure before its fix; decide it as a
-  handler. CLM-1003 and CLM-1021 wait for a sign-off.
+The judge on the AI Gateway, live on `production` (2026-12-06): a full evaluation of
+25 claims graded all 25 (4 A, 6 B, 11 C, 4 F; average 1.4, accuracy 68%), at no cost.
 
 ## Run it locally
 

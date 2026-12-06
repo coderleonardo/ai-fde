@@ -206,6 +206,7 @@ Read these once; every later step refers back to them.
 | AgentCore Gateway | the direct route: API with its key, MCP at `/context/mcp` | the agents call the app straight through the proxy |
 | Groq / OpenRouter | `system.ai.gpt-oss-120b` through the AI Gateway | no keys, and allowed on Free Edition |
 | Langfuse | MLflow tracing | built in to Agent Bricks |
+| OpenRouter's Jev judge, a probability for each grade | `system.ai.llama-4-maverick` through the AI Gateway, one grade per claim | Free Edition can't reach OpenRouter; a chat model answers one grade in a JSON schema |
 | The handler's Supabase token passed to the Copilot | a 30-minute hand-over token the app signs | the proxy names the Copilot's app as the caller, so the app needs its own proof of which handler the Copilot works for |
 
 ---
@@ -251,9 +252,23 @@ In code (`agents/*/agent/harness.py`), every model is
 `ChatDatabricks(endpoint=MODEL_NAME, use_ai_gateway=True, workspace_client=...)`. It
 calls the model as whoever runs the code (you on the laptop, the app's SP once
 deployed), so there's no key to store. Each configuration version still names a
-model, but on Databricks every version runs on `MODEL_NAME`. The evaluation judge is
-left off for the same reason (it was an OpenRouter model); evaluations are still
-scored, just not graded.
+model, but on Databricks every version runs on `MODEL_NAME`.
+
+**The evaluations' judge** grades each explanation the agent gives against the
+handler's reason, from F to A, and the improver keeps a new version only if it has a
+grade. It runs on `JUDGE_MODEL` (`system.ai.llama-4-maverick` in `app/app.yaml`), a
+different family from the agent's model, so it doesn't favour wording like its own.
+`app/backend/judge.py` posts to the same AI Gateway path the agents' `ChatDatabricks`
+uses (`/ai-gateway/mlflow/v1/chat/completions`), as the app's own identity, with a JSON
+schema for the answer: a letter and yes or no for two checks (same grounds, same
+section of the policy). A claim's score is the letter's level, 0 (F) to 3 (A). The
+Gateway rate-limits a burst of calls (*429 Too Many Requests*), so each claim is
+graded in the background as soon as the agent decides it, which spreads the calls
+over the run; when the run finishes, only the claims still without a grade are
+graded. At most 4 calls go at once, and a refused one is tried again after 1, 2 and 4
+seconds. The
+workspace serves the model, so grading costs nothing. Leave `JUDGE_MODEL` empty to
+skip grading.
 
 `agentbricks experimental models upgrade` (searching other models and prompt
 rewrites against an eval set) is not used: it needs each model call to resolve a
@@ -893,5 +908,6 @@ that allows the managed stores, binding them would mark those rows too.
 | *Tracing: None declared* on the agent's page | `agent.toml` has no `[tracing]` | `agentbricks tracing bind` and redeploy (step 8) |
 | A dispatch stays *running* after an agent redeploy, its claims *in progress* | the redeploy restarted the agent, and the dispatcher runs inside it | start a new dispatch: the app marks the old run *The agent stopped answering* and works the stranded claims (step 13) |
 | `agentbricks doctor` fails `project_metadata: ... .agentbricks/project.toml` missing | that file records the template `agentbricks init` used; these agents weren't made from one, and `.agentbricks/` is git-ignored | nothing; the other 7 checks are the ones that matter |
+| An evaluation's *Judge's grade* is empty for some claims, and the app's logs show `ai-gateway ... 429 Too Many Requests` | the Gateway rate-limited the judge's calls past its retries | those claims are left out of the average; if it keeps happening, lower `MAX_CALLS_AT_ONCE` in `backend/grading.py` |
 | `test_shared_code.py` fails | one folder's copy of shared code changed | copy the change to the other folders (see *Code shared between folders*) |
 
