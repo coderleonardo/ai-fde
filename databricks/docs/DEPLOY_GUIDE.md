@@ -241,12 +241,13 @@ Agent Bricks CLI's default.
 ## Step 2. Choose the model
 
 ```bash
-agentbricks experimental models list --profile "$P"
+agentbricks --profile "$P" experimental models list
 ```
 
-This lists the chat models your workspace serves. We use `system.ai.gpt-oss-120b`
-everywhere: the claim agent, the check for hidden instructions, the improver and the
-Copilot. `MODEL_NAME` in each of the three `app.yaml` files selects it.
+This lists the chat models your workspace serves. The agents all use
+`system.ai.gpt-oss-120b`: the claim agent, the check for hidden instructions, the
+improver and the Copilot. `MODEL_NAME` in each of the three `app.yaml` files selects
+it. The evaluations' judge uses another model (below).
 
 In code (`agents/*/agent/harness.py`), every model is
 `ChatDatabricks(endpoint=MODEL_NAME, use_ai_gateway=True, workspace_client=...)`. It
@@ -709,6 +710,8 @@ Handlers are workspace users. Add a person to the workspace, give them `CAN_USE`
 3. Sign off a payout over the limit, then watch it get paid.
 4. Ask the Copilot "What needs me today?", then start a new conversation and check
    that it remembers your earlier one.
+5. On the Scoreboard, run an evaluation (tiny is enough). Each claim it decides gets a
+   *Judge's grade* from F to A, and the evaluation page shows their average.
 
    The queue during a dispatch, with the Copilot open:
 
@@ -718,7 +721,7 @@ Handlers are workspace users. Add a person to the workspace, give them `CAN_USE`
 
    ![Claim CLM-1003, approved, next to the Copilot's list of what needs attention](images/claim.png)
 
-5. Call the agent directly, with your OAuth token for the proxy and the agent's key
+6. Call the agent directly, with your OAuth token for the proxy and the agent's key
    for the agent:
 
 ```bash
@@ -746,7 +749,7 @@ with a 401. That refusal is a useful check in itself.
 ## Step 12. Watch it
 
 ```bash
-agentbricks deployments logs agent-bricks-uc-agent --profile "$P"
+agentbricks --profile "$P" deployments logs agent-bricks-uc-agent
 databricks --profile "$P" apps logs undercover
 ```
 
@@ -839,7 +842,11 @@ that allows the managed stores, binding them would mark those rows too.
 
 - **Apps stop after 24 hours on Free Edition.** Start them again:
   `databricks apps start undercover` and
-  `agentbricks deployments start agent-bricks-uc-agent` (and the Copilot).
+  `agentbricks deployments start agent-bricks-uc-agent` (and the Copilot). For a
+  minute or so after a start, `databricks apps get` may say *"App has not been
+  deployed yet"* while the last deployment comes back; if it stays that way,
+  redeploy (step 8 or 9). The app answers *"The agent isn't answering"* while an
+  agent is stopped.
 - **Redeploy** after a change: in that folder, repeat its deploy command from step 8
   or 9. A change to shared code goes to every copy first (the drift test says which).
   Redeploying the claim agent restarts it, which ends any dispatch, evaluation or

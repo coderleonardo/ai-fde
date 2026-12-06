@@ -41,9 +41,9 @@ code reviewed against `docs/CODE_STANDARDS.md`.
 
 ## Checks
 
-On the final code (2026-12-05):
+On the final code (2026-12-06):
 
-- `app/`: 284 tests, 97% coverage. `agents/uc-agent/`: 124 tests, 93%.
+- `app/`: 294 tests, 97% coverage. `agents/uc-agent/`: 124 tests, 93%.
   `agents/uc-copilot/`: 36 tests, 92% of the Copilot's own code, with the drift
   test. Ruff and pyright are clean in all three.
 - `app/dashboard/`: `npm run check` passes (Prettier, ESLint, tsc, 71 Vitest tests),
@@ -51,15 +51,14 @@ On the final code (2026-12-05):
 - `app/`: `databricks bundle validate` passes; the upload holds `dashboard/dist`, and
   no `.env` or tests.
 - The root `npm run check` is still green (454 Python, 73 dashboard, 18 end-to-end
-  tests), and nothing outside `databricks/` changed.
+  tests). Outside `databricks/`, only the root README changed, to describe this
+  deployment.
 - Locally, from a clean checkout, against Lakebase `dev`: the app under
   `databricks apps run-local` and both agents under `agentbricks dev`; CLM-1003 was
   approved for $3,750 and held for sign-off, and the Copilot found it.
 
-Production was reset to the seed data on 2026-12-04: no claim had been handled.
-
-The judge on the AI Gateway, live on `production` (2026-12-06): a full evaluation of
-25 claims graded all 25 (4 A, 6 B, 11 C, 4 F; average 1.4, accuracy 68%), at no cost.
+Production's claims were reset to the seed data on 2026-12-04, so none in the queue
+has been handled; the evaluations since have worked copies of them.
 
 ## Run it locally
 
@@ -101,6 +100,10 @@ Each folder's `.env` points at the Lakebase `dev` branch. Without
 - [x] A held approval was signed off: CLM-1010, paid $1,300, signed off by HND-01.
 - [x] The Copilot answered through the hand-over, and a new conversation recalled
   what the first one was told.
+- [x] The judge on the AI Gateway (2026-12-06): a full evaluation of 25 claims
+  graded all 25 (4 A, 6 B, 11 C, 4 F; average 1.4, accuracy 68%), at no cost. An
+  improvement round's first evaluation was graded in full too (25 of 25, average
+  1.28), so its rule has a grade to compare; the round was then stopped by hand.
 - [ ] MLflow traces in the experiments. They don't arrive: Free Edition apps can't
   reach `us-east-2.storage.cloud.databricks.com`, where MLflow uploads trace bodies
   (the template agent's experiment is empty too). Traces are complete locally under
@@ -116,13 +119,17 @@ Each folder's `.env` points at the Lakebase `dev` branch. Without
 - The agents refused to connect, because `PGHOST` names the Runtime Store in an
   Agent Bricks app. The `PG*` settings are now ignored.
 - Claims failed with `AdminShutdown` after Lakebase scaled to zero. The agents' pool
-  now tests each connection before handing it out. CLM-1011 was referred by that
-  failure before the fix and is left for a handler to decide.
+  now tests each connection before handing it out.
 - The agents' roles needed `CREATE` on the database, and the scale-to-zero deploy
   script can't use `--no-wait`. Both are in the guide.
+- Evaluations were never graded, so the improver rolled back every version: the
+  judge called OpenRouter. It now runs on the AI Gateway. Grading all claims at the
+  end of a run hit the Gateway's rate limit (429), so each claim is graded as it's
+  decided.
 
 ### Day to day
 
 Free Edition stops apps after 24 hours: `databricks apps start undercover`, and
-`agentbricks deployments start agent-bricks-uc-agent` (and `-uc-copilot`).
+`agentbricks deployments start agent-bricks-uc-agent` (and `-uc-copilot`). See the
+guide, step 13, if one says it "has not been deployed yet" after starting.
 Redeploying the claim agent ends work in progress; start a new dispatch afterwards.
