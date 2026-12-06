@@ -109,14 +109,38 @@ flowchart LR
 Every process signs in with your CLI profile, so locally you are the identity
 everywhere. Runtime Store state is in memory under `agentbricks dev`.
 
-**How each app finds the others.** No URL is written in any `app.yaml`. A deployed
-app knows its own URL (`DATABRICKS_APP_URL`, e.g.
-`https://undercover-<workspace-id>.aws.databricksapps.com`) and name, and every app in
-a workspace shares that pattern, so `on_databricks/app_auth.py` swaps the name to
-reach `agent-bricks-uc-agent`, `agent-bricks-uc-copilot` or `undercover`. On the
-laptop there's no such URL, so the local ports are the defaults. A setting
-(`UNDERCOVER_API`, `UNDERCOVER_AGENT`, `UNDERCOVER_COPILOT`, `UNDERCOVER_CONTEXT`)
-overrides either.
+**How each app finds the others.** The three apps call each other: the app starts the
+agents, and the agents call back into the app's API. So each needs the others'
+addresses, but no address is written in any `app.yaml`. You don't know an app's URL
+until it's created, and the same code has to work on your laptop too.
+
+On Databricks, every app's URL follows one pattern: `https://<app name>-<workspace
+id>.<cloud>.databricksapps.com`. Databricks tells each running app its own name and
+URL (`DATABRICKS_APP_NAME` and `DATABRICKS_APP_URL`), so an app can work out any
+other app's URL by swapping the name in its own. For example, inside `undercover`:
+
+```text
+its own URL:          https://undercover-<workspace-id>.aws.databricksapps.com
+the claim agent's:    https://agent-bricks-uc-agent-<workspace-id>.aws.databricksapps.com
+```
+
+`address()` in `on_databricks/app_auth.py` looks for another app's address in this
+order, and takes the first it finds:
+
+1. **A setting** (below), when set: on the laptop, or to point at another address.
+2. **The swapped URL**, when the code runs as a deployed app.
+3. **A local default**: the port that app uses on the laptop (step 5).
+
+| Who calls | Whom | Setting | Local default |
+|---|---|---|---|
+| `undercover` | the claim agent | `UNDERCOVER_AGENT` | `http://127.0.0.1:8080` |
+| `undercover` | the Copilot | `UNDERCOVER_COPILOT` | `http://127.0.0.1:8081` |
+| both agents | the app's API | `UNDERCOVER_API` | `http://127.0.0.1:8000` |
+| both agents | the context layer | `UNDERCOVER_CONTEXT` | the app's address + `/context/mcp` |
+
+Knowing the address is only half of a call: the other app's proxy also wants a token
+from the caller's service principal, and that principal needs `CAN_USE` on the app it
+calls (step 10).
 
 **How settings differ between the laptop and Databricks.** Each folder's `app.yaml`
 holds the deployed settings (the `production` branch, the model, which secrets to
