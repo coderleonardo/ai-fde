@@ -10,6 +10,7 @@ developer's profile on a laptop, the app's service principal once deployed.
 
 import json
 import os
+import time
 from dataclasses import dataclass
 
 import httpx
@@ -17,8 +18,13 @@ import httpx
 from on_databricks import app_auth, workspace
 
 GATEWAY_PATH = "/ai-gateway/mlflow/v1/chat/completions"
-# One try within 20 seconds: grading runs while the agent waits 30 for finish_run
-TIMEOUT = httpx.Timeout(20.0, connect=5.0)
+# Each try within 10 seconds: grading runs while the agent waits 30 for finish_run
+TIMEOUT = httpx.Timeout(10.0, connect=5.0)
+# The Gateway rate-limits a burst of calls (429), so a refused or failed call is
+# tried again after these waits, or the Retry-After it asks for, up to MAX_WAIT
+WAITS = (1.0, 2.0, 4.0)
+MAX_WAIT = 5.0
+RETRY = {429, 500, 502, 503, 504}
 
 # A grade's level is its position in the list, so F is 0 and A is 3
 RUBRIC = {
@@ -98,27 +104,42 @@ def model() -> str:
 
 
 def decide(state: dict) -> dict:
-    """Ask the judge the three questions about one claim, once, and return its
-    answer."""
-    response = httpx.post(
-        workspace.client().config.host + GATEWAY_PATH,
-        headers=app_auth.headers(),
-        timeout=TIMEOUT,
-        json={
-            "model": model(),
-            "temperature": 0,
-            "messages": [
-                {"role": "system", "content": INSTRUCTIONS},
-                {"role": "user", "content": json.dumps(state)},
-            ],
-            "response_format": {
-                "type": "json_schema",
-                "json_schema": {"name": "grade", "schema": ANSWER, "strict": True},
-            },
+    """Ask the judge the three questions about one claim and return its answer,
+    trying again while the Gateway is busy."""
+    body = {
+        "model": model(),
+        "temperature": 0,
+        "messages": [
+            {"role": "system", "content": INSTRUCTIONS},
+            {"role": "user", "content": json.dumps(state)},
+        ],
+        "response_format": {
+            "type": "json_schema",
+            "json_schema": {"name": "grade", "schema": ANSWER, "strict": True},
         },
-    )
+    }
+    url = workspace.client().config.host + GATEWAY_PATH
+
+    def ask() -> httpx.Response:
+        return httpx.post(url, headers=app_auth.headers(), timeout=TIMEOUT, json=body)
+
+    response = ask()
+    for wait in WAITS:
+        if response.status_code not in RETRY:
+            break
+        time.sleep(wait_for(response, wait))
+        response = ask()
     response.raise_for_status()
     return json.loads(response.json()["choices"][0]["message"]["content"])
+
+
+def wait_for(response: httpx.Response, default: float) -> float:
+    """How long to wait before trying again: the Retry-After the Gateway asks for,
+    in seconds and no longer than MAX_WAIT, or the default."""
+    try:
+        return min(float(response.headers["Retry-After"]), MAX_WAIT)
+    except (KeyError, ValueError):
+        return default
 
 
 def grade(state: dict) -> Grade:

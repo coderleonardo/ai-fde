@@ -13,7 +13,8 @@ from backend import judge
 from backend.models import EvalSet
 from backend.tables import claims, grades, handler_decisions, run_claims
 
-MAX_CALLS_AT_ONCE = 25
+# The AI Gateway rate-limits a burst, so the judge grades a few claims at a time
+MAX_CALLS_AT_ONCE = 4
 
 
 def state(copy, label) -> dict:

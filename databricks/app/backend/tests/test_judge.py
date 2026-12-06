@@ -119,7 +119,7 @@ def test_grading_runs_in_parallel(stub_judge, monkeypatch):
         decide(copy["claim_id"])
     began = time.monotonic()
     client.post(f"/api/runs/{run['run_id']}/finish")
-    assert time.monotonic() - began < 2  # 25 claims at 0.2 seconds each, at once
+    assert time.monotonic() - began < 2  # 25 claims at 0.2 seconds, 4 at a time
 
 
 def test_without_a_judge_model_nothing_is_graded(stub_judge, monkeypatch):
@@ -172,13 +172,56 @@ def test_the_call_goes_once_to_the_ai_gateway_with_the_schema(monkeypatch):
     assert json.loads(body["messages"][1]["content"]) == {"handler": {}, "agent": {}}
 
 
-def test_an_error_from_the_gateway_raises(monkeypatch):
+def graded(content: dict) -> httpx.Response:
+    body = {"choices": [{"message": {"content": json.dumps(content)}}]}
+    return httpx.Response(200, json=body)
+
+
+def busy(retry_after: str | None = None) -> httpx.Response:
+    headers = {"Retry-After": retry_after} if retry_after else {}
+    return httpx.Response(429, headers=headers)
+
+
+@pytest.fixture
+def gateway(monkeypatch) -> dict:
+    """The AI Gateway's answers in turn, and the waits between tries, never slept."""
+    seen: dict = {"answers": [], "waits": [], "calls": 0}
+
     def post(url: str, **kwargs) -> httpx.Response:
-        return httpx.Response(429, request=httpx.Request("POST", url))
+        seen["calls"] += 1
+        answer = seen["answers"].pop(0)
+        answer.request = httpx.Request("POST", url)
+        return answer
 
     monkeypatch.setattr(judge.httpx, "post", post)
+    monkeypatch.setattr(judge.time, "sleep", seen["waits"].append)
     monkeypatch.setattr(workspace, "client", Client)
     monkeypatch.setattr(app_auth, "headers", lambda: {})
     monkeypatch.setattr(judge, "decide", real_decide)
+    return seen
+
+
+def test_a_busy_gateway_is_tried_again_after_a_backoff(gateway):
+    gateway["answers"] = [busy(), busy(), graded(answer("B"))]
+    assert judge.grade({"handler": {}, "agent": {}}).letter == "B"
+    assert gateway["waits"] == [1.0, 2.0]
+
+
+def test_the_wait_is_the_gateways_retry_after_up_to_five_seconds(gateway):
+    gateway["answers"] = [busy("3"), busy("60"), graded(answer("A"))]
+    judge.grade({"handler": {}, "agent": {}})
+    assert gateway["waits"] == [3.0, 5.0]
+
+
+def test_a_gateway_still_busy_after_four_tries_raises(gateway):
+    gateway["answers"] = [busy(), busy(), busy(), busy()]
     with pytest.raises(httpx.HTTPStatusError):
         judge.grade({"handler": {}, "agent": {}})
+    assert (gateway["calls"], gateway["waits"]) == (4, [1.0, 2.0, 4.0])
+
+
+def test_a_refused_request_isnt_tried_again(gateway):
+    gateway["answers"] = [httpx.Response(400)]
+    with pytest.raises(httpx.HTTPStatusError):
+        judge.grade({"handler": {}, "agent": {}})
+    assert gateway["calls"] == 1
