@@ -8,6 +8,9 @@ env:
     value: "undercover"
   - name: MODEL_NAME
     value: "system.ai.gpt-oss-120b"
+  # Grades evaluations; a different family from the agent's model (backend/judge.py)
+  - name: JUDGE_MODEL
+    value: "system.ai.llama-4-maverick"
   # Fetched from the secret scope at startup (on_databricks/secrets.py)
   - name: DATABRICKS_SECRET_UNDERCOVER_API_KEY
     value: "undercover/api-key"

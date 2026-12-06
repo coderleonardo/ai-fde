@@ -49,7 +49,7 @@ def test_a_versions_scores_count_only_the_whole_set_evaluations_of_rounds():
     held_out = results["scores"]["held_out_set"]
     assert held_out["runs"] == 2
     assert held_out["accuracy"] == pytest.approx(0.6)  # (0.8 + 0.4) / 2
-    assert held_out["grade"] == pytest.approx(2.1)  # the stub judge's B
+    assert held_out["grade"] == pytest.approx(2.0)  # the stub judge's B
     assert results["scores"]["evaluation_set"] is None
 
 
@@ -74,14 +74,14 @@ def test_the_improvers_view_holds_nothing_of_the_held_out_set_but_its_scores():
 
 def test_an_evaluation_likely_to_go_over_the_limit_is_refused():
     round_id = new_round(spending_limit=0.5)["round_id"]
-    # 25 claims at 10,000 tokens in, at $0.80 a million: $0.008 a claim, with the
-    # judge's $0.00002: $0.2005 a run
+    # 25 claims at 10,000 tokens in, at $0.80 a million: $0.008 a claim, and the
+    # judge costs nothing: $0.20 a run
     play(round_id, "held_out")
     allowed = client.post(
         f"/api/rounds/{round_id}/evaluations",
         json={"eval_set": "held_out", **VERSION_1},
     )
-    assert allowed.status_code == 200  # likely $0.2005, and $0.2995 is left
+    assert allowed.status_code == 200  # likely $0.20, and $0.30 is left
     client.post(f"/api/runs/{allowed.json()['run_id']}/finish")
     play(round_id, "held_out")  # $0.401 spent, $0.099 left
     refused = client.post(
@@ -321,9 +321,9 @@ def test_the_improvers_calls_are_priced_and_count_against_its_limit():
 
 def test_an_untried_models_estimate_scales_by_the_larger_price_ratio():
     round_id = new_round()["round_id"]
-    play(round_id, "held_out")  # Qwen: $0.008 a claim, and $0.00002 for the judge
+    play(round_id, "held_out")  # Qwen: $0.008 a claim, and the judge is free
     with engine().connect() as db:
-        per_claim = 0.008 + 0.00002
+        per_claim = 0.008
         assert estimate(db, "qwen/qwen3.8-27b", 25, "qwen/qwen3.8-27b") == (
             pytest.approx(25 * per_claim)
         )

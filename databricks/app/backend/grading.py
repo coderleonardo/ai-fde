@@ -46,10 +46,10 @@ def grade_one(copy, label) -> judge.Grade | None:
 def grade_evaluation(db: Connection, run_id: str, eval_set: EvalSet) -> None:
     """Grade every copy an evaluation worked, in parallel, and record the grades.
 
-    On the free route, with MODEL_NAME set, the judge isn't called and nothing is
-    graded. Uncommitted.
+    Without JUDGE_MODEL, as in a bare laptop run, the judge isn't called and nothing
+    is graded. Uncommitted.
     """
-    if os.getenv("MODEL_NAME"):
+    if not os.getenv("JUDGE_MODEL"):
         return
     copies = db.execute(
         select(

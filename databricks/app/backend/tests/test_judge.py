@@ -1,5 +1,7 @@
+import json
 import time
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 
@@ -7,8 +9,9 @@ from backend import judge
 from backend.judge import decide as real_decide
 from backend.main import app
 from backend.tests import decisions, runs_helpers
-from backend.tests.judge_stub import response
+from backend.tests.judge_stub import answer
 from backend.tests.signin import as_both
+from on_databricks import app_auth, workspace
 
 client = TestClient(app, headers=as_both())
 
@@ -34,16 +37,15 @@ def finish(run_id: str) -> dict:
     return client.get(f"/api/evaluations/{run_id}").json()
 
 
-def test_the_letter_is_the_most_likely_level_not_the_score_rounded(stub_judge):
-    # A score of 1.6 rounds to B, but C (level 1) is the most likely
-    stub_judge.reply = response({"0": 0.3, "1": 0.4, "2": 0.1, "3": 0.2}, score=1.6)
+def test_the_score_is_the_letters_level_and_the_checks_are_yes_or_no(stub_judge):
+    stub_judge.reply = answer("C", grounds=False, section=True)
     run = evaluation()
     first = run["claims"][0]["claim_id"]
     decide(first)
     scored = finish(run["run_id"])
     row = next(r for r in scored["rows"] if r["claim_id"] == first)
-    assert (row["grade"], row["letter"]) == (1.6, "C")
-    assert (row["same_grounds"], row["same_section"]) == (True, True)
+    assert (row["grade"], row["letter"]) == (1.0, "C")
+    assert (row["same_grounds"], row["same_section"]) == (False, True)
 
 
 def test_an_undecided_claim_is_an_f_without_asking_the_judge(stub_judge):
@@ -56,7 +58,7 @@ def test_an_undecided_claim_is_an_f_without_asking_the_judge(stub_judge):
     assert len(undecided) == 4
     assert all((r["grade"], r["letter"]) == (0.0, "F") for r in undecided)
     assert all(r["same_grounds"] is False for r in undecided)
-    assert scored["measures"]["grade"] == pytest.approx((2.1 + 0) / 5)
+    assert scored["measures"]["grade"] == pytest.approx((2.0 + 0) / 5)
 
 
 def test_a_claim_the_judge_couldnt_grade_is_left_out_of_the_average(stub_judge):
@@ -86,20 +88,30 @@ def test_the_judge_sees_both_answers_and_nothing_else(stub_judge):
     assert state["handler"]["reason"]
 
 
-def test_the_judges_cost_is_kept_apart_from_the_claim_agents(stub_judge):
-    stub_judge.reply = response({"0": 0, "1": 0, "2": 1, "3": 0}, score=2, cost=0.001)
+def test_the_judge_costs_nothing_and_is_kept_apart_from_the_claim_agents(stub_judge):
     run = evaluation()
     for copy in run["claims"]:
         decide(copy["claim_id"])
     scored = finish(run["run_id"])
-    assert scored["judge_cost"] == pytest.approx(0.005)
+    assert scored["judge_cost"] == 0
     assert scored["measures"]["cost_per_claim"] == 0
+
+
+@pytest.mark.parametrize(
+    "reply", [answer("D"), json.JSONDecodeError("not JSON", "", 0)]
+)
+def test_an_answer_outside_the_rubric_leaves_the_claim_ungraded(stub_judge, reply):
+    stub_judge.reply = reply
+    run = evaluation()
+    decide(run["claims"][0]["claim_id"])
+    scored = finish(run["run_id"])
+    assert all(r["grade"] is None for r in scored["rows"] if r["agent_decision"])
 
 
 def test_grading_runs_in_parallel(stub_judge, monkeypatch):
     def slow(state: dict):
         time.sleep(0.2)
-        return response({"0": 0, "1": 0, "2": 1, "3": 0}, score=2)
+        return answer("B")
 
     monkeypatch.setattr(judge, "decide", slow)
     run = evaluation(tiny=False)
@@ -110,8 +122,8 @@ def test_grading_runs_in_parallel(stub_judge, monkeypatch):
     assert time.monotonic() - began < 2  # 25 claims at 0.2 seconds each, at once
 
 
-def test_on_the_free_route_the_judge_isnt_called(stub_judge, monkeypatch):
-    monkeypatch.setenv("MODEL_NAME", "openrouter/free")
+def test_without_a_judge_model_nothing_is_graded(stub_judge, monkeypatch):
+    monkeypatch.delenv("JUDGE_MODEL")
     run = evaluation()
     decide(run["claims"][0]["claim_id"])
     scored = finish(run["run_id"])
@@ -119,26 +131,54 @@ def test_on_the_free_route_the_judge_isnt_called(stub_judge, monkeypatch):
     assert all(r["grade"] is None for r in scored["rows"])
 
 
-def test_the_call_goes_once_to_the_address_with_no_retries(monkeypatch):
+class Host:
+    host = "https://workspace.example"
+
+
+class Client:
+    config = Host()
+
+
+def test_the_call_goes_once_to_the_ai_gateway_with_the_schema(monkeypatch):
     calls = []
 
-    class Decisions:
-        def create(self, **kwargs):
-            calls.append(kwargs)
-            return response({"0": 0, "1": 0, "2": 0, "3": 1}, score=3)
+    def post(url: str, **kwargs) -> httpx.Response:
+        calls.append({"url": url, **kwargs})
+        content = json.dumps(answer("A", grounds=True, section=True))
+        return httpx.Response(
+            200,
+            json={"choices": [{"message": {"content": content}}]},
+            request=httpx.Request("POST", url),
+        )
 
-    class Client:
-        def __init__(self, api_key: str):
-            self.alpha = type("Alpha", (), {"decisions": Decisions()})()
-
-    monkeypatch.setattr(judge, "OpenRouter", Client)
+    monkeypatch.setattr(judge.httpx, "post", post)
+    monkeypatch.setattr(workspace, "client", Client)
+    monkeypatch.setattr(app_auth, "headers", lambda: {"Authorization": "Bearer sp"})
     monkeypatch.setattr(judge, "decide", real_decide)
-    monkeypatch.setenv("OPENROUTER_URL", "http://127.0.0.1:8005")
     result = judge.grade({"handler": {}, "agent": {}})
-    assert result.letter == "A"
+    assert (result.letter, result.score) == ("A", 3.0)
+    assert (result.same_grounds, result.same_section, result.cost) == (1.0, 1.0, 0.0)
     (call,) = calls
-    assert call["model"] == "typesafe/jev-1.13"
-    assert call["server_url"] == "http://127.0.0.1:8005"
-    assert call["timeout_ms"] == 10_000
-    assert call["retries"] is None
-    assert set(call["questions"]) == {"grade", "same_grounds", "same_section"}
+    assert (
+        call["url"] == "https://workspace.example/ai-gateway/mlflow/v1/chat/completions"
+    )
+    assert call["headers"] == {"Authorization": "Bearer sp"}
+    body = call["json"]
+    assert body["model"] == "system.ai.the-judge"
+    assert body["temperature"] == 0
+    schema = body["response_format"]["json_schema"]["schema"]
+    assert schema["properties"]["grade"]["enum"] == ["F", "C", "B", "A"]
+    assert "Grades:" in body["messages"][0]["content"]
+    assert json.loads(body["messages"][1]["content"]) == {"handler": {}, "agent": {}}
+
+
+def test_an_error_from_the_gateway_raises(monkeypatch):
+    def post(url: str, **kwargs) -> httpx.Response:
+        return httpx.Response(429, request=httpx.Request("POST", url))
+
+    monkeypatch.setattr(judge.httpx, "post", post)
+    monkeypatch.setattr(workspace, "client", Client)
+    monkeypatch.setattr(app_auth, "headers", lambda: {})
+    monkeypatch.setattr(judge, "decide", real_decide)
+    with pytest.raises(httpx.HTTPStatusError):
+        judge.grade({"handler": {}, "agent": {}})

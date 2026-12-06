@@ -41,7 +41,7 @@ def keys(monkeypatch):
 @pytest.fixture(autouse=True)
 def stub_judge(monkeypatch) -> StubJudge:
     """Grade with a stub judge, never a model."""
-    monkeypatch.delenv("MODEL_NAME", raising=False)
+    monkeypatch.setenv("JUDGE_MODEL", "system.ai.the-judge")
     stand_in = StubJudge()
     monkeypatch.setattr(judge, "decide", stand_in.decide)
     return stand_in
