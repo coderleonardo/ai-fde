@@ -806,8 +806,8 @@ HTTPSConnectionPool(host='us-east-2.storage.cloud.databricks.com', port=443): ..
 ```
 
 The agents work as normal; only the traces are lost. This is the workspace, not our
-code: the agent-bricks-test template agent's experiment on the same workspace is
-empty too. Read traces locally with `agentbricks dev` instead, which records them in
+code: an Agent Bricks template agent deployed on the same workspace got an empty
+experiment too. Read traces locally with `agentbricks dev` instead, which records them in
 full (a claim's trace holds every `ChatDatabricks` call and tool call). On a paid
 workspace the same deploy records them in the experiment.
 
