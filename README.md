@@ -102,6 +102,12 @@ Set autonomy per action, by risk: an explicit allow / approve-first / prohibited
 config, not a vibe in the prompt. A human is always accountable, never the model. Set a
 budget with alerts, because cloud has no hard cap.
 
+Keep the agent's code independent of the platform, so the same project can run on more
+than one. UnderCover runs on AWS (Lambda and AgentCore) and on Databricks (Apps, Agent
+Bricks and Lakebase); only the edges change: sign-in, the database connection, the
+model client and the agent's host (see
+[UnderCover on Databricks](#undercover-on-databricks)).
+
 Note: [W3D1 solutions architect](docs/notes/summary-and-examples/week-3/W3D1-ai-solutions-architect.md).
 
 ### 8 · Handover and adoption
@@ -206,6 +212,24 @@ are requests. Two paths matter for security. The claim agents reach the app's to
 through the Gateway, so the Policy sees every payment. The sign-off above the limit is not a
 tool at all: only a signed-in handler can make it, from the dashboard.
 
+### UnderCover on Databricks
+
+The same architecture also runs on Databricks, in [`databricks/`](databricks/), with a
+[step-by-step deployment guide](databricks/docs/DEPLOY_GUIDE.md) that explains the
+Databricks docs behind each step. The layers stay; the boxes become Databricks services:
+
+| Layer | On AWS | On Databricks |
+|---|---|---|
+| Application | Lambda, signed in with Supabase Auth | a Databricks App, signed in through the workspace |
+| System of record | Supabase Postgres | Lakebase Postgres, one schema per app |
+| Agents | AgentCore Runtime | Agent Bricks (`DurableAgentServer`), one app per agent |
+| Gateway | AgentCore Gateway and Identity | direct calls between the apps, with each app's own identity and a key, secrets in a secret scope |
+| Memory | AgentCore Memory | LangGraph's `PostgresStore` in Lakebase |
+| Models | OpenRouter or Groq | Databricks-served models through the AI Gateway |
+| Observability | Langfuse | MLflow tracing |
+
+![UnderCover's architecture on Databricks](databricks/docs/images/architecture.png)
+
 ---
 
 ## Use this repo as a template
@@ -222,6 +246,7 @@ course material.
 | `docs/PROCESS.md`, `docs/CODE_STANDARDS.md` | How to plan, build and review; how to write the code | Keep, adjust any rules that don't fit |
 | `lefthook.yml`, `package.json` scripts, `pyproject.toml`, `eslint.config.js`, `tsconfig.json`, `playwright.config.ts` | The quality gate: format, lint, types, tests and end-to-end tests on every commit | Keep |
 | `monitor.py`, `tools/` (`aws-emulator-setup.md` and its scripts, the llmfit Docker files) | AWS spend monitor; running AWS locally on an emulator | Keep if you deploy to AWS |
+| `databricks/` | UnderCover deployed on Databricks: the app, one folder per agent, and the deployment guide | Keep if you deploy to Databricks: the guide and the `on_databricks/` helpers (Lakebase tokens, calls between apps, secrets) carry over to any project |
 | `AGENTS.md` | What a coding agent reads first | Rewrite for your project, keeping its shape: the context, the "start here" reading list, the agent's role, the build cycle |
 | `docs/SPEC.md`, `docs/BRAND.md`, `docs/TECH_STACK.md`, `docs/STATUS.md` | UnderCover's requirements, look, stack and status | Rewrite: the human writes `SPEC.md` and `BRAND.md`; adapt `TECH_STACK.md`; reset `STATUS.md` |
 | `docs/<BRIEF>.md` + `docs/PLAN_<BRIEF>.md` | UnderCover's per-build briefs and plans | Remove; keep one pair as an example of the format if useful |
@@ -268,6 +293,8 @@ The framework above is applied end-to-end in this codebase:
 
 - Product: `src/undercover/backend/` (FastAPI + SQLite/Supabase), `src/undercover/dashboard/` (React/Vite/TS),
   `src/undercover/agent/` (claim agent, swarm dispatcher, improver on LangGraph), `src/undercover/e2e/` tests.
+- Two deployments: AWS (Lambda and AgentCore, in `docs/TECH_STACK.md`) and Databricks
+  (Apps, Agent Bricks and Lakebase, in [`databricks/`](databricks/)).
 - The skill: [`.agents/skills/agentic-project-lifecycle/`](.agents/skills/agentic-project-lifecycle/),
   the framework packaged as an [Agent Skill](https://agentskills.io) for coding agents,
   with its own README, MIT license and test prompts.
@@ -288,3 +315,7 @@ See [setup/INSTRUCTIONS.md](setup/INSTRUCTIONS.md). In short: `uv sync` (Python)
 `GROQ_MODEL` to a model Groq currently serves. About $10 of API spend is typical, with a
 free route for most of it (`free` labs; Render for Week 3's AWS); `uv run monitor.py` shows
 AWS spend.
+
+To run it on Databricks instead, follow
+[databricks/docs/DEPLOY_GUIDE.md](databricks/docs/DEPLOY_GUIDE.md). It works on
+Databricks Free Edition, with the limits the guide lists.
