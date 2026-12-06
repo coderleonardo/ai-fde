@@ -1,11 +1,13 @@
 import json
 import time
+from types import SimpleNamespace
 
 import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from backend import judge
+from backend import grading, judge
+from backend.db import engine
 from backend.judge import decide as real_decide
 from backend.main import app
 from backend.tests import decisions, runs_helpers
@@ -115,11 +117,54 @@ def test_grading_runs_in_parallel(stub_judge, monkeypatch):
 
     monkeypatch.setattr(judge, "decide", slow)
     run = evaluation(tiny=False)
+    monkeypatch.delenv("JUDGE_MODEL")  # nothing graded as the claims are decided
     for copy in run["claims"]:
         decide(copy["claim_id"])
+    monkeypatch.setenv("JUDGE_MODEL", "system.ai.the-judge")
     began = time.monotonic()
     client.post(f"/api/runs/{run['run_id']}/finish")
     assert time.monotonic() - began < 2  # 25 claims at 0.2 seconds, 4 at a time
+
+
+def test_a_copy_is_graded_as_soon_as_its_decided(stub_judge):
+    run = evaluation()
+    first = run["claims"][0]["claim_id"]
+    decide(first)
+    assert len(stub_judge.states) == 1
+    running = client.get(f"/api/evaluations/{run['run_id']}").json()
+    row = next(r for r in running["rows"] if r["claim_id"] == first)
+    assert row["letter"] == "B"
+    finish(run["run_id"])
+    assert len(stub_judge.states) == 1  # not asked again when the run finishes
+
+
+def test_a_copy_the_judge_missed_when_decided_is_graded_at_the_finish(stub_judge):
+    run = evaluation()
+    first = run["claims"][0]["claim_id"]
+    stub_judge.reply = TimeoutError("The Gateway is busy")
+    decide(first)
+    stub_judge.reply = answer("A")
+    scored = finish(run["run_id"])
+    row = next(r for r in scored["rows"] if r["claim_id"] == first)
+    assert row["letter"] == "A"
+
+
+def test_a_claim_in_the_queue_isnt_graded(stub_judge):
+    client.post("/api/claims/CLM-1001/start", json={"thread_id": "t1"})
+    decisions.decide(client, "CLM-1001", "decline", 0, "Declined.", "9. General")
+    assert stub_judge.states == []
+
+
+def test_a_grade_is_recorded_once(stub_judge):
+    run = evaluation()
+    first = run["claims"][0]["claim_id"]
+    decide(first)
+    with engine().begin() as db:
+        pairs = [(SimpleNamespace(claim_id=first), None)]
+        grading.record(db, run["run_id"], pairs, [judge.FAIL])
+    scored = finish(run["run_id"])
+    row = next(r for r in scored["rows"] if r["claim_id"] == first)
+    assert row["letter"] == "B"  # the first grade, from when it was decided
 
 
 def test_without_a_judge_model_nothing_is_graded(stub_judge, monkeypatch):

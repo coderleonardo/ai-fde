@@ -5,7 +5,7 @@ import json
 from fastapi import APIRouter, BackgroundTasks, HTTPException
 from sqlalchemy import Connection, insert, select, update
 
-from backend import agent_service
+from backend import agent_service, grading
 from backend.auth import AGENT, AGENT_OR_HANDLER, SIGNED_IN, SignedIn
 from backend.db import Db, now
 from backend.decision_record import (
@@ -260,8 +260,12 @@ def record_step(claim_id: str, step: StepIn, db: Db) -> Step:
     operation_id="record_decision",
     dependencies=[AGENT],
 )
-def record_decision(claim_id: str, decision: DecisionIn, db: Db) -> Claim:
-    """Record a complete decision on a claim in progress. A repeat counts as done."""
+def record_decision(
+    claim_id: str, decision: DecisionIn, tasks: BackgroundTasks, db: Db
+) -> Claim:
+    """Record a complete decision on a claim in progress. A repeat counts as done.
+
+    A copy in an evaluation is then graded in the background."""
     require_complete(decision)
     claim = load_claim(db, claim_id)
     if (claim.decision, claim.payout) == (decision.decision, decision.payout):
@@ -283,6 +287,8 @@ def record_decision(claim_id: str, decision: DecisionIn, db: Db) -> Claim:
         **decided(db),
     )
     db.commit()
+    if claim.evaluation_id is not None:
+        tasks.add_task(grading.grade_decided, claim_id)
     return load_claim(db, claim_id)
 
 

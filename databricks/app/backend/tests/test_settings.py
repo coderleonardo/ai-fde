@@ -84,10 +84,10 @@ def test_the_models_allowed_with_their_efforts_and_prices(monkeypatch):
     models = {m["model"]: m for m in client.get("/api/models").json()}
     assert models["qwen/qwen3.8-27b"]["reasoning_efforts"] == ["default"]
     assert models["openai/gpt-oss-120b"]["input_price"] == 0.15
-    monkeypatch.setenv("MODEL_NAME", "openrouter/free")
+    monkeypatch.setenv("MODEL_NAME", "system.ai.gpt-oss-120b")
     assert client.get("/api/models").json() == [
         {
-            "model": "openrouter/free",
+            "model": "system.ai.gpt-oss-120b",
             "reasoning_efforts": ["default"],
             "input_price": 0,
             "output_price": 0,
